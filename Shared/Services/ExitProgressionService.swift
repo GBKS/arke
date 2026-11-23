@@ -74,7 +74,17 @@ class ExitProgressionService {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                await self?.userCheckedIn()
+                guard let self else { return }
+                // A cold-start tap is routed as soon as the wallet is
+                // initialized, which is before start(): the launch pass
+                // that follows does the same progress and reminder work, so
+                // running it here too would overlap it on one handle
+                // (Features/Notification_Tap_Routing.md §7 F1).
+                guard self.isRunning else {
+                    Self.logger.info("👤 Check-in before start — launch pass covers it")
+                    return
+                }
+                await self.userCheckedIn()
             }
         }
         #endif

@@ -34,6 +34,10 @@ enum ActivityDestination: Hashable {
     case transaction(TransactionModel)
     case contact(ContactModel)
     case settings
+    /// Settings › Linked Devices, reachable programmatically for the
+    /// new-device notification tap; the Settings row itself still uses
+    /// a destination-based NavigationLink.
+    case linkedDevices
     case exit
     case contacts
     case tags
@@ -79,7 +83,8 @@ struct WalletView_iOS: View {
     @State private var isTiltOverlayLocked = false
     
     @Environment(WalletManager.self) private var manager
-    
+    @Environment(NotificationTapRouter.self) private var tapRouter
+
     let onWalletDeleted: (() -> Void)?
     
     init(onWalletDeleted: (() -> Void)? = nil) {
@@ -230,6 +235,12 @@ struct WalletView_iOS: View {
                                 activityNavPath.append(ActivityDestination.balance)
                             }
                         )
+                    case .linkedDevices:
+                        LinkedDevicesView_iOS(onNavigateToActivity: {
+                            if !activityNavPath.isEmpty {
+                                activityNavPath.removeLast(activityNavPath.count)
+                            }
+                        })
                     case .exit:
                         ExitView_iOS(
                             onNavigateToBalance: {
@@ -519,8 +530,102 @@ struct WalletView_iOS: View {
                 motionManager.stopMonitoring()
             }
         }
+        // A tapped notification waits in the router until the wallet is
+        // initialized; both triggers funnel into one consumer so a tap that
+        // arrives before or after initialization is handled the same way
+        // (Features/Notification_Tap_Routing.md).
+        .onChange(of: tapRouter.pendingRoute, initial: true) { _, _ in
+            consumePendingNotificationRoute()
+        }
+        .onChange(of: manager.isInitialized) { _, _ in
+            consumePendingNotificationRoute()
+        }
     }
-    
+
+    // MARK: - Notification Tap Routing
+
+    private func consumePendingNotificationRoute() {
+        guard manager.isInitialized, tapRouter.pendingRoute != nil, let tap = tapRouter.take() else { return }
+        print("🔔 [WalletView_iOS] Consuming notification route: \(tap.route)")
+        Task { @MainActor in
+            await navigate(toNotificationRoute: tap.route, deliveredAt: tap.deliveredAt)
+        }
+    }
+
+    private func navigate(toNotificationRoute route: NotificationRoute, deliveredAt: Date) async {
+        if route == .exitCheckIn && !manager.isReadOnlyMode {
+            // Posted here rather than in the app delegate so the wallet
+            // handle is open when ExitProgressionService acts on it. The
+            // service ignores it until its own launch pass has started.
+            NotificationCenter.default.post(name: .exitCheckInReceived, object: nil)
+        }
+
+        // If the user moves on while the refresh below runs, the tap is
+        // stale: do not yank them out of whatever they opened.
+        let pathCountAtTap = activityNavPath.count
+        let tabAtTap = selectedTab
+
+        var target = route.resolveTarget(transactions: [], deliveredAt: deliveredAt)
+        if route.needsRefreshedTransactions {
+            // The first call usually joins the refresh the tap triggered
+            // through .mailboxUpdateReceived, but it can also join one that
+            // started before the push arrived and holds pre-payment data;
+            // when nothing fresh enough shows up, refresh once more.
+            for attempt in 1...2 {
+                await manager.refresh()
+                let transactions = manager.transactionServiceInstance?.transactions ?? []
+                target = route.resolveTarget(transactions: transactions, deliveredAt: deliveredAt)
+                if target != .activity { break }
+                if case .receivedPayment(let count) = route, count > 1 { break }
+                print("🔔 [WalletView_iOS] Notification route \(route): no fresh match after refresh \(attempt)")
+            }
+            guard activityNavPath.count == pathCountAtTap, selectedTab == tabAtTap else {
+                print("🔔 [WalletView_iOS] Notification route \(route) abandoned: user navigated during refresh")
+                return
+            }
+        }
+
+        // Exits are a primary-device feature; a secondary that still holds
+        // an old check-in reminder lands on Activity instead of an error.
+        if target == .exit && manager.isReadOnlyMode {
+            target = .activity
+        }
+        // Compact on purpose: the model carries the invoice and preimage,
+        // and this line ends up in the exportable debug log
+        let targetDescription: String
+        if case .transaction(let transaction) = target {
+            targetDescription = "transaction(\(transaction.txid))"
+        } else {
+            targetDescription = String(describing: target)
+        }
+        print("🔔 [WalletView_iOS] Notification route \(route) → \(targetDescription)")
+
+        if !activityNavPath.isEmpty {
+            activityNavPath.removeLast(activityNavPath.count)
+        }
+        if selectedTab == .send {
+            // Same clearing the tab binding's setter does when leaving Send
+            prefilledSendAddress = nil
+            prefilledSendContact = nil
+        }
+        selectedTab = .activity
+
+        switch target {
+        case .activity:
+            break
+        case .transaction(let transaction):
+            activityNavPath.append(ActivityDestination.transaction(transaction))
+        case .exit:
+            activityNavPath.append(ActivityDestination.exit)
+        case .balance:
+            activityNavPath.append(ActivityDestination.balance)
+        case .linkedDevices:
+            // Settings first so Back lands where the notification text points
+            activityNavPath.append(ActivityDestination.settings)
+            activityNavPath.append(ActivityDestination.linkedDevices)
+        }
+    }
+
     // MARK: - Contact Management Methods
     
     private func deleteContact(_ contact: ContactModel) async {

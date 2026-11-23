@@ -121,8 +121,10 @@ the other maintenance passes.
 ### Human-as-scheduler fallbacks
 
 - Exit check-in local notifications (`ExitProgressionNotifications`):
-  "open the app to progress your exit." Tapping posts
-  `.exitCheckInReceived`.
+  "open the app to progress your exit." Tapping routes to `ExitView_iOS`
+  and posts `.exitCheckInReceived` once the wallet is initialized
+  (`Features/Notification_Tap_Routing.md`, 2026-11-23; before that the
+  delegate posted it directly and a cold-start tap was dropped).
 - VTXO refresh reminder notification (`VTXORefreshService`).
 - Exit progress Live Activity (`ArkeWidgets`), updated **locally only** —
   it goes stale as soon as the app is suspended.
@@ -548,7 +550,8 @@ survive force-quit, which nothing else does. The trade-off is absolute:
 they run zero code. They display, and on tap they launch the app. Their
 executor is the human. Existing users of this layer:
 `ExitProgressionNotifications` (exit check-in reminders, tap →
-`.exitCheckInReceived`) and `VTXORefreshService` (refresh reminder).
+`ExitView_iOS` + `.exitCheckInReceived`) and `VTXORefreshService` (refresh
+reminder, tap → Balance). Tap routing: `Features/Notification_Tap_Routing.md`.
 
 Three roles in this architecture:
 

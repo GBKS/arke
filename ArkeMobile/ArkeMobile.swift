@@ -102,8 +102,14 @@ struct Arke_mobile: App {
         WindowGroup {
             MainView_iOS()
                 .environment(walletManager)
+                .environment(NotificationTapRouter.shared)
                 .environment(\.initialWalletDetected, initialWalletDetected)
                 .withServiceContainer(serviceContainer)
+                // A tap parked for a wallet that is then deleted must not be
+                // applied to whatever wallet comes next
+                .onChange(of: walletManager.isInitialized) { _, isInitialized in
+                    if !isInitialized { NotificationTapRouter.shared.clear() }
+                }
                 .onAppear {
                     // Always install observers - they only react once registration actually
                     // happens, and late wallet detection (MainView) relies on them being ready

@@ -203,16 +203,17 @@ class AppDelegate_iOS: NSObject, UIApplicationDelegate, UNUserNotificationCenter
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let userInfo = response.notification.request.content.userInfo
-        
+        let content = response.notification.request.content
+        let userInfo = content.userInfo
+
         Self.logger.info("User tapped notification")
         Self.logger.debug("Notification tap payload: \(String(describing: userInfo))")
-        
+
         // Check if this is a mailbox notification
         if let notificationType = userInfo["type"] as? String,
            notificationType.contains("mailbox") {
             Self.logger.info("User tapped mailbox notification - posting NotificationCenter event")
-            
+
             // Post notification to trigger wallet sync when app becomes active
             NotificationCenter.default.post(
                 name: .mailboxUpdateReceived,
@@ -220,19 +221,20 @@ class AppDelegate_iOS: NSObject, UIApplicationDelegate, UNUserNotificationCenter
             )
             Self.logger.debug("NotificationCenter.post completed")
         }
-        
-        // Check for exit progress check-in notification
-        if let action = userInfo["action"] as? String,
-           action == "check_exit_progress" {
-            Self.logger.info("User tapped exit check-in notification")
-            
-            // Post notification for exit progression service
-            NotificationCenter.default.post(
-                name: .exitCheckInReceived,
-                object: nil
-            )
+
+        // Hand the destination to WalletView_iOS as state, not a broadcast:
+        // on a cold start this runs before the wallet handle is open and
+        // before the view exists (Features/Notification_Tap_Routing.md).
+        // The exit check-in event is posted by the consumer for the same
+        // reason — posted here it reached ExitProgressionService (built in
+        // WalletManager.init) while its handle was still closed.
+        if let route = NotificationRoute(userInfo: userInfo, categoryIdentifier: content.categoryIdentifier) {
+            Self.logger.notice("Notification tap routed: \(String(describing: route), privacy: .public)")
+            NotificationTapRouter.shared.park(route, deliveredAt: response.notification.date)
+        } else {
+            Self.logger.info("Notification tap carried no route (category: \(content.categoryIdentifier, privacy: .public))")
         }
-        
+
         completionHandler()
     }
 }

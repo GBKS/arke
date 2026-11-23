@@ -316,6 +316,22 @@ needs a ruling or a sentence of reasoning before it can become work.
   against the confirmed onchain balance; `fundable` deprecated. Error rule
   DECIDED: a thrown estimate never blocks the exit. Build steps, fee-rate
   rule, sibling sites and the 0.7.1 record: `Features/Exit_Cost_Estimate.md`.
+- [ ] **Notification taps go nowhere, and a cold-start tap on the exit
+  check-in is dropped** (DECIDED 2026-11-23, Christoph: "Yes"; built,
+  reviewed and committed the same day): `AppDelegate_iOS.userNotificationCenter(_:didReceive:)`
+  only broadcast events, and on a cold launch `.exitCheckInReceived` ran
+  `userCheckedIn()` against a closed handle. Fix: `NotificationRoute` +
+  `NotificationTapRouter` (state, not a broadcast), consumed by
+  `WalletView_iOS` once `isInitialized`; six destinations,
+  `ActivityDestination.linkedDevices` added; fault-class pass F1–F7 fixed
+  (plan §7); simulator check passed before the review fixes (plan §8).
+  Device 2026-11-23: incoming-Lightning tap opened the claimed receive
+  (route line → `transaction(movement_478)`, hash matched the claim);
+  incoming Ark payment tap opened its detail (Christoph, same day).
+  Owed: one cold-start exit check-in tap on the phone (deferred by
+  Christoph 2026-11-23 to the next exit he runs). Log evidence: `Notification tap routed:` (delegate), `Check-in
+  before start` (cold start). Relay `payment_hash` for exact matching is
+  Christoph's, separate. `Features/Notification_Tap_Routing.md`.
 
 ### Data safety
 
@@ -859,6 +875,15 @@ log).
 
 ### Activity, transaction details, tags
 
+- [ ] **Exact match for the "Payment sent / failed" notification tap once the
+  relay ships `payment_hash`** (relay change is Christoph's, external,
+  2026-11-23): today `NotificationRoute.resolveTarget` picks the newest
+  outgoing transaction with a payment hash by recency. When the
+  `mailbox_lightning_send_finished` payload carries `payment_hash`
+  (lowercase hex, omitted when empty), parse it into the route and match
+  `TransactionModel.paymentHash` first, recency as the fallback for older
+  relay builds. One test per branch. `Features/Notification_Tap_Routing.md` §4.
+
 - [ ] **Struck-through failed/cancelled amounts are decided in three views**
   (release review 2026-11-04): `isAmountStruckThrough` and the grey colour
   rule are repeated in `TransactionListItem`, `TransactionSwipeCard` and
@@ -953,6 +978,15 @@ log).
 
 (The `estimateEmergencyExitFee` pre-flight line moved to Tier 1 "Exits" on
 2026-10-19 as a replacement of the app-side cost estimate, DECIDED.)
+
+- [ ] **Demotion keeps the exit check-in reminders**: `makeSecondary` (the
+  `isReadOnlyMode = true` path in `WalletManager+Wallet`) cancels the VTXO
+  refresh reminder only; `ExitProgressionNotifications.cancelAllCheckInReminders`
+  runs from deletion alone, so a demoted phone still shows "Forced Move
+  Check-In" for an exit it can no longer drive. Since 2026-11-23 the tap
+  lands on Activity instead of an error (`Features/Notification_Tap_Routing.md`
+  §7 F3-A); the reminders themselves should be cancelled at demotion.
+  Found by the fault-class pass 2026-11-23.
 
 - [ ] **Adopt `cancelExit` from bindings v0.18.0**: the escape hatch for
   fee-blocked exits. Prerequisites: Live Activity `ExitState` lacks terminal
@@ -1469,8 +1503,9 @@ v0.26.0 / bark 0.8.0 since 2026-10-25). Migration guides in `Migrations/`.
   wallet/FFI construction; revisit with Background Execution Phase 2.
 - [ ] **Background Execution Phase 2**: mailbox push wake → full background
   pass. Relay stays dumb except the auth-expiry wake. Also carries
-  "payment notification → navigate to that payment" and "notifications on
-  onchain deposits" from Reminders.
+  "notifications on onchain deposits" from Reminders ("payment notification
+  → navigate to that payment" moved to Tier 1 Exits on 2026-11-23,
+  `Features/Notification_Tap_Routing.md`).
 - [ ] **Contract rule 25 is narrower in code than its title**:
   `BarkWalletFFI.getWalletDirectory()` still creates the directory and runs
   the `.test` write probe inside init when the directory is missing, and
