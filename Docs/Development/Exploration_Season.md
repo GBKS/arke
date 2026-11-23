@@ -2,8 +2,8 @@
 
 **Status:** PROPOSED 2026-10-07 — written from a conversation with Christoph;
 nothing here is decided until he rules on the calls at the end. Once ruled,
-the decided parts move into `Release_Train.md` (season trains) and the picks
-into the "Current train" block of `../Open_Follow_Ups.md`.
+the decided parts move into `Release_Process.md` (season trains) and the picks
+into the "Next up" block of `../Open_Follow_Ups.md`.
 
 ## What this is
 
@@ -40,7 +40,7 @@ Most of the `Rework_Ledger.md` entries live in exactly that shared core.
 
 During the season the following keep the full process (plan with labelled
 claims, sibling sweep, fresh-context adversarial pass, device verification,
-definition of done per `Release_Train.md`), without exception:
+definition of done per `Release_Process.md`), without exception:
 
 - Everything Tier 0 and everything the seed-touching rule covers: mnemonic
   keychain item, iCloud KVS wallet hash, deletion, registration, exits.

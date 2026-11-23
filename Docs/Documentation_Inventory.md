@@ -248,7 +248,8 @@ All other root files have a disposition in the Small-Steps Refinement Backlog ab
 
 - `README.md`, `Setup.md` (rewritten 2026-10-07), `Testing_Patterns.md`
   (rewritten 2026-10-07), `Change_Review_Playbook.md` (2026-09-21),
-  `Release_Train.md` and `Rework_Ledger.md` (2026-10-07)
+  `Release_Process.md` (2026-10-07 as `Release_Train.md`; rewritten and
+  renamed 2026-11-23) and `Rework_Ledger.md` (2026-10-07)
 
 **Assessment:** The earlier entry here said "Valuable, current. Keep
 as-is." That was false: `Setup.md`, `Common_Tasks.md` and
@@ -453,6 +454,7 @@ Only delete when it's an exact duplicate, content has been merged elsewhere, or 
 
 | Date | Author | Changes |
 |------|--------|---------|
+| 2026-11-23 | Claude Code | `Development/Release_Train.md` rewritten as `Release_Process.md` (change loop + release cuts, DECIDED 2026-11-23); fourteen inbound pointers outside `Archive/` rewritten; the backlog's "Current train" block replaced by "Next up" (Builds table + queue), Train 2's block archived verbatim in the Done log |
 | 2026-09-27 | Claude Code | Archive pass: Steps 25 (partial) + 26 done and the verify-then-archive backlog cleared — 47 docs moved to Archive after code verification (root 19 → 12; Send 12 → 1; BDK, Security device separation folders archived wholesale; Initialization 8 → 3; Address history 4 → 1; Movements 5 → 2; CloudKit 4 → 1; Localization summaries → Archive/Migrations/Localization). Living 152 → 105, Archive 71 → 123. 24 links auto-repointed, plain-text mentions by hand, 2 Swift comments updated. README rewritten. Same day: `Docs/` moved from `Shared/Docs` to the repo root, outside all Xcode targets — unique-basename rule retired. Step 27 (rename pass) opened |
 | 2026-07-09 | Claude Code | Step 24 completed: merged the 3 overlapping Send/ architecture docs into `Send/SendView_Architecture.md` (Send 14 → 12, total 187 → 185). Rewrote against the code — since the Dec 2025 docs, SendViewModel was decomposed into 11 per-concern files, flow views moved to `Flows/`, `AmountInputSection` moved to the ArkéUI package, iOS clipboard reading became explicit-paste-only (availability check drives button visibility), and SendView_iOS gained a QR camera scanning mode. Fixed 2 inbound references |
 | 2026-07-09 | Claude Code | Step 23 completed: resolved the tags doc split — rewrote `Features/Tag_System.md` against the code and merged in the view-layer content from root `tags-view-architecture.md`, which was archived to Archive/Implementations/ (root 20 → 19, Archive 70 → 71). The feature doc had drifted badly: claimed soft delete (delete is permanent, cascade), 8 default tags (now 9 incl. the Balance system tag auto-applied to internal transfers), CloudKit sync as future (implemented, with debounced remote-change reload), and `@Environment(TagService.self)` injection (views go through WalletManager only). Critical Issue 5 fully resolved |

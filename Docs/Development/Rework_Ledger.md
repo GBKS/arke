@@ -2,8 +2,8 @@
 
 One line per time generated code had to be revisited: when, what, which of
 the five fault classes it belongs to (`Change_Review_Playbook.md`), how it
-was found, and which contract rule or test it produced. Reviewed every third
-release train (`Release_Train.md`). The point is not blame; it is to see
+was found, and which contract rule or test it produced. Reviewed every ten
+builds (`Release_Process.md`). The point is not blame; it is to see
 which class dominates so the next contract rule or test goes where the
 faults actually are, and to check whether the day-7 review is catching them
 before the device day and the field do.

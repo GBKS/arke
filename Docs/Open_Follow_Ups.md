@@ -51,68 +51,53 @@ on the mainnet case reframed the Tier 0 "expired VTXOs" cluster as wallet
 state divergence (funds safe server-side) and took the field evidence off
 the expiry safety-net decision.
 
-## Current train
+## Next up
 
-Process: `Development/Release_Train.md` — a train is one release that moves
-through six stages in order (Decide → Build → Review → Device → Release →
-Soak), each closed by a condition, not a date; Build has a soft budget of
-about two weeks of working time (DECIDED 2026-10-10, replacing the fixed
-two-week calendar). This block names the stage, the picks and the
-deferrals; it is rewritten when a train closes and the previous one is
-summarised in one line under "Past trains".
+Process: `Development/Release_Process.md` (DECIDED 2026-11-23, replacing
+the stage-gated train) — the unit of work is one change through plan →
+build → review → device → record, one per session; a TestFlight build is a
+cut across committed, device-checked changes, triggered by a waiting
+field-facing fix or about two weeks of committed work. This block holds the
+build record and the short queue. Builds rows are only appended; the queue
+is rewritten whenever an item closes or pre-empts, and the Done log keeps
+the history. Train 1 and Train 2's stage blocks are archived verbatim in
+`Open_Follow_Ups_Done.md`.
 
-**Train 2** — opened 2026-10-25 with the bark 0.26 recovery release.
+### Builds
 
-| Stage | Status |
-|---|---|
-| Decide | first cut DECIDED 2026-10-25 (recovery release, Track A / Track B); fee-cluster rulings 2026-10-27; the remaining picks are PROPOSED below |
-| Build | 0.26 Track A built 2026-10-25; dependency bump (bark v0.26.1, bdk-swift 3.1.1, qrcode 28.1.0, BIP39 pinned) and the send-fee cluster in two batches built 2026-10-27 (`Features/Send_Fee_Quotes.md`) |
-| Review | 0.26 Track A adversarial pass 2026-10-25; fee cluster two adversarial passes 2026-10-27, every confirmed finding fixed the same day, rework ledger updated |
-| Device | 0.26 recovery scenarios (Christoph, before the upload); fee cluster device look 2026-10-27 (§8.8–8.9), two states unreachable on the phone and waived or left to their entries; device linking two-phone days 2026-11-16, 2026-11-17 and 2026-11-18 (`Development/Device_Day_2026-11-17.md`), everything passed except §5 deferred by ruling |
-| Release | **build 26 shipped 2026-10-27**, the two diverged-wallet users informed. Next build (custom-server release): `/code-review` pass over `34bba59..HEAD` done 2026-11-04 at high effort, eight findings: four fixed the same day (Lightning Max returned a non-fitting probe, typed-amount precedence, import rollback left the bark handle open, resolver cancellation mapped to a failure; ledger rows), four filed (Tier 3 Send, Tier 3 Activity, Tier 4 Startup ×2). **Shipped 2026-11-04** (Christoph); the device re-check of "backup from another server refused" stays in Tier 2. **Range review `22829b1..HEAD` 2026-11-16:** four fault-class passes by area, 24 findings (8 CONFIRMED), record in `Features/Device_Linking.md` §17; fixes 1–5 built and reviewed 2026-11-17/18 (G1/D1, I1+I2, H1, H2+D2, N1 found on device), every CONFIRMED finding closed, the PLAUSIBLE set filed per tier 2026-11-18. **Build 28 shipped to TestFlight 2026-11-21** (range `99ed3ef..f7ffb5c`: bark 0.9.0 bump with the dust fix, device linking steps 1–6 and fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review pass); no `@Model` change since build 27, so no schema deploy; the single `/code-review` over the range was not run, the per-change adversarial passes stand |
-| Soak | from 2026-10-27, Christoph's daily use |
+| Build | Uploaded | Range | Shipped | Range review | Schema deploy | Soak |
+|---|---|---|---|---|---|---|
+| 25 | 2026-10-21 | `06d3cfc..fd4e2f8` | mainnet fee ceiling, cosmetic pass, loading wave, part of the deletion cluster | `/code-review` medium, ten findings filed, none fixed before upload (DECIDED 2026-10-21) | none; Production had no schema at all until 2026-10-26 | Plan B Forum Lugano 2026-10-22 → 25, closed on return |
+| 26 | 2026-10-27 | `fd4e2f8..157372a` | bark 0.26 Track A (recovery release), dependency bump, send-fee cluster in two batches | per-change adversarial passes (0.26 one, fee cluster two) | yes, first ever (four `ArkBalanceModel` fields), 2026-10-26 | two diverged-wallet users re-imported on it |
+| — (no bump in git) | 2026-11-04 | `34bba59..22829b1` | send onchain from Payments, recovery phrase exposure, Ark server selection, foreign-server address + nothing-payable form | `/code-review` high, eight findings: four fixed same day, four filed | not recorded | — |
+| 27 | 2026-11-11 | `22829b1..99ed3ef` | backlog hygiene relocation, test containers off CloudKit, payment sound + haptics, de/ja/zh-Hant debt batch and review pass | per-change self-review (Tier 3/4 and translations) | not recorded | — |
+| 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc |
 
-Delivered from Train 1's deferral list: the Tier 1 gate on onchain sends at
-the fee ceiling (DECIDED 2026-10-19; built as "Estimate unreliable" in the
-fee row, device look waived 2026-10-27) and the Lightning half of the fee
-row three-state. Also closed on the way: the blind shadow estimator (root
-cause: it never persisted), send-all exceeding bark's balance, the pin-to-
-tags Tier 0 item. Since the release: send onchain from the Payments
-balance, built, reviewed and device-checked 2026-10-28
-(`Features/Send_Onchain_From_Payments.md`), not yet in a build; recovery
-phrase exposure (app-switcher and capture cover, hide toggle, QR text not
-selectable, 180 s clipboard), device-checked 2026-10-29
-(`Features/Recovery_Phrase_Exposure.md`), not yet in a build; Ark server
-selection (cover-screen sheet, Default / Development / custom server),
-built and reviewed 2026-10-29/30, committed and device-checked 2026-11-02
-(`Features/Ark_Server_Selection.md`), not yet in a build; foreign-server
-Ark address detection with the nothing-payable send form, built, twice
-reviewed and device-checked 2026-11-04
-(`Features/Foreign_Server_Ark_Address.md`), not yet in a build. These
-four make the custom-server release (DECIDED 2026-11-04, Tier 0 does not
-gate it). Also since: the deletion export step, built, reviewed and
-device-checked 2026-11-12 (`Features/Wallet_Deletion_Export_Step.md`), not
-yet in a build; its four-letter rule was removed again the same day.
-Picked 2026-11-18: Lightning send settlement (`Features/Lightning_Send_Settlement.md`),
-bindings bump v0.27.0 first as its own commit; both built, reviewed,
-device-checked and committed 2026-11-18 (`401156d`, `7aea58f`).
-Picked 2026-11-20: bindings bump v0.28.0+bark-0.9.0 (dust rejection on
-Second's 0.9.0 server, forfeit unlock-hash fix), built, reviewed and
-769/769 and device-checked the same day
-(`Migrations/Bark-0.27.0-to-0.28.0/README.md`,
-`Development/Device_Day_2026-11-20.md`); TestFlight release owed.
+Owed on the current build: one cold-start exit check-in tap on the phone
+(Tier 1 Exits, deferred to the next exit Christoph runs).
 
-**Picks for the rest of Train 2 — PROPOSED 2026-10-27, Christoph to
-confirm:** his Lugano UI observations first, one per session; then either
-the Tier 0 security pass (relay API token in the repo; the phrase
-cover and clipboard landed 2026-10-29) or the exit-cost
-estimate replacement via `estimateEmergencyExitFee` (Tier 1 Exits, DECIDED
-2026-10-19). Still deferred from Train 1 and not yet picked: the rest of the
-deletion cluster (four unprotected store writes, exit Live Activity on
-demotion + dead `closeWallet()`, abort-after-unregister), clusters 3, 5 and
-6, the remainder of cluster 4, and the exploration-season ruling.
+### Queue (rewritten 2026-11-23)
 
-**Past trains:** Train 1 — opened 2026-10-08, build 25 frozen and shipped 2026-10-21 (mainnet fee ceiling, cosmetic pass, loading wave, part of the deletion cluster), soaked at Plan B Forum Lugano from 2026-10-22; Decide took two days, Build ten, Review and Device ran per cluster during Build, Release the day of the freeze. Its full block is archived in the Done log.
+1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
+   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`; the oldest
+   DECIDED item with a finished plan, never picked in three builds.
+2. **Defer the store, CloudKit and bark setup out of `Arke_mobile.init`** —
+   Tier 0, the widest 0xdead10cc signature (six of eleven kills); PROPOSED
+   direction in `Features/Background_Execution.md` §4, needs a plan session
+   before a build session.
+3. **One detector fix for the paste fallback and the address header** —
+   Tier 0 Send + Tier 1 proposal (d): `BIP353Resolver.detectFormatOrNil`
+   accepts plain `user@domain`; fixing it once serves both entries.
+4. **Device-ID keychain read failure makes the delete override appear** —
+   Tier 0, CONFIRMED by trace 2026-10-21, small: read both registries with
+   an unknown own id.
+5. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
+   Christoph's ruling before it is built
+   (`Features/Wallet_Deletion_Ghost_Hardening.md` §7).
+
+Pre-emption rule: a field event (incident, upstream release, tester report,
+something Christoph hits) goes to the top and the rest shifts down; nothing
+is deferred to a later train, the queue just reorders.
 
 ## Decisions needed (Christoph)
 
@@ -1587,7 +1572,7 @@ v0.26.0 / bark 0.8.0 since 2026-10-25). Migration guides in `Migrations/`.
   downgrade lines from `bark::vtxo::selection` matching that text in the
   logger bridge, or ask Second to log it at debug. Tooling only.
 Moved out of Tier 1 "Release readiness" 2026-10-09: no user hits these;
-they are the infrastructure `Development/Release_Train.md` assumes.
+they are the infrastructure `Development/Release_Process.md` assumes.
 
 - [ ] **`Scripts/apply_translations.py` rewrites the whole catalog**
   (2026-10-25): it serializes with Python's default separators and

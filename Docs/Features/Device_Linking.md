@@ -500,7 +500,7 @@ checkouts, every item file-cited there):
 
 Each step is Tier 0 or Tier 1 and gets its own adversarial pass; the full
 mobile suite runs once per step after the pass. Steps 1–2 and 4–5 each end
-in a two-phone device day (`Release_Train.md`, Device stage).
+in a two-phone device day (`Release_Process.md`, Device stage).
 
 1. **Evidence rule and link record.** Pure routing function with its
    matrix test; `checkReadOnlyMode` and `shouldBlockWalletAccess` fail

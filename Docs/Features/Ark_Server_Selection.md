@@ -1000,7 +1000,7 @@ adversarial pass over the whole range and the device list.
   Committed 2026-11-02: `6b37012` (network config, persistence, probe,
   tests), `08f336f` (cover sheet, gating), `d862c67` (docs).
 
-Definition of done per `Release_Train.md` Tier 1, Rework Ledger line if
+Definition of done per `Release_Process.md` Tier 1, Rework Ledger line if
 anything is revisited.
 
 ## 8. Calls

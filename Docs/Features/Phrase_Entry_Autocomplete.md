@@ -50,7 +50,7 @@ rule already accepts four letters per word.
 | SwiftUI suggestion API | `textInputSuggestions` / `textInputCompletion` | **macOS 15+ only, `@available(iOS, unavailable)`** (iPhoneOS 26 SDK swiftinterface) — on iOS the strip is custom |
 | Keyboard toolbar precedent | `ToolbarItemGroup(placement: .keyboard)` | eight sites (notes, boarding, send flows, ArkéUI amount inputs) |
 | Deployment targets | project, ArkéUI `Package.swift` | iOS 26.2, macOS 26.x, package `.iOS(.v26), .macOS(.v26)` |
-| Tier 3 definition of done | `Release_Train.md` | simulator screenshot or RenderPreview; no device step |
+| Tier 3 definition of done | `Release_Process.md` | simulator screenshot or RenderPreview; no device step |
 
 ## 3. The recognition arithmetic (**verified**, computed on the package's list 2026-11-12)
 

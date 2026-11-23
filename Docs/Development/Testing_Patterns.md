@@ -2,7 +2,7 @@
 
 How the test suite is organised and the patterns it actually uses, read from
 `Tests/` on 2026-10-07. What to test for a given change is decided by the
-tier rules in `Release_Train.md`; how to review it is in
+tier rules in `Release_Process.md`; how to review it is in
 `Change_Review_Playbook.md`. The earlier template-style guide is in
 `../Archive/Development/Testing_Patterns.md`.
 

@@ -248,7 +248,7 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   TestFlight installs upload their local stores on the next launch; watch
   for duplicate default tags / contacts where two of Christoph's own
   TestFlight devices merge (singleton rows already read `lastUpdated desc`).
-  Process fix: `Development/Release_Train.md` Release stage now requires a
+  Process fix: `Development/Release_Process.md` Release stage now requires a
   Debug run + schema deploy after any `@Model` change. (Not the cause of the
   Tier 1 "secondary's balance" entry: there tags and activity did sync, so
   that was an Xcode build.) The Tier 2 two-device checklist needs one run

@@ -7,13 +7,14 @@ of rules that are not derivable from the code and that every session must
 follow. When a rule here changes, change it here first; the assistant's
 private memory is a cache of this file, not the source.
 
-The project runs a plan → build → review → compound loop. The parts of it
+The project runs a plan → build → review → compound loop per change,
+with TestFlight builds cut across finished changes (DECIDED 2026-11-23). The parts of it
 that live in documents:
 
 | Step | Where |
 |---|---|
-| What to work on | `Docs/Open_Follow_Ups.md` (priority tiers; the "Current train" block names this cycle's picks) |
-| Cadence and definition of done per tier | `Docs/Development/Release_Train.md` |
+| What to work on | `Docs/Open_Follow_Ups.md` (priority tiers; the "Next up" block holds the Builds table and the short queue) |
+| The change loop, release cuts and definition of done per tier | `Docs/Development/Release_Process.md` |
 | How to plan and review a change | `Docs/Development/Change_Review_Playbook.md` (claim labels, the sweep, the five fault classes, area contracts) |
 | Startup and multi-device invariants | `Docs/Initialization/Launch_Sequence_Contract.md`, `Docs/Architecture/Multi_Device_Design.md` |
 | What generated code got wrong before | `Docs/Development/Rework_Ledger.md` |
@@ -241,7 +242,7 @@ is history and loses to a living doc.
   the old one (unused types and fields stay in the schema forever, which is
   fine). Every model change needs a Debug run plus "Deploy Schema Changes…"
   in the CloudKit Console for `iCloud.gbks.sigma` before the TestFlight
-  upload (`Release_Train.md`, Release stage; first deploy 2026-10-26).
+  upload (`Release_Process.md`, release cut step 4; first deploy 2026-10-26).
 
 ## UI conventions
 

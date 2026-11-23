@@ -2224,6 +2224,67 @@ with Step markers. Decide stage: the eight DECIDE lines below are PROPOSED
 for bulk deferral except "disable the Settings exit entry while an exit is
 active", which cluster 4 touches.
 
+## Train 2 (opened 2026-10-25, closed 2026-11-23) — archived Current train block
+
+Moved verbatim from `Open_Follow_Ups.md` on 2026-11-23 when the stage-gated
+train was replaced by the change loop and release cuts
+(`Development/Release_Process.md`, DECIDED 2026-11-23). The train never
+closed on its own terms: four uploads shipped inside it, see the Builds
+table at the top of the open file.
+
+**Train 2** — opened 2026-10-25 with the bark 0.26 recovery release.
+
+| Stage | Status |
+|---|---|
+| Decide | first cut DECIDED 2026-10-25 (recovery release, Track A / Track B); fee-cluster rulings 2026-10-27; the remaining picks are PROPOSED below |
+| Build | 0.26 Track A built 2026-10-25; dependency bump (bark v0.26.1, bdk-swift 3.1.1, qrcode 28.1.0, BIP39 pinned) and the send-fee cluster in two batches built 2026-10-27 (`Features/Send_Fee_Quotes.md`) |
+| Review | 0.26 Track A adversarial pass 2026-10-25; fee cluster two adversarial passes 2026-10-27, every confirmed finding fixed the same day, rework ledger updated |
+| Device | 0.26 recovery scenarios (Christoph, before the upload); fee cluster device look 2026-10-27 (§8.8–8.9), two states unreachable on the phone and waived or left to their entries; device linking two-phone days 2026-11-16, 2026-11-17 and 2026-11-18 (`Development/Device_Day_2026-11-17.md`), everything passed except §5 deferred by ruling |
+| Release | **build 26 shipped 2026-10-27**, the two diverged-wallet users informed. Next build (custom-server release): `/code-review` pass over `34bba59..HEAD` done 2026-11-04 at high effort, eight findings: four fixed the same day (Lightning Max returned a non-fitting probe, typed-amount precedence, import rollback left the bark handle open, resolver cancellation mapped to a failure; ledger rows), four filed (Tier 3 Send, Tier 3 Activity, Tier 4 Startup ×2). **Shipped 2026-11-04** (Christoph); the device re-check of "backup from another server refused" stays in Tier 2. **Range review `22829b1..HEAD` 2026-11-16:** four fault-class passes by area, 24 findings (8 CONFIRMED), record in `Features/Device_Linking.md` §17; fixes 1–5 built and reviewed 2026-11-17/18 (G1/D1, I1+I2, H1, H2+D2, N1 found on device), every CONFIRMED finding closed, the PLAUSIBLE set filed per tier 2026-11-18. **Build 28 shipped to TestFlight 2026-11-21** (range `99ed3ef..f7ffb5c`: bark 0.9.0 bump with the dust fix, device linking steps 1–6 and fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review pass); no `@Model` change since build 27, so no schema deploy; the single `/code-review` over the range was not run, the per-change adversarial passes stand |
+| Soak | from 2026-10-27, Christoph's daily use |
+
+Delivered from Train 1's deferral list: the Tier 1 gate on onchain sends at
+the fee ceiling (DECIDED 2026-10-19; built as "Estimate unreliable" in the
+fee row, device look waived 2026-10-27) and the Lightning half of the fee
+row three-state. Also closed on the way: the blind shadow estimator (root
+cause: it never persisted), send-all exceeding bark's balance, the pin-to-
+tags Tier 0 item. Since the release: send onchain from the Payments
+balance, built, reviewed and device-checked 2026-10-28
+(`Features/Send_Onchain_From_Payments.md`), not yet in a build; recovery
+phrase exposure (app-switcher and capture cover, hide toggle, QR text not
+selectable, 180 s clipboard), device-checked 2026-10-29
+(`Features/Recovery_Phrase_Exposure.md`), not yet in a build; Ark server
+selection (cover-screen sheet, Default / Development / custom server),
+built and reviewed 2026-10-29/30, committed and device-checked 2026-11-02
+(`Features/Ark_Server_Selection.md`), not yet in a build; foreign-server
+Ark address detection with the nothing-payable send form, built, twice
+reviewed and device-checked 2026-11-04
+(`Features/Foreign_Server_Ark_Address.md`), not yet in a build. These
+four make the custom-server release (DECIDED 2026-11-04, Tier 0 does not
+gate it). Also since: the deletion export step, built, reviewed and
+device-checked 2026-11-12 (`Features/Wallet_Deletion_Export_Step.md`), not
+yet in a build; its four-letter rule was removed again the same day.
+Picked 2026-11-18: Lightning send settlement (`Features/Lightning_Send_Settlement.md`),
+bindings bump v0.27.0 first as its own commit; both built, reviewed,
+device-checked and committed 2026-11-18 (`401156d`, `7aea58f`).
+Picked 2026-11-20: bindings bump v0.28.0+bark-0.9.0 (dust rejection on
+Second's 0.9.0 server, forfeit unlock-hash fix), built, reviewed and
+769/769 and device-checked the same day
+(`Migrations/Bark-0.27.0-to-0.28.0/README.md`,
+`Development/Device_Day_2026-11-20.md`); TestFlight release owed.
+
+**Picks for the rest of Train 2 — PROPOSED 2026-10-27, Christoph to
+confirm:** his Lugano UI observations first, one per session; then either
+the Tier 0 security pass (relay API token in the repo; the phrase
+cover and clipboard landed 2026-10-29) or the exit-cost
+estimate replacement via `estimateEmergencyExitFee` (Tier 1 Exits, DECIDED
+2026-10-19). Still deferred from Train 1 and not yet picked: the rest of the
+deletion cluster (four unprotected store writes, exit Live Activity on
+demotion + dead `closeWallet()`, abort-after-unregister), clusters 3, 5 and
+6, the remainder of cluster 4, and the exploration-season ruling.
+
+**Past trains:** Train 1 — opened 2026-10-08, build 25 frozen and shipped 2026-10-21 (mainnet fee ceiling, cosmetic pass, loading wave, part of the deletion cluster), soaked at Plan B Forum Lugano from 2026-10-22; Decide took two days, Build ten, Review and Device ran per cluster during Build, Release the day of the freeze. Its full block is archived in the Done log.
+
 ## Moved from the open list 2026-10-29
 
 ### Tier 0 — Funds or security at risk
