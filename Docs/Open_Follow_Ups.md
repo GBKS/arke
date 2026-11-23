@@ -69,7 +69,7 @@ summarised in one line under "Past trains".
 | Build | 0.26 Track A built 2026-10-25; dependency bump (bark v0.26.1, bdk-swift 3.1.1, qrcode 28.1.0, BIP39 pinned) and the send-fee cluster in two batches built 2026-10-27 (`Features/Send_Fee_Quotes.md`) |
 | Review | 0.26 Track A adversarial pass 2026-10-25; fee cluster two adversarial passes 2026-10-27, every confirmed finding fixed the same day, rework ledger updated |
 | Device | 0.26 recovery scenarios (Christoph, before the upload); fee cluster device look 2026-10-27 (§8.8–8.9), two states unreachable on the phone and waived or left to their entries; device linking two-phone days 2026-11-16, 2026-11-17 and 2026-11-18 (`Development/Device_Day_2026-11-17.md`), everything passed except §5 deferred by ruling |
-| Release | **build 26 shipped 2026-10-27**, the two diverged-wallet users informed. Next build (custom-server release): `/code-review` pass over `34bba59..HEAD` done 2026-11-04 at high effort, eight findings: four fixed the same day (Lightning Max returned a non-fitting probe, typed-amount precedence, import rollback left the bark handle open, resolver cancellation mapped to a failure; ledger rows), four filed (Tier 3 Send, Tier 3 Activity, Tier 4 Startup ×2). **Shipped 2026-11-04** (Christoph); the device re-check of "backup from another server refused" stays in Tier 2. **Range review `22829b1..HEAD` 2026-11-16:** four fault-class passes by area, 24 findings (8 CONFIRMED), record in `Features/Device_Linking.md` §17; fixes 1–5 built and reviewed 2026-11-17/18 (G1/D1, I1+I2, H1, H2+D2, N1 found on device), every CONFIRMED finding closed, the PLAUSIBLE set filed per tier 2026-11-18 |
+| Release | **build 26 shipped 2026-10-27**, the two diverged-wallet users informed. Next build (custom-server release): `/code-review` pass over `34bba59..HEAD` done 2026-11-04 at high effort, eight findings: four fixed the same day (Lightning Max returned a non-fitting probe, typed-amount precedence, import rollback left the bark handle open, resolver cancellation mapped to a failure; ledger rows), four filed (Tier 3 Send, Tier 3 Activity, Tier 4 Startup ×2). **Shipped 2026-11-04** (Christoph); the device re-check of "backup from another server refused" stays in Tier 2. **Range review `22829b1..HEAD` 2026-11-16:** four fault-class passes by area, 24 findings (8 CONFIRMED), record in `Features/Device_Linking.md` §17; fixes 1–5 built and reviewed 2026-11-17/18 (G1/D1, I1+I2, H1, H2+D2, N1 found on device), every CONFIRMED finding closed, the PLAUSIBLE set filed per tier 2026-11-18. **Build 28 shipped to TestFlight 2026-11-21** (range `99ed3ef..f7ffb5c`: bark 0.9.0 bump with the dust fix, device linking steps 1–6 and fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review pass); no `@Model` change since build 27, so no schema deploy; the single `/code-review` over the range was not run, the per-change adversarial passes stand |
 | Soak | from 2026-10-27, Christoph's daily use |
 
 Delivered from Train 1's deferral list: the Tier 1 gate on onchain sends at
@@ -238,20 +238,24 @@ needs a ruling or a sentence of reasoning before it can become work.
   Fix: validate imported addresses, drop or disclose name-only merges, list
   added addresses per contact in the preview.
 - [ ] **Background runs killed for holding a store lock (0xdead10cc)** — all
-  six Arké crash reports found 2026-11-02 (TestFlight builds 21–26 plus
-  Christoph's phone) are this kill; the Organizer signature names are noise.
-  Crash-proven unwrapped writers: the balance persist in
-  `BalanceService.updateArkBalanceFromResponse`, and CloudKit's own mirroring
-  export. Still unaudited: `unregisterCurrentDevice`,
-  `refreshTransactionsAfterWrite`, `TransactionService.processSingleMovement`.
-  Evidence: `Features/Background_Execution.md` §4, 2026-11-02 block.
+  eleven Arké crash reports on record (TestFlight builds 21–27 plus
+  Christoph's phone, last re-pull 2026-11-23) are this kill; the Organizer
+  signature names are noise. Crash-proven unwrapped writers: the balance
+  persist in `BalanceService.updateArkBalanceFromResponse`, and CloudKit's
+  own mirroring export and save commits. Still unaudited:
+  `unregisterCurrentDevice`, `refreshTransactionsAfterWrite`,
+  `TransactionService.processSingleMovement`. Evidence:
+  `Features/Background_Execution.md` §4, 2026-11-02 and 2026-11-21/23 blocks.
 - [ ] **`Arke_mobile.init` does the full store, CloudKit and bark setup on
-  system-initiated launches** — three of the six 0xdead10cc kills came
+  system-initiated launches** — six of the eleven 0xdead10cc kills came
   0.8–2.2 s after a launch with role "unknown" (prewarm or push), thread 0
   still in `SwiftDataHelper.createModelContainer` or `BarkWalletFFI.init`
-  while CoreData's CloudKit migrator held the store. PROPOSED fix direction:
-  detect `ActivePrewarm` / a background launch and defer the heavy init, or
-  hold a task assertion across it. Evidence: `Features/Background_Execution.md` §4.
+  while CoreData's CloudKit migrator held the store; the widest signature
+  (four devices, latest 2026-11-21) is this shape. PROPOSED fix direction:
+  defer the container and `WalletManager` construction to first scene
+  activation. Holding a task assertion across the init is ruled out: the
+  initializer runs before `UIApplicationMain`. Left in Tier 0 behind the
+  current picks (DECIDED 2026-11-23). Evidence: `Features/Background_Execution.md` §4.
 - [ ] **Failed boards leave onchain coins stranded on bark 0.7.1** — upstream
   `f85ca92ac` ships in bark 0.8.0 (bindings v0.26.0), so this becomes a
   Tier 2 verification once build 26 is on a phone (**derived** from the

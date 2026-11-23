@@ -1,16 +1,15 @@
 # Bark FFI Bindings Migration: v0.27.0 → v0.28.0
 
 **Date:** 2026-11-20
-**Status:** ✅ DONE 2026-11-20, device-checked, commit plan proposed
-(uncommitted). Three rulings DECIDED the same day (board lifetime,
+**Status:** ✅ DONE 2026-11-20, device-checked, committed 2026-11-21 as
+`107de6f..d49989a`, **shipped to TestFlight as build 28 on 2026-11-21**. Three rulings DECIDED the same day (board lifetime,
 recovery retry, interim entry closed); revision pinned in Xcode; build
 green; adversarial pass returned (seven findings, one CONFIRMED fixed, see
 below); full mobile suite after it 769/769 in 107 suites; device day the
 same afternoon, all sections passed
 (`Development/Device_Day_2026-11-20.md`: mainnet small sends against the
 0.9.0 server, board expiry at the full server lifetime, seed import, exit
-to confirmation, regression, relaunch). Owed: the TestFlight release
-(Plan step 8) with the three release-note lines. The bump is Tier 1 (money path: every Lightning and Ark send against Second's
+to confirmation, regression, relaunch). Plan step 8 done: build 28 on TestFlight 2026-11-21. The bump is Tier 1 (money path: every Lightning and Ark send against Second's
 mainnet server, which runs bark 0.9.0 since 2026-11-19), so it gets the
 adversarial pass and a signet device day before it is done.
 **Bark Version:** v0.8.1 → **v0.9.0**

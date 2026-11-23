@@ -18,9 +18,8 @@ line and §4's CPFP link were not in this export (different session,
 signet); the pass stands on the report, the log evidence is owed if either
 ever misbehaves.
 
-**Status:** CLOSED 2026-11-20. The bump is device-checked; the TestFlight
-release is the remaining step (`Migrations/Bark-0.27.0-to-0.28.0/README.md`
-Plan step 8).
+**Status:** CLOSED 2026-11-20. The bump is device-checked and shipped as
+TestFlight build 28 on 2026-11-21 (`Migrations/Bark-0.27.0-to-0.28.0/README.md`).
 
 **Ground rules.** One phone is enough; the signet pair (A primary, B
 secondary) only for §2's Ark send if no other Ark address is at hand.

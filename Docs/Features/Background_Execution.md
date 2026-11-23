@@ -264,19 +264,38 @@ nobody had opened):
 | Christoph's iPhone 17, 2026-10-27 | 26 (debug) | 6.5 min | CloudKit `NSCloudKitMirroringDelegate _performExportWithRequest` committing on the store's SQL queue; main thread idle |
 | TestFlight 2026-10-28, iPhone19,2 | 26 | 8.5 h | main thread idle; symbolication garbage ("QRCode…") |
 
+**Evidence 2026-11-21/23** (crash feed re-pulled via `GetTopCrashIssues`,
+`is_beta: true`; one sample log per signature, so a signature's device count
+is the only hint of further reports under it):
+
+| Report | Build | Age at kill | Who held the store |
+|---|---|---|---|
+| TestFlight 2026-11-07, iPhone16,2 | 27 | 11 h | main thread idle in `mach_msg2_trap`; signature "SwiftUI withMemoryRebound" |
+| TestFlight 2026-11-09, iPhone18,1 | 27 | 1.7 s | thread 0 in `BarkWalletFFI.init` → `WalletBackupService.migrateLegacyDatabaseFileIfNeeded` inside `Arke_mobile.init`; thread 2 in CoreData's `PFCloudKitMetadataModelMigrator` recovering a WAL snapshot |
+| TestFlight 2026-11-18, iPhone17,3 | 27 | 11 h | `sqlite3BtreeCommitPhaseOne` inside CoreData `_commitTransactionForSaveRequest`; main thread idle otherwise |
+| TestFlight 2026-11-20, iPhone18,3 (iOS 27.3 beta) | 27 | 1.0 s | thread 0 in SwiftUI `App.main` scene build; thread 1 in CoreData's CloudKit migrator running `createTablesForEntities` |
+| TestFlight 2026-11-21, iPhone15,4 | 27 | 1.0 s | `SwiftDataHelper.createModelContainer` loading the store inside `Arke_mobile.init`, SQLite recovering the WAL index; signature "CoreData `_hasTableWithName:`", **4 devices** |
+
 Reading: every Arké crash on record is this kill; none is a fault in app
 code. The Organizer signature names ("BarkLogger", "QRCode", "SwiftUI
-withMemoryRebound") are whatever thread 0 happened to be doing. Three kills
-arrive 0.8–2.2 s after a launch with `Role: unknown`, i.e. a system-initiated
-start (prewarm, CloudKit silent push or BGTask) that is suspended again at
-once. A SwiftUI `App` initializer runs before `UIApplicationMain`, so by
+withMemoryRebound") are whatever thread 0 happened to be doing. Six of the
+eleven kills arrive 0.8–2.2 s after a launch with `Role: unknown`, i.e. a
+system-initiated start (prewarm, CloudKit silent push or BGTask) that is
+suspended again at once; the `_hasTableWithName:` signature alone covers
+four devices, so this is the shape testers see most. A SwiftUI `App`
+initializer runs before `UIApplicationMain` (the 2026-11-20 stack shows
+`Arke_mobile.init` called straight from `App.main`, before `runApp`), so by
 then `Arke_mobile.init` has built the CloudKit `ModelContainer`,
 `WalletManager` and `BarkWalletFFI`, and CoreData's CloudKit setup is
-touching the store on a second thread. The other three are the ordinary
-backgrounded app being suspended while a write (app or CloudKit's own
-export) is mid-commit. Apple's text ties the code to files in shared
-containers; our store sits in the app's own container and is killed anyway,
-so the reports win over the doc.
+touching the store on a second thread. That ordering also means no
+`UIApplication` exists yet to take a background task assertion from, which
+rules out the "hold an assertion across the init" direction and leaves
+deferral (construct the container and `WalletManager` at first scene
+activation). The other five are the ordinary backgrounded app being
+suspended while a write (app or CloudKit's own export) is mid-commit.
+Apple's text ties the code to files in shared containers; our store sits in
+the app's own container and is killed anyway, so the reports win over the
+doc.
 
 Users notice because TestFlight shows its crash-feedback prompt for these
 reports, long after a background kill nobody saw. Debug builds show nothing,
