@@ -167,19 +167,17 @@ class ExitProgressionService {
 
     // MARK: - Fee Rates
 
-    /// Explicit fee rate override for exit operations.
-    ///
-    /// On mainnet this is nil: bark resolves rates internally from its chain
-    /// source (fast tier for CPFP progression, regular for the claim), and
-    /// second-guessing that risks underpaying a real exit. Off mainnet the
-    /// same estimator gets poisoned by fee spam (signet estimates in the
-    /// six-digit sat/vB range), which makes bark's CPFP funding fail — so
-    /// pass the app-side rate, which FeeRateService sanity-caps on
-    /// non-mainnet networks. Fast tier for everything: it matches what
+    /// Explicit fee rate override for exit operations: nil on mainnet, the
+    /// capped app-side fast rate elsewhere. The rule and its reasoning live
+    /// in `ExitProgressionLogic.exitFeeRateOverride`, shared with the cost
+    /// estimate (`WalletManager.estimateExitCost`) so preview and broadcast
+    /// are priced the same way. Fast tier for everything: it matches what
     /// progression pays, and only overshoots the claim's regular tier.
     private func exitFeeRateOverride() async -> UInt64? {
-        guard let walletManager, !walletManager.isMainnet else { return nil }
-        return await walletManager.currentFeeRates().fast
+        guard let walletManager else { return nil }
+        return await ExitProgressionLogic.exitFeeRateOverride(isMainnet: walletManager.isMainnet) {
+            await walletManager.currentFeeRates().fast
+        }
     }
 
     // MARK: - Exit Progression Logic

@@ -530,6 +530,14 @@ class MockBarkWallet: BarkWalletProtocol {
         return []
     }
     
+    func estimateEmergencyExitFee(vtxoIds: [String], feeRateSatPerVb: UInt64?, destination: String?, feeMargin: Double?) async throws -> EmergencyExitFeeEstimate {
+        print("💰 Mock: Estimating exit fee for \(vtxoIds.count) VTXO(s)")
+        return EmergencyExitFeeEstimate(
+            exitBroadcastFeeSats: 12_000, claimFeeSats: 1_500, totalFeeSats: 13_500,
+            feeRateSatPerVb: feeRateSatPerVb ?? 8, txsToBroadcast: UInt64(vtxoIds.count), fundable: true
+        )
+    }
+
     func syncExits() async throws {
         try await Task.sleep(nanoseconds: 500_000_000)
         print("🔄 Mock: Syncing exits")

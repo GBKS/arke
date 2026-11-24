@@ -2,6 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ – %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -538,6 +539,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "備註"
+          }
+        }
+      }
+    },
+    "accessibility_section_collapse" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Double tap to collapse"
+          }
+        }
+      }
+    },
+    "accessibility_section_expand" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Double tap to expand"
           }
         }
       }
@@ -1595,6 +1618,94 @@
         }
       }
     },
+    "balance_exit_cost_unavailable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You can still start the move. The fees are paid from your Savings balance as it runs, so keep some there."
+          }
+        }
+      }
+    },
+    "balance_exit_cost_unknown" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "balance_exit_final_transaction" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Final transaction · 1"
+          }
+        }
+      }
+    },
+    "balance_exit_final_transaction_help" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Taken from the moved amount."
+          }
+        }
+      }
+    },
+    "balance_exit_too_small_help" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Amounts this small can only be moved with the server's help. Refresh while it is available."
+          }
+        }
+      }
+    },
+    "balance_exit_too_small_to_move" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Too small to move"
+          }
+        }
+      }
+    },
+    "balance_exit_transactions_count" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Exit transactions · %lld"
+          }
+        }
+      }
+    },
+    "balance_exit_transactions_help" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paid from your Savings as each one goes out."
+          }
+        }
+      }
+    },
     "balance_final_step_fee" : {
       "localizations" : {
         "de" : {
@@ -1647,6 +1758,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "只有在伺服器不配合時才使用強制轉移。"
+          }
+        }
+      }
+    },
+    "balance_forced_move_nothing_movable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your %@ are in amounts too small to move without the server's help. Refresh while it is available."
+          }
+        }
+      }
+    },
+    "balance_forced_move_nothing_movable_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nothing a forced move can take"
           }
         }
       }

@@ -7,48 +7,26 @@
 
 // MARK: - Outstanding Issues & TODOs
 
-// NOTE: Exit Cost Estimation (FINAL CORRECTION 2026-04-24)
-// The calculateExitCost() function uses conservative assumptions based on Bark's implementation:
-// 
-// Critical corrections from detailed Bark developer feedback:
-// 1. NO deduplication assumed (0%) - safest without full VTXO chain txid analysis
-// 2. Exit tx weight: 1012 WU (RADIX=4: 1 input + 4 P2TR outputs + 1 P2A anchor)
-// 3. Tree depth: 3 levels (conservative budget for typical round sizes)
-// 4. Claim tx: 214 + N×304 WU (script-path spend, not keyspend)
-// 
-// Round tree structure (mod.rs, RADIX=4):
-// - Round size 1-4 VTXOs → depth 1 → 1 exit tx per VTXO
-// - Round size 5-16 VTXOs → depth 2 → 2 exit txs per VTXO
-// - Round size 17-64 VTXOs → depth 3 → 3 exit txs per VTXO
-// - Round size 65-256 VTXOs → depth 4 → 4 exit txs per VTXO
-// 
-// Exit transaction weight (RADIX=4):
-// - Formula: (64 + 43×R)×4 + 68 where R=4
-// - Result: 1012 WU per exit transaction at any tree level
-// 
-// Claim transaction weight (script-path spend):
-// - Witness per input: 140 WU (sig + 39-byte DelayedSignClause + 33-byte control block)
-// - Input: 164 WU (non-witness) + 140 WU (witness) = 304 WU
-// - Overhead: 214 WU (base tx + marker/flag + outputs)
-// - Formula: 214 + N×304 WU
-// 
-// Example (10 VTXOs, depth 3, 8 sat/vB):
-// - Exit phase: (1012×10×3)/4 × 8 × 2 = 121,440 sats
-// - Claim phase: (214+10×304)/4 × 8 = 6,508 sats
-// - Total with 15% margin: ~147,150 sats
+// NOTE: Exit Cost Estimation (replaced 2026-11-23, Features/Exit_Cost_Estimate.md)
+// The cost card is bark's own estimate (estimateEmergencyExitFee via
+// WalletManager.estimateExitCost): it resolves each VTXO's real exit chain,
+// skips confirmed transactions and packages already in the mempool at the
+// target rate (below it they are priced as RBF replacements), applies
+// bark's fee margin to the broadcast leg and signs a claim draft for its weight. The
+// app no longer prices the move itself. A thrown estimate is shown as
+// "cost could not be estimated" and never blocks the start.
 
-// NOTE: Fee Rates for progressExits()/drainExits() (verified against bark 0.3.0 sources)
+// NOTE: Fee Rates for progressExits()/drainExits()/estimateEmergencyExitFee()
 // On mainnet, nil is passed and Bark resolves it internally from its chain
 // source (the same Esplora backend this app configures, cached 30s):
 // - progressExits: uses the FAST tier (1-block target) for CPFP fee bumping
 // - drainExits: uses the REGULAR tier (3-block target) for the claim tx
 // Do NOT replace nil with a hardcoded rate on mainnet — Bark's RBF guard rejects
-// rates below the RBF minimum. Off mainnet, ExitProgressionService passes the
-// app-side rate instead (see exitFeeRateOverride), because signet fee spam
-// poisons the estimator with six-digit sat/vB values that make CPFP funding fail.
-// The cost *estimate* shown to the user comes from FeeRateService (fast tier),
-// which queries the same endpoint and is sanity-capped off mainnet, so preview
-// and broadcast rates agree.
+// rates below the RBF minimum. Off mainnet the app-side fast rate is passed
+// instead, because signet fee spam poisons the estimator with six-digit
+// sat/vB values that make CPFP funding fail. The one rule for all three
+// calls is ExitProgressionLogic.exitFeeRateOverride, so the estimate shown
+// here and the rates the exit is paid at agree.
 
 // TODO: Offline Claim Broadcast Fallback (LOW PRIORITY)
 // Currently, drainExits() creates a signed PSBT and progressExits() broadcasts it
@@ -79,9 +57,19 @@ struct ExitView_iOS: View {
     @State private var showingError = false
     @State private var inFlightExits: [ExitVtxo] = []
     @State private var uncoveredVtxos: [VTXOModel] = []
+    /// Ids bark reported as non-standard while estimating (sub-dust
+    /// outputs inside the exit chain, which the amount cannot see). Reset
+    /// on every load; added to the dust partition for display and start.
+    @State private var excludedByEstimate: Set<String> = []
     @State private var hasLoadedExitData = false
-    @State private var exitCostEstimate: ExitCostEstimate?
+    /// nil until the first estimate has been attempted; `.unavailable` when
+    /// bark threw, which leaves Start enabled (DECIDED 2026-10-19).
+    @State private var costEstimate: ExitCostEstimateOutcome?
     @State private var isEstimatingCost = false
+    /// Bumped per `estimateExitCost` run; only the newest run writes, so a
+    /// pull-to-refresh estimate cannot overwrite the one a Start tap is
+    /// showing in the confirmation alert (review F3 2026-11-23).
+    @State private var estimateGeneration = 0
 
     @AppStorage(UserDefaults.notificationsEnabledKey)
     private var notificationsEnabled: Bool = false
@@ -106,14 +94,39 @@ struct ExitView_iOS: View {
     
     // Computed properties
 
-    /// Sum of spendable VTXOs that are not part of any in-flight exit —
-    /// the amount a newly started forced move would actually cover.
-    private var uncoveredBalance: UInt64 {
-        UInt64(uncoveredVtxos.reduce(0) { $0 + $1.amountSat })
+    /// Uncovered VTXOs a forced move can take: above the dust limit and not
+    /// reported as non-standard by the estimate. This is the set the card
+    /// prices and the set `startExit` passes, so they are one number.
+    private var movableVtxos: [VTXOModel] {
+        ExitEligibility.partition(uncoveredVtxos).movable
+            .filter { !excludedByEstimate.contains($0.id) }
     }
 
-    private var onchainBalance: UInt64 {
-        UInt64(manager.onchainBalance?.totalSat ?? 0)
+    /// Uncovered VTXOs a forced move leaves behind (DECIDED 2026-11-23:
+    /// shown, not silently skipped; a refresh is their way out).
+    private var unmovableVtxos: [VTXOModel] {
+        let partition = ExitEligibility.partition(uncoveredVtxos)
+        return partition.unmovable + partition.movable.filter { excludedByEstimate.contains($0.id) }
+    }
+
+    /// Sum of the movable VTXOs: the amount a new forced move would move.
+    private var movableBalance: UInt64 {
+        UInt64(movableVtxos.reduce(0) { $0 + $1.amountSat })
+    }
+
+    private var unmovableSummary: ExitUnmovableVtxos? {
+        guard !unmovableVtxos.isEmpty else { return nil }
+        return ExitUnmovableVtxos(
+            count: unmovableVtxos.count,
+            totalSats: UInt64(unmovableVtxos.reduce(0) { $0 + $1.amountSat })
+        )
+    }
+
+    /// Confirmed Savings only: bark funds the exit's CPFP children from
+    /// confirmed coins, so unconfirmed funds would pass a check here and
+    /// then stall the broadcast. `totalSat` was the earlier, wrong compare.
+    private var confirmedOnchainBalance: UInt64 {
+        UInt64(clamping: manager.onchainBalance?.confirmedSat ?? 0)
     }
     
     var body: some View {
@@ -124,10 +137,10 @@ struct ExitView_iOS: View {
                         .controlSize(.large)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 120)
-                } else if uncoveredVtxos.isEmpty && !inFlightExits.isEmpty {
-                    // Everything spendable is already part of an in-flight
-                    // forced move — nothing new to start. Progress lives in
-                    // the activity view, not here.
+                } else if movableVtxos.isEmpty && !inFlightExits.isEmpty {
+                    // Everything a forced move can take is already part of an
+                    // in-flight one — nothing new to start (dust left behind
+                    // does not count). Progress lives in the activity view.
                     ForcedMoveUnderwayView(onGoToActivity: onNavigateToActivity) {
                         GeometryReader { geometry in
                             LoopingVideoPlayer_iOS.aspectFill(
@@ -144,16 +157,20 @@ struct ExitView_iOS: View {
                     // spendable; NoExitView also renders the zero-balance
                     // empty state.
                     NoExitView(
-                        spendableBalance: uncoveredBalance,
+                        spendableBalance: movableBalance,
                         isProcessing: isProcessing || isEstimatingCost,
                         onStartExit: {
                             Task {
-                                await estimateExitCost()
-                                showingStartConfirmation = true
+                                // Only this run's own result may open the
+                                // alert; a superseded run would confirm a
+                                // set another estimate is still revising.
+                                if await estimateExitCost() {
+                                    showingStartConfirmation = true
+                                }
                             }
                         },
-                        exitCostEstimate: exitCostEstimate,
-                        onchainBalance: onchainBalance,
+                        costEstimate: costEstimate,
+                        unmovable: unmovableSummary,
                         isConnectedToServer: manager.connectionStatus.isConnected,
                         hasOngoingRefresh: manager.hasActiveRefresh,
                         onGoToBalance: onNavigateToBalance
@@ -172,19 +189,19 @@ struct ExitView_iOS: View {
         }
         .task {
             await loadExitData()
-            if !uncoveredVtxos.isEmpty {
+            if !movableVtxos.isEmpty {
                 await estimateExitCost()
             }
         }
         .refreshable {
             await loadExitData()
-            if !uncoveredVtxos.isEmpty {
+            if !movableVtxos.isEmpty {
                 await estimateExitCost()
             }
         }
         .alert(String(localized: "action_start_forced_move", defaultValue: "Start a forced move"), isPresented: $showingStartConfirmation) {
             Button(L10n.buttonCancel, role: .cancel) { }
-            if let estimate = exitCostEstimate, !estimate.canAfford {
+            if costEstimate?.blocksStart == true {
                 Button(String(localized: "settings_board_funds", defaultValue: "Board Funds")) {
                     // TODO: Navigate to board flow
                 }
@@ -196,32 +213,20 @@ struct ExitView_iOS: View {
                 }
             }
         } message: {
-            if let estimate = exitCostEstimate {
-                if estimate.canAfford {
-                    /*
-                    Text("""
-                    Recover \(BitcoinFormatter.shared.formatAmount(spendableBalance))?
-                    
-                    Estimated cost: \(BitcoinFormatter.shared.formatAmount(Int(estimate.totalCost)))
-                    Fee rate: \(estimate.feeRate) sat/vB
-                    
-                    This takes about 24 hours and cannot be cancelled.
-                    """)
-                    */
-                    Text(String(localized: "settings_forced_move_duration_warning", defaultValue: "This takes 10+ hours and cannot be cancelled."))
-                } else {
-                    Text("""
-                    ⚠️ Insufficient onchain balance
-                    
-                    Required: \(BitcoinFormatter.shared.formatAmount(Int(estimate.totalCost)))
-                    Available: \(BitcoinFormatter.shared.formatAmount(Int(estimate.onchainBalance)))
-                    Need to board: \(BitcoinFormatter.shared.formatAmount(Int(estimate.shortfall)))
-                    
-                    Please board more Bitcoin to your savings balance before starting.
-                    """)
-                }
-            } else {
-                Text(String(localized: "balance_confirm_recover", defaultValue: "Move \(BitcoinFormatter.shared.formatAmount(Int(uncoveredBalance))) to Savings? It takes 10+ hours and cannot be cancelled."))
+            switch costEstimate {
+            case .estimated(let estimate) where !estimate.canAfford:
+                // Only the broadcast leg is paid from Savings; the claim fee
+                // comes out of the moved amount, so it is not in the compare.
+                Text(String(
+                    localized: "settings_forced_move_insufficient_savings",
+                    defaultValue: "Not enough confirmed Savings to start.\n\nFee to start: \(BitcoinFormatter.shared.formatAmount(Int(estimate.broadcastFeeSats)))\nConfirmed Savings: \(BitcoinFormatter.shared.formatAmount(Int(estimate.confirmedOnchainBalanceSats)))\nMissing: \(BitcoinFormatter.shared.formatAmount(Int(estimate.shortfall)))\n\nAdd to your Savings balance before starting."
+                ))
+            case .estimated:
+                Text(String(localized: "settings_forced_move_duration_warning", defaultValue: "This takes 10+ hours and cannot be cancelled."))
+            case .unavailable:
+                Text(String(localized: "settings_forced_move_cost_unknown_warning", defaultValue: "The cost could not be estimated; fees are paid from your Savings balance as the move runs. It takes 10+ hours and cannot be cancelled."))
+            case nil:
+                Text(String(localized: "balance_confirm_recover", defaultValue: "Move \(BitcoinFormatter.shared.formatAmount(Int(movableBalance))) to Savings? It takes 10+ hours and cannot be cancelled."))
             }
         }
         .tint(Color.Arke.gold4)
@@ -247,114 +252,71 @@ struct ExitView_iOS: View {
     
     // MARK: - Actions
 
-    private func estimateExitCost() async {
-        guard !uncoveredVtxos.isEmpty else { return }
+    /// Ask bark to price a forced move of exactly the uncovered VTXOs (the
+    /// set `startExit` confirms; an in-flight exit's VTXOs can still read as
+    /// spendable, so the explicit list is what keeps preview and action in
+    /// step). A throw becomes `.unavailable`: the move stays startable.
+    /// Returns true when this run's result landed in `costEstimate`, false
+    /// when nothing was movable or a newer run superseded it.
+    @discardableResult
+    private func estimateExitCost() async -> Bool {
+        guard !movableVtxos.isEmpty else { return false }
 
+        estimateGeneration += 1
+        let generation = estimateGeneration
         isEstimatingCost = true
-        defer { isEstimatingCost = false }
-
-        print("💰 Estimating exit cost...")
-
-        // Get current fee rate (Esplora-backed, falls back to defaults)
-        let feeRate = await estimateCurrentFeeRate()
-        print("   Fee rate: \(feeRate) sat/vB")
-
-        // Only the VTXOs a new forced move would actually cover
-        let vtxoCount = uncoveredVtxos.count
-        print("   VTXOs to exit: \(vtxoCount)")
-
-        // Estimate transaction costs
-        let estimate = calculateExitCost(
-            vtxoCount: vtxoCount,
-            feeRateSatPerVb: feeRate,
-            onchainBalance: onchainBalance
-        )
-
-        print("   Estimated cost: \(estimate.totalCost) sats")
-        print("   Can afford: \(estimate.canAfford)")
-
-        exitCostEstimate = estimate
-    }
-    
-    private func estimateCurrentFeeRate() async -> UInt64 {
-        // Fast tier matches what progressExits actually pays for CPFP
-        // when it resolves its nil fee rate internally
-        return await manager.currentFeeRates().fast
-    }
-    
-    private func calculateExitCost(
-        vtxoCount: Int,
-        feeRateSatPerVb: UInt64,
-        onchainBalance: UInt64
-    ) -> ExitCostEstimate {
-        // CONSERVATIVE ASSUMPTION: No deduplication
-        // Bark deduplicates parent exit transactions by txid (transaction_manager.rs)
-        // Dedup rate depends entirely on round tree structure:
-        // - VTXOs from different rounds: 0% deduplication (every txid is unique)
-        // - VTXOs from same round: 30-60%+ deduplication (shared upper-tree txs)
-        // Without access to full VTXO chain txids, safest assumption is NO deduplication
-        
-        // Exit transaction weight (RADIX=4 from mod.rs)
-        // Each exit tx at any tree level has:
-        // - 1 taproot keyspend input
-        // - 4 P2TR outputs (3 siblings + chain-continuation)
-        // - 1 P2A anchor output (13 vbytes = 52 WU)
-        // Weight = (64 + 43×R)×4 + 68, where R=4 for round tree
-        // Result: (64 + 43×4)×4 + 68 = 1012 WU per exit tx
-        let exitTxWeight: UInt64 = 1012
-        
-        // Helper function to calculate cost for specific parameters
-        func calculate(depth: UInt64, cpfpMultiplier: Double, safetyMargin: Double) -> UInt64 {
-            // Total weight of all parent transactions in exit chains
-            let totalParentWeight = exitTxWeight * UInt64(vtxoCount) * depth
-            let totalParentVbytes = totalParentWeight / 4
-            
-            // CPFP fee with variable multiplier
-            let exitPhaseFee = UInt64(Double(totalParentVbytes * feeRateSatPerVb) * cpfpMultiplier)
-            
-            // Claim transaction fee
-            // Claim tx uses script-path spend through DelayedSignClause
-            // Formula: 214 + 304×N WU
-            let claimTxWeight: UInt64 = UInt64(214 + vtxoCount * 304)
-            let claimFee = (claimTxWeight / 4) * feeRateSatPerVb
-            
-            // Apply safety margin
-            let baseCost = exitPhaseFee + claimFee
-            return UInt64(Double(baseCost) * safetyMargin)
+        defer {
+            if generation == estimateGeneration { isEstimatingCost = false }
         }
-        
-        // Optimistic scenario: depth=1 (boarding VTXOs), CPFP=1.5x, margin=1.10
-        // Assumes mostly boarding VTXOs with minimal tree depth
-        let lowCost = calculate(depth: 1, cpfpMultiplier: 1.5, safetyMargin: 1.10)
-        
-        // Mid-point scenario: depth=2, CPFP=1.8x, margin=1.15
-        // Reasonable average for mixed VTXO sources
-        let midCost = calculate(depth: 2, cpfpMultiplier: 1.8, safetyMargin: 1.15)
-        
-        // Conservative scenario: depth=3, CPFP=2.0x, margin=1.15
-        // Tree depth budget: Round size → Depth: 1-4 VTXOs=1, 5-16=2, 17-64=3, 65-256=4
-        // CPFP multiplier 2x is deliberately generous (real is typically 1.3-1.8x)
-        let highCost = calculate(depth: 3, cpfpMultiplier: 2.0, safetyMargin: 1.15)
-        
-        // Calculate transaction counts
-        // Formula: (vtxoCount × depth) + 1 claim transaction
-        // Each VTXO requires 'depth' exit transactions, then 1 final claim batches all
-        let minTransactions = (vtxoCount * 1) + 1  // Optimistic: depth=1 + claim
-        let maxTransactions = (vtxoCount * 3) + 1  // Conservative: depth=3 + claim
-        
-        // Use highCost for affordability check (be safe)
-        let canAfford = onchainBalance >= highCost
-        
-        return ExitCostEstimate(
-            lowCost: lowCost,
-            totalCost: midCost,
-            highCost: highCost,
-            minTransactions: minTransactions,
-            maxTransactions: maxTransactions,
-            feeRate: feeRateSatPerVb,
-            canAfford: canAfford,
-            onchainBalance: onchainBalance
-        )
+
+        let vtxoIds = movableVtxos.map(\.id)
+        print("💰 Estimating exit cost for \(vtxoIds.count) VTXO(s), \(unmovableVtxos.count) ineligible left out...")
+
+        // Both sides of the compare from bark, at the same moment: the
+        // confirmed balance is read from bark's BDK wallet directly (a local
+        // read, the number progressExits' own funding check sees) rather
+        // than the cached model, which only the last refresh wrote (review
+        // F2 2026-11-23). The cached model is the fallback if the read fails.
+        let confirmed = (try? await manager.getOnchainBalance())
+            .map { UInt64(clamping: $0.confirmedSat) } ?? confirmedOnchainBalance
+
+        // bark rejects the whole estimate at the first VTXO whose exit chain
+        // is not relayable; the amount partition catches sub-dust outputs,
+        // this loop catches the rest by excluding what bark names and
+        // retrying (DECIDED 2026-11-23, Features/Exit_Cost_Estimate.md §8).
+        var outcome: ExitCostEstimateOutcome?
+        var newlyExcluded: [String] = []
+        do {
+            let result = try await ExitEligibility.performExcludingIneligible(ids: vtxoIds) { ids in
+                try await manager.estimateExitCost(vtxoIds: ids)
+            }
+            newlyExcluded = result.excludedIds
+            if !newlyExcluded.isEmpty {
+                print("⚠️ Exit cost estimate excluded \(newlyExcluded.count) non-standard VTXO(s): \(newlyExcluded)")
+            }
+            if let barkEstimate = result.value {
+                let estimate = ExitCostEstimate(bark: barkEstimate, confirmedOnchainBalanceSats: confirmed)
+                print("💰 Exit cost estimate for \(result.acceptedIds.count) VTXO(s): broadcast \(estimate.broadcastFeeSats) sats over \(estimate.transactionsToBroadcast) tx at \(estimate.feeRateSatPerVb) sat/vB (margin included), claim \(estimate.claimFeeSats) sats, confirmed Savings \(estimate.confirmedOnchainBalanceSats) sats, can afford: \(estimate.canAfford)")
+                outcome = .estimated(estimate)
+            } else {
+                // Every candidate was excluded: nothing to price, nothing to
+                // start. The view shows the dust-only state, not a failure.
+                print("⚠️ Exit cost estimate: nothing left to price, all candidates non-standard")
+                outcome = nil
+            }
+        } catch {
+            // DECIDED 2026-10-19: a forced move is a recovery action; an
+            // estimate that cannot be made is reported, not enforced.
+            print("⚠️ Exit cost could not be estimated: \(error)")
+            outcome = .unavailable
+        }
+
+        // A newer run (pull-to-refresh, or a Start tap during one) owns the
+        // state now; this result would overwrite what an open alert shows.
+        guard generation == estimateGeneration else { return false }
+        excludedByEstimate.formUnion(newlyExcluded)
+        costEstimate = outcome
+        return true
     }
     
     private func loadExitData() async {
@@ -373,8 +335,12 @@ struct ExitView_iOS: View {
             uncoveredVtxos = vtxos.filter {
                 $0.state == .spendable && !inFlightIds.contains($0.id)
             }
+            // Fresh load, fresh eligibility: a VTXO excluded last time is
+            // tested again by the next estimate.
+            excludedByEstimate = []
 
-            print("📊 Exit data loaded: \(inFlightExits.count) in-flight exit(s), \(uncoveredVtxos.count) uncovered VTXO(s)")
+            let partition = ExitEligibility.partition(uncoveredVtxos)
+            print("📊 Exit data loaded: \(inFlightExits.count) in-flight exit(s), \(uncoveredVtxos.count) uncovered VTXO(s), \(partition.unmovable.count) below the dust limit")
 
             // Sync exit state
             try await manager.syncExits()
@@ -393,18 +359,48 @@ struct ExitView_iOS: View {
         do {
             print("🚪 Starting unilateral exit...")
 
-            // Start exit via wallet manager (Bark SDK handles all tracking).
-            // With exits already in flight, pass the uncovered VTXO ids
-            // explicitly so what the user confirmed is exactly what exits —
-            // exiting VTXOs can still read as spendable early on, and an
-            // "entire wallet" call must not depend on bark deduplicating them.
-            let result: String
-            if inFlightExits.isEmpty {
-                result = try await manager.startExit()
-            } else {
-                result = try await manager.startExitForVTXOs(vtxo_ids: uncoveredVtxos.map(\.id))
+            // Always by explicit ids, always the movable set the card priced
+            // (DECIDED 2026-11-23): bark's entire-wallet start skips
+            // non-standard VTXOs silently and reports success even when it
+            // started nothing, while the explicit-ids start throws at the
+            // first sub-dust VTXO. Passing exactly what the user confirmed
+            // avoids both, and keeps in-flight VTXOs (which can still read
+            // as spendable early on) out of the call.
+            // Re-read the VTXO set at start time, as bark's entire-wallet
+            // start did: a refresh between load and tap may have consumed a
+            // confirmed VTXO, and bark would start an exit that later ends
+            // "already spent". Only a subset of what was confirmed can go.
+            let confirmedIds = movableVtxos.map(\.id)
+            let stillSpendable = Set(try await manager.getVTXOs().filter { $0.state == .spendable }.map(\.id))
+            let ids = confirmedIds.filter { stillSpendable.contains($0) }
+            if ids.count < confirmedIds.count {
+                print("⚠️ Exit start: \(confirmedIds.count - ids.count) confirmed VTXO(s) no longer spendable, left out")
             }
-            print("✅ Exit started: \(result)")
+            guard !ids.isEmpty else {
+                print("⚠️ Exit not started: nothing a forced move can take")
+                await loadExitData()
+                return
+            }
+
+            // bark's explicit-ids start persists each exit before checking
+            // the next id, so an ineligible VTXO the estimate did not see
+            // (estimate unavailable, cap hit, superseded run) would leave the
+            // ids before it started and the rest not. The same exclude-and-
+            // retry loop as the estimate completes the set: bark skips ids
+            // already in the exit process on the retry.
+            let start = try await ExitEligibility.performExcludingIneligible(ids: ids) { ids in
+                try await manager.startExitForVTXOs(vtxo_ids: ids)
+            }
+            if !start.excludedIds.isEmpty {
+                print("⚠️ Exit start excluded \(start.excludedIds.count) ineligible VTXO(s): \(start.excludedIds)")
+                excludedByEstimate.formUnion(start.excludedIds)
+            }
+            guard let result = start.value else {
+                print("⚠️ Exit not started: every candidate was ineligible")
+                await loadExitData()
+                return
+            }
+            print("✅ Exit started for \(start.acceptedIds.count) VTXO(s), \(unmovableVtxos.count) left behind: \(result)")
 
             // Ask for notification permission at the moment of commitment so
             // the hourly check-in reminders can actually fire. Granting a
@@ -432,6 +428,12 @@ struct ExitView_iOS: View {
             print("❌ Failed to start exit: \(error)")
             errorMessage = "Failed to start exit: \(error.localizedDescription)"
             showingError = true
+            // A failure after a partial start must not leave started exits
+            // unmonitored and the screen showing the old amount.
+            if let exitVtxos = try? await manager.getExitVtxos(), exitVtxos.contains(where: \.isInFlight) {
+                await manager.exitProgressionService?.startExitMonitoring(for: exitVtxos)
+            }
+            await loadExitData()
         }
     }
     

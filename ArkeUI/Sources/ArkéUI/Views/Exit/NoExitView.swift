@@ -11,8 +11,12 @@ public struct NoExitView<Media: View>: View {
     let spendableBalance: UInt64
     let isProcessing: Bool
     let onStartExit: () -> Void
-    let exitCostEstimate: ExitCostEstimate?
-    let onchainBalance: UInt64
+    /// nil while no estimate has been attempted yet (loading); `.unavailable`
+    /// when bark could not price the move, which never blocks the start.
+    let costEstimate: ExitCostEstimateOutcome?
+    /// Spendable pieces a forced move cannot take (below the dust limit or
+    /// otherwise not relayable). They are not in `spendableBalance`.
+    let unmovable: ExitUnmovableVtxos?
     let isConnectedToServer: Bool
     let hasOngoingRefresh: Bool
     let onGoToBalance: (() -> Void)?
@@ -27,8 +31,8 @@ public struct NoExitView<Media: View>: View {
         spendableBalance: UInt64,
         isProcessing: Bool,
         onStartExit: @escaping () -> Void,
-        exitCostEstimate: ExitCostEstimate?,
-        onchainBalance: UInt64,
+        costEstimate: ExitCostEstimateOutcome?,
+        unmovable: ExitUnmovableVtxos? = nil,
         isConnectedToServer: Bool,
         hasOngoingRefresh: Bool = false,
         onGoToBalance: (() -> Void)? = nil,
@@ -37,8 +41,8 @@ public struct NoExitView<Media: View>: View {
         self.spendableBalance = spendableBalance
         self.isProcessing = isProcessing
         self.onStartExit = onStartExit
-        self.exitCostEstimate = exitCostEstimate
-        self.onchainBalance = onchainBalance
+        self.costEstimate = costEstimate
+        self.unmovable = unmovable
         self.isConnectedToServer = isConnectedToServer
         self.hasOngoingRefresh = hasOngoingRefresh
         self.onGoToBalance = onGoToBalance
@@ -156,13 +160,19 @@ public struct NoExitView<Media: View>: View {
                     }
                 }
 
-                // Exit cost estimate card (if available)
-                if let estimate = exitCostEstimate {
+                // Exit cost estimate card: bark's two legs, or the note that
+                // the cost could not be priced. Nothing while loading.
+                switch costEstimate {
+                case .estimated(let estimate):
                     ExitCostEstimateCard(
                         spendableBalance: spendableBalance,
                         estimate: estimate,
-                        onchainBalance: onchainBalance
+                        unmovable: unmovable
                     )
+                case .unavailable:
+                    ExitCostUnavailableCard()
+                case nil:
+                    EmptyView()
                 }
                 
                 // Icon and title
@@ -195,7 +205,7 @@ public struct NoExitView<Media: View>: View {
                 Button {
                     onStartExit()
                 } label: {
-                    if let estimate = exitCostEstimate, !estimate.canAfford {
+                    if costEstimate?.blocksStart == true {
                         Label(String(localized: "button_insufficient_balance", defaultValue: "Insufficient Balance", bundle: .module), systemImage: "exclamationmark.triangle")
                             .font(.system(size: 21, weight: .semibold))
                             .frame(maxWidth: .infinity)
@@ -210,8 +220,24 @@ public struct NoExitView<Media: View>: View {
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                .tint(exitCostEstimate?.canAfford == false ? .red : Color.Arke.gold)
-                .disabled(spendableBalance == 0 || isProcessing || (exitCostEstimate?.canAfford == false) || !allAcknowledged)
+                .tint(costEstimate?.blocksStart == true ? .red : Color.Arke.gold)
+                // An unaffordable estimate blocks; a missing or failed one
+                // does not (DECIDED 2026-10-19: a forced move is a recovery
+                // action, a thrown estimate never blocks it).
+                .disabled(spendableBalance == 0 || isProcessing || costEstimate?.blocksStart == true || !allAcknowledged)
+            } else if let unmovable, unmovable.count > 0 {
+                // Everything spendable is below the dust limit. bark's
+                // entire-wallet start would report success and start nothing,
+                // so there is no Start button here; the way out is a refresh.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(String(localized: "balance_forced_move_nothing_movable_title", defaultValue: "Nothing a forced move can take", bundle: .module))
+                        .font(.title3)
+                        .fontWeight(.semibold)
+                    Text(String(localized: "balance_forced_move_nothing_movable", defaultValue: "Your \(BitcoinFormatter.shared.formatAmount(Int(unmovable.totalSats))) are in amounts too small to move without the server's help. Refresh while it is available.", bundle: .module))
+                        .font(.body)
+                        .foregroundColor(.secondary)
+                }
+                .padding(.top, 10)
             } else {
                 Text(String(localized: "balance_no_bitcoin_payments", defaultValue: "You don't have any bitcoin in your payments balance to move.", bundle: .module))
                     .font(.title3)
@@ -271,50 +297,89 @@ struct ExitCostRow: View {
 
 // MARK: - Supporting Types
 
-public struct ExitCostEstimate {
-    public let lowCost: UInt64      // Optimistic scenario
-    public let totalCost: UInt64    // Mid-point estimate
-    public let highCost: UInt64     // Conservative scenario
-    public let minTransactions: Int // Optimistic transaction count
-    public let maxTransactions: Int // Conservative transaction count
-    let feeRate: UInt64
-    public let canAfford: Bool
-    public let onchainBalance: UInt64
+/// bark's pricing of a forced move, as `estimateEmergencyExitFee` splits
+/// it: the fees to broadcast the exit transactions now and the claim fee
+/// taken from the moved amount later. Bark-free so the package can render
+/// and preview it; the mapping from the FFI type lives in Shared.
+public struct ExitCostEstimate: Equatable, Sendable {
+    /// CPFP fees to broadcast every exit transaction that is not confirmed
+    /// yet, with bark's fee margin already applied. Paid now from the
+    /// confirmed onchain (Savings) balance.
+    public let broadcastFeeSats: UInt64
+    /// Fee of the single batched transaction that later claims the matured
+    /// exit outputs. Deducted from the moved amount, never from Savings.
+    public let claimFeeSats: UInt64
+    /// Fee rate the broadcast leg was priced at, before the margin.
+    public let feeRateSatPerVb: UInt64
+    /// Exit transactions that still need broadcasting; confirmed tree
+    /// transactions and packages already in the mempool are not counted.
+    public let transactionsToBroadcast: Int
+    /// The confirmed onchain balance at estimate time. Unconfirmed funds do
+    /// not count: bark funds the CPFP children from confirmed coins only.
+    public let confirmedOnchainBalanceSats: UInt64
 
     public init(
-        lowCost: UInt64,
-        totalCost: UInt64,
-        highCost: UInt64,
-        minTransactions: Int,
-        maxTransactions: Int,
-        feeRate: UInt64,
-        canAfford: Bool,
-        onchainBalance: UInt64
+        broadcastFeeSats: UInt64,
+        claimFeeSats: UInt64,
+        feeRateSatPerVb: UInt64,
+        transactionsToBroadcast: Int,
+        confirmedOnchainBalanceSats: UInt64
     ) {
-        self.lowCost = lowCost
-        self.totalCost = totalCost
-        self.highCost = highCost
-        self.minTransactions = minTransactions
-        self.maxTransactions = maxTransactions
-        self.feeRate = feeRate
-        self.canAfford = canAfford
-        self.onchainBalance = onchainBalance
+        self.broadcastFeeSats = broadcastFeeSats
+        self.claimFeeSats = claimFeeSats
+        self.feeRateSatPerVb = feeRateSatPerVb
+        self.transactionsToBroadcast = transactionsToBroadcast
+        self.confirmedOnchainBalanceSats = confirmedOnchainBalanceSats
     }
 
+    public var totalFeeSats: UInt64 {
+        broadcastFeeSats + claimFeeSats
+    }
+
+    /// Whether confirmed Savings cover the broadcast leg. Only that leg is
+    /// paid from Savings; the claim fee comes out of the moved amount, so it
+    /// is not part of the compare. The margin is already in the number.
+    public var canAfford: Bool {
+        confirmedOnchainBalanceSats >= broadcastFeeSats
+    }
+
+    /// What Savings is missing to start, zero when affordable.
     public var shortfall: UInt64 {
-        canAfford ? 0 : highCost - onchainBalance
+        canAfford ? 0 : broadcastFeeSats - confirmedOnchainBalanceSats
+    }
+}
+
+/// Spendable VTXOs a forced move leaves behind: below the dust limit, or
+/// reported by bark as not relayable. Shown as one line so the amount the
+/// card prices and the amount that will move are the same number.
+public struct ExitUnmovableVtxos: Equatable, Sendable {
+    public let count: Int
+    public let totalSats: UInt64
+
+    public init(count: Int, totalSats: UInt64) {
+        self.count = count
+        self.totalSats = totalSats
+    }
+}
+
+/// The result of asking bark for the cost. A failed estimate is a distinct
+/// state so the screen can say so without blocking the move.
+public enum ExitCostEstimateOutcome: Equatable, Sendable {
+    case estimated(ExitCostEstimate)
+    /// bark threw (unknown, exited, spent or swept VTXO, chain source down,
+    /// FFI error). The move stays available; only the number is missing.
+    case unavailable
+
+    public var estimate: ExitCostEstimate? {
+        if case .estimated(let estimate) = self { return estimate }
+        return nil
     }
 
-    public var isRange: Bool {
-        lowCost != highCost
-    }
-
-    public var transactionRange: String {
-        if minTransactions == maxTransactions {
-            return "\(minTransactions)"
-        } else {
-            return "\(minTransactions) – \(maxTransactions)"
-        }
+    /// True only for an estimate Savings cannot pay for. DECIDED 2026-10-19:
+    /// an estimate that could not be made never blocks a forced move.
+    public var blocksStart: Bool {
+        if case .estimated(let estimate) = self { return !estimate.canAfford }
+        return false
     }
 }
 
@@ -328,17 +393,13 @@ public struct ExitCostEstimate {
             spendableBalance: 100000,
             isProcessing: false,
             onStartExit: {},
-            exitCostEstimate: ExitCostEstimate(
-                lowCost: 12000,
-                totalCost: 15000,
-                highCost: 18000,
-                minTransactions: 4,
-                maxTransactions: 7,
-                feeRate: 8,
-                canAfford: true,
-                onchainBalance: 50000
-            ),
-            onchainBalance: 50000,
+            costEstimate: .estimated(ExitCostEstimate(
+                broadcastFeeSats: 12000,
+                claimFeeSats: 1500,
+                feeRateSatPerVb: 8,
+                transactionsToBroadcast: 4,
+                confirmedOnchainBalanceSats: 50000
+            )),
             isConnectedToServer: true,
             onGoToBalance: {}
         ) {
@@ -355,17 +416,13 @@ public struct ExitCostEstimate {
             spendableBalance: 100000,
             isProcessing: false,
             onStartExit: {},
-            exitCostEstimate: ExitCostEstimate(
-                lowCost: 12000,
-                totalCost: 15000,
-                highCost: 18000,
-                minTransactions: 4,
-                maxTransactions: 7,
-                feeRate: 8,
-                canAfford: false,
-                onchainBalance: 10000
-            ),
-            onchainBalance: 10000,
+            costEstimate: .estimated(ExitCostEstimate(
+                broadcastFeeSats: 12000,
+                claimFeeSats: 1500,
+                feeRateSatPerVb: 8,
+                transactionsToBroadcast: 4,
+                confirmedOnchainBalanceSats: 10000
+            )),
             isConnectedToServer: false
         ) {
             Image("exit")
@@ -382,17 +439,13 @@ public struct ExitCostEstimate {
             spendableBalance: 100000,
             isProcessing: false,
             onStartExit: {},
-            exitCostEstimate: ExitCostEstimate(
-                lowCost: 12000,
-                totalCost: 15000,
-                highCost: 18000,
-                minTransactions: 4,
-                maxTransactions: 7,
-                feeRate: 8,
-                canAfford: true,
-                onchainBalance: 50000
-            ),
-            onchainBalance: 50000,
+            costEstimate: .estimated(ExitCostEstimate(
+                broadcastFeeSats: 12000,
+                claimFeeSats: 1500,
+                feeRateSatPerVb: 8,
+                transactionsToBroadcast: 4,
+                confirmedOnchainBalanceSats: 50000
+            )),
             isConnectedToServer: true,
             hasOngoingRefresh: true
         ) {
@@ -404,15 +457,73 @@ public struct ExitCostEstimate {
     }
 }
 
-#Preview("No Estimate") {
+#Preview("No Estimate Yet") {
     ScrollView {
         NoExitView(
             spendableBalance: 100000,
             isProcessing: false,
             onStartExit: {},
-            exitCostEstimate: nil,
-            onchainBalance: 10000,
+            costEstimate: nil,
             isConnectedToServer: true
+        ) {
+            Image("exit")
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        }
+        .padding()
+    }
+}
+
+#Preview("Dust Left Behind") {
+    ScrollView {
+        NoExitView(
+            spendableBalance: 182519,
+            isProcessing: false,
+            onStartExit: {},
+            costEstimate: .estimated(ExitCostEstimate(
+                broadcastFeeSats: 12000,
+                claimFeeSats: 1500,
+                feeRateSatPerVb: 8,
+                transactionsToBroadcast: 9,
+                confirmedOnchainBalanceSats: 50000
+            )),
+            unmovable: ExitUnmovableVtxos(count: 5, totalSats: 282),
+            isConnectedToServer: true
+        ) {
+            Image("exit")
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        }
+        .padding()
+    }
+}
+
+#Preview("Only Dust") {
+    ScrollView {
+        NoExitView(
+            spendableBalance: 0,
+            isProcessing: false,
+            onStartExit: {},
+            costEstimate: nil,
+            unmovable: ExitUnmovableVtxos(count: 5, totalSats: 282),
+            isConnectedToServer: true
+        ) {
+            Image("exit")
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+        }
+        .padding()
+    }
+}
+
+#Preview("Estimate Unavailable") {
+    ScrollView {
+        NoExitView(
+            spendableBalance: 100000,
+            isProcessing: false,
+            onStartExit: {},
+            costEstimate: .unavailable,
+            isConnectedToServer: false
         ) {
             Image("exit")
                 .resizable()

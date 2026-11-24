@@ -243,6 +243,36 @@ extension BarkWalletFFI {
         print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n")
     }
     
+    /// Pre-flight pricing of a forced move (bindings v0.25+, re-read at
+    /// v0.28.0 / bark 0.9.0, `Features/Exit_Cost_Estimate.md` §2). bark's
+    /// estimator is weight arithmetic over the VTXOs' exit chains plus one
+    /// signed claim draft and never syncs the onchain wallet. The bark-ffi
+    /// wrapper does take one local read of the onchain balance to fill the
+    /// deprecated `fundable` field (nil wallet → `false`, no error; review
+    /// F1 2026-11-23), so no `onchainWallet` guard is needed here, unlike
+    /// `progressExits`, which funds and signs CPFP children from it.
+    func estimateEmergencyExitFee(vtxoIds: [String], feeRateSatPerVb: UInt64?, destination: String?, feeMargin: Double?) async throws -> EmergencyExitFeeEstimate {
+        if isPreview {
+            return EmergencyExitFeeEstimate(
+                exitBroadcastFeeSats: 12_000, claimFeeSats: 1_500, totalFeeSats: 13_500,
+                feeRateSatPerVb: feeRateSatPerVb ?? 8, txsToBroadcast: UInt64(vtxoIds.count), fundable: true
+            )
+        }
+
+        guard let wallet = wallet else {
+            throw BarkWalletFFIError.walletNotInitialized
+        }
+
+        let estimate = try await wallet.estimateEmergencyExitFee(
+            vtxoIds: vtxoIds,
+            feeRateSatPerVb: feeRateSatPerVb,
+            destination: destination,
+            feeMargin: feeMargin
+        )
+        Self.logger.info("Exit cost estimate for \(vtxoIds.count) VTXO(s): broadcast \(estimate.exitBroadcastFeeSats) sats over \(estimate.txsToBroadcast) tx at \(estimate.feeRateSatPerVb) sat/vB (margin included), claim \(estimate.claimFeeSats) sats")
+        return estimate
+    }
+
     func progressExits(feeRateSatPerVb: UInt64?) async throws -> [ExitProgressStatus] {
         // Progress unilateral exits (broadcast, fee bump, advance state machine)
         

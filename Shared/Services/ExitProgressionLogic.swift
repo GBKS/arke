@@ -33,6 +33,22 @@ protocol ExitClaimWallet {
 
 enum ExitProgressionLogic {
 
+    /// The one fee-rate rule for every exit FFI call that takes an optional
+    /// rate (`progressExits`, `drainExits`, `estimateEmergencyExitFee`).
+    ///
+    /// On mainnet the answer is nil: bark resolves rates from its chain
+    /// source (fast tier for CPFP progression, regular for the claim), and
+    /// second-guessing that risks underpaying a real exit. Off mainnet the
+    /// same estimator is poisoned by fee spam (signet estimates in the
+    /// six-digit sat/vB range), which makes bark's CPFP funding fail, so
+    /// the app-side fast rate is passed instead; FeeRateService caps it on
+    /// non-mainnet networks. `fastRate` is only evaluated off mainnet, so
+    /// mainnet never pays for a fee fetch it does not use.
+    static func exitFeeRateOverride(isMainnet: Bool, fastRate: () async -> UInt64) async -> UInt64? {
+        guard !isMainnet else { return nil }
+        return await fastRate()
+    }
+
     /// The kind of work a progression pass would address.
     enum WorkKind: String {
         case pending

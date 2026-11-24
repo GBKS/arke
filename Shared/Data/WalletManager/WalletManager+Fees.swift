@@ -30,7 +30,34 @@ extension WalletManager {
     }
 
     // MARK: - Fee Estimation
-    
+
+    /// bark's own pricing of a forced move for `vtxoIds`
+    /// (`Features/Exit_Cost_Estimate.md`): the CPFP fees to broadcast every
+    /// not-yet-confirmed exit transaction, fee margin included, paid now
+    /// from confirmed Savings, and the batched claim's fee, taken from the
+    /// moved amount later. Fee-rate rule shared with exit progression: nil on
+    /// mainnet (bark's chain source), the capped fast rate elsewhere, so the
+    /// preview is priced the way the exit will be paid. `destination` and
+    /// `feeMargin` stay nil (dummy P2TR claim output, bark's 1.2 margin).
+    /// Callers compare `exitBroadcastFeeSats` against the confirmed onchain
+    /// balance; `fundable` is deprecated upstream and must not be read.
+    /// Throws for unknown, exited, spent or swept VTXOs and on FFI errors;
+    /// the exit view treats a throw as "cost unknown", never as a block.
+    func estimateExitCost(vtxoIds: [String]) async throws -> EmergencyExitFeeEstimate {
+        guard let wallet = wallet else {
+            throw BarkErrorArke.commandFailed("Wallet not initialized")
+        }
+        let feeRate = await ExitProgressionLogic.exitFeeRateOverride(isMainnet: isMainnet) {
+            await currentFeeRates().fast
+        }
+        return try await wallet.estimateEmergencyExitFee(
+            vtxoIds: vtxoIds,
+            feeRateSatPerVb: feeRate,
+            destination: nil,
+            feeMargin: nil
+        )
+    }
+
     /// Estimate the fee for an Arkoor payment
     /// - Parameter amountSats: Amount in satoshis to send
     /// - Returns: Estimated fee in satoshis

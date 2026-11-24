@@ -736,6 +736,7 @@
       "shouldTranslate" : false
     },
     "⚠️ Insufficient onchain balance\n\nRequired: %@\nAvailable: %@\nNeed to board: %@\n\nPlease board more Bitcoin to your savings balance before starting." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28208,6 +28209,17 @@
         }
       }
     },
+    "settings_forced_move_cost_unknown_warning" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The cost could not be estimated; fees are paid from your Savings balance as the move runs. It takes 10+ hours and cannot be cancelled."
+          }
+        }
+      }
+    },
     "settings_forced_move_duration_warning" : {
       "localizations" : {
         "de" : {
@@ -28232,6 +28244,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "此程序需要 10 小時以上，且無法取消。"
+          }
+        }
+      }
+    },
+    "settings_forced_move_insufficient_savings" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not enough confirmed Savings to start.\n\nFee to start: %1$@\nConfirmed Savings: %2$@\nMissing: %3$@\n\nAdd to your Savings balance before starting."
           }
         }
       }

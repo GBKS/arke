@@ -109,6 +109,14 @@ protocol BarkWalletProtocol: ExitClaimWallet {
     func syncForceExitedVtxos() async throws
     /// Empty `vtxoIds` with `drainAll == false` throws instead of sweeping (v0.25+); unclaimable ids are skipped
     func drainExits(vtxoIds: [String], drainAll: Bool, address: String, feeRateSatPerVb: UInt64?) async throws -> ExitClaimTransaction
+    /// bark's pricing of a forced move: CPFP fees to broadcast every not-yet-confirmed
+    /// exit tx (`exitBroadcastFeeSats`, fee margin included; bark's 1.2 when `feeMargin`
+    /// is nil) plus the batched claim's fee. An explicit rate prices both legs; nil
+    /// uses the chain's fast rate for the broadcast and regular for the claim. Never
+    /// syncs the onchain wallet. `fundable` is deprecated upstream; do not read it.
+    /// An **empty** `vtxoIds` prices every spendable VTXO in the wallet, so callers
+    /// guard against passing a filtered-down empty list.
+    func estimateEmergencyExitFee(vtxoIds: [String], feeRateSatPerVb: UInt64?, destination: String?, feeMargin: Double?) async throws -> EmergencyExitFeeEstimate
     func listClaimableExits() async throws -> [ExitVtxo]
     func getExitVtxos() async throws -> [ExitVtxo]
     func hasPendingExits() async throws -> Bool
