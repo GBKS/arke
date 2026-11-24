@@ -264,14 +264,11 @@ checklist items under "Bark 0.23 Migration" in `Open_Follow_Ups.md`:
 
 - **`OnchainWallet.initialScan(birthdayHeight:)`** — recovers pre-existing
   onchain history on seed import; `sync()` alone never finds it.
-- **`estimateEmergencyExitFee(...)`** — broadcast vs claim fees, tx count
-  and `fundable` (serial CPFP walk simulated against confirmed coins).
-  Slow (syncs first); requires the BDK-backed onchain wallet the app
-  already passes at `Wallet.open`. **DECIDED 2026-10-19:** adopted as a
-  *replacement* for the app's own `ExitView_iOS.calculateExitCost` (tree
-  depth / CPFP multiplier / margin guesses, affordability against the total
-  rather than confirmed balance), Train 2 Tier 1 "Exits" in
-  `Open_Follow_Ups.md`. A thrown estimate does not block the exit.
+- ~~**`estimateEmergencyExitFee(...)`**~~ — ADOPTED 2026-11-23 as the
+  replacement for the app's own `ExitView_iOS.calculateExitCost`
+  (`Features/Exit_Cost_Estimate.md`). The 0.7.1 description here ("slow,
+  syncs first", `fundable` from a simulated CPFP walk) was wrong by 0.8.0:
+  the estimator never syncs, and `fundable` is deprecated and not read.
 - ~~**`recoveryStatus()`**~~ — ADOPTED 2026-11-20 with the v0.28.0 bump:
   `openImportedWallet` switches on it (`.inProgress` kept, `.failed`
   wiped and retried).
@@ -506,3 +503,12 @@ the FFI, policy lives in `WalletManager`).
   (lossy); own domain case is Track B.
 - **Movement ids from `sendArkoorPayment` / `OffboardResult`** —
   2026-10-25, logged only; linking is Track B.
+- **`estimateEmergencyExitFee(vtxoIds:feeRateSatPerVb:destination:feeMargin:)`**
+  — 2026-11-23, on the protocol, called by `WalletManager.estimateExitCost`
+  for the forced-move cost card (`Features/Exit_Cost_Estimate.md`).
+  `destination` and `feeMargin` stay nil (dummy P2TR claim output, bark's
+  1.2 margin); `fundable` is deprecated and never read; the app compares
+  `exitBroadcastFeeSats` against the confirmed onchain balance. Fee-rate
+  rule shared with `progressExits` / `drainExits`
+  (`ExitProgressionLogic.exitFeeRateOverride`). Pinned by
+  `ExitCostEstimateTests`.

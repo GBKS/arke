@@ -74,13 +74,16 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 | 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc |
 
 Owed on the current build: one cold-start exit check-in tap on the phone
-(Tier 1 Exits, deferred to the next exit Christoph runs).
+(Tier 1 Exits, deferred to the next exit Christoph runs). Owed on the
+uncommitted exit cost estimate change: the same signet forced move
+(`Features/Exit_Cost_Estimate.md` §6); one exit covers both.
 
 ### Queue (rewritten 2026-11-23)
 
 1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
-   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`; the oldest
-   DECIDED item with a finished plan, never picked in three builds.
+   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. **Built,
+   reviewed and suite-green 2026-11-23 (uncommitted); waits on the signet
+   forced move device check**, then closes.
 2. **Defer the store, CloudKit and bark setup out of `Arke_mobile.init`** —
    Tier 0, the widest 0xdead10cc signature (six of eleven kills); PROPOSED
    direction in `Features/Background_Execution.md` §4, needs a plan session
@@ -299,12 +302,28 @@ needs a ruling or a sentence of reasoning before it can become work.
 ### Exits
 
 - [ ] **Replace the hand-rolled exit cost estimate with
-  `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Train 2 Tier 1,
-  Christoph: "do it"; replaces `ExitView_iOS.calculateExitCost`). Premises
-  rewritten at bark 0.8.0: compare `exitBroadcastFeeSats` (margin included)
-  against the confirmed onchain balance; `fundable` deprecated. Error rule
-  DECIDED: a thrown estimate never blocks the exit. Build steps, fee-rate
-  rule, sibling sites and the 0.7.1 record: `Features/Exit_Cost_Estimate.md`.
+  `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").
+  **Built and reviewed 2026-11-23**, premises re-verified at v0.28.0:
+  `WalletManager.estimateExitCost` → the two legs on the card,
+  `canAfford` compares `exitBroadcastFeeSats` against bark's confirmed
+  onchain balance, a thrown estimate shows "could not be estimated" and
+  never blocks Start; `ExitCostEstimateTests`, adversarial pass (one
+  CONFIRMED premise, fixed), full suite after it. Dust partition and
+  tappable summary card added on Christoph's device findings (§8, §9),
+  card checked on the phone 2026-11-24. **Owed: the forced move itself**
+  (`Features/Exit_Cost_Estimate.md` §6: one signet exit, card vs the `Exit
+  cost estimate` and `Exit started for n VTXO(s)` log lines, which also
+  covers the cold-start check-in tap below). Closes to the Done log after it.
+- [ ] **DECIDE — should a forced move take locked VTXOs?** Since
+  2026-11-23 the start always passes explicit ids from the app's
+  `.spendable` set; bark's entire-wallet start, used before when no exit
+  was in flight, took Spendable **and Locked** (`UNSPENT_STATES`), so a
+  VTXO locked by an in-flight Lightning send, round, offboard or board is
+  no longer exited and the screen does not list it either. Not verified:
+  whether bark releases such a lock without the server, and whether
+  exiting a VTXO committed to an HTLC is correct. Options: exit `.locked`
+  too, or show them as a third line. Found by the fault-class pass
+  2026-11-23 (`Features/Exit_Cost_Estimate.md` §8, F2).
 - [ ] **Notification taps go nowhere, and a cold-start tap on the exit
   check-in is dropped** (DECIDED 2026-11-23, Christoph: "Yes"; built,
   reviewed and committed the same day): `AppDelegate_iOS.userNotificationCenter(_:didReceive:)`
