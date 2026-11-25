@@ -143,6 +143,54 @@ public struct ExitCostUnavailableCard: View {
     }
 }
 
+/// Shown from the moment the VTXOs are loaded until bark's first estimate
+/// lands: the rows already known (amount, dust) are filled, the fee row
+/// carries a spinner, so the card does not pop in later and shift the
+/// layout (Christoph, device 2026-11-25).
+public struct ExitCostLoadingCard: View {
+    let spendableBalance: UInt64
+    let unmovable: ExitUnmovableVtxos?
+
+    public init(spendableBalance: UInt64, unmovable: ExitUnmovableVtxos? = nil) {
+        self.spendableBalance = spendableBalance
+        self.unmovable = unmovable
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ExitCostRow(
+                label: String(localized: "balance_amount_to_recover", defaultValue: "Amount to move", bundle: .module),
+                value: BitcoinFormatter.shared.formatAmount(Int(spendableBalance))
+            )
+
+            HStack {
+                Text(String(localized: "balance_estimated_fee", defaultValue: "Estimated fee", bundle: .module))
+                    .font(.body)
+                    .foregroundColor(.secondary)
+                Spacer()
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityLabel(String(localized: "balance_exit_fee_estimating", defaultValue: "Estimating", bundle: .module))
+            }
+
+            if let unmovable, unmovable.count > 0 {
+                ExitCostRow(
+                    label: String(localized: "balance_exit_too_small_to_move", defaultValue: "Too small to move", bundle: .module),
+                    value: BitcoinFormatter.shared.formatAmount(Int(unmovable.totalSats)),
+                    color: .secondary
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 15)
+        .background {
+            RoundedRectangle(cornerRadius: 20)
+                .fill(.ultraThinMaterial)
+        }
+    }
+}
+
 /// A detail row: label and value, with a one-line explanation beneath.
 struct ExitCostDetailRow: View {
     let label: String
@@ -218,6 +266,14 @@ struct ExitCostDetailRow: View {
         ),
         unmovable: ExitUnmovableVtxos(count: 20, totalSats: 309),
         expanded: true
+    )
+    .padding()
+}
+
+#Preview("Loading") {
+    ExitCostLoadingCard(
+        spendableBalance: 181519,
+        unmovable: ExitUnmovableVtxos(count: 20, totalSats: 309)
     )
     .padding()
 }

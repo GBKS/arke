@@ -252,6 +252,17 @@ the "Too small to move" row gains its help line. Device check §6:
 collapsed card shows Amount to move / Estimated fee (total) / Too small
 to move; a tap anywhere on the card shows the per-transaction legs.
 
+## 10. Loading state (DECIDED 2026-11-25, Christoph: "Do it")
+
+On the phone the card appeared only after the first estimate landed
+(after `loadExitData`'s `syncExits` and bark's claim-draft signing), so
+the start screen showed nothing there and then shifted. `NoExitView` now
+renders `ExitCostLoadingCard` for the nil state: "Amount to move" and
+"Too small to move" are filled (known from the VTXO load and the dust
+partition), "Estimated fee" carries a small spinner. Pull-to-refresh
+keeps the previous estimate visible while re-estimating, as before, so
+the loader shows on first load only. View-only; no tests.
+
 ## 7. Review record (2026-11-23, fault-class-reviewer, uncommitted diff)
 
 Seven findings, no CONFIRMED money-path bug.

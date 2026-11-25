@@ -1640,6 +1640,17 @@
         }
       }
     },
+    "balance_exit_fee_estimating" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Estimating"
+          }
+        }
+      }
+    },
     "balance_exit_final_transaction" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

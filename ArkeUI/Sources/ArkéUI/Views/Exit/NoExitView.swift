@@ -160,8 +160,9 @@ public struct NoExitView<Media: View>: View {
                     }
                 }
 
-                // Exit cost estimate card: bark's two legs, or the note that
-                // the cost could not be priced. Nothing while loading.
+                // Exit cost estimate card: bark's two legs, the note that the
+                // cost could not be priced, or the known rows with a spinner
+                // while the first estimate runs.
                 switch costEstimate {
                 case .estimated(let estimate):
                     ExitCostEstimateCard(
@@ -172,7 +173,7 @@ public struct NoExitView<Media: View>: View {
                 case .unavailable:
                     ExitCostUnavailableCard()
                 case nil:
-                    EmptyView()
+                    ExitCostLoadingCard(spendableBalance: spendableBalance, unmovable: unmovable)
                 }
                 
                 // Icon and title
