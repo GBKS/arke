@@ -567,15 +567,28 @@ guidance), and don't do avoidable filesystem work in the App's initializer,
 which a background launch runs in full before anything knows the launch is
 headless. The assertion is best-effort — a refused one runs the work
 unprotected — so it lowers the odds rather than closing the hole; the real fix
-for the launch half is lazy wallet construction, deliberately deferred.
+for the launch half is lazy wallet construction. That half landed 2026-11-25
+(`Features/Launch_Init_Deferral.md`): `Arke_mobile.init` no longer builds
+the model container, the `WalletManager` or the `BarkWalletFFI` object;
+`AppRuntime.obtain(reason:)` builds them once per process, on the first
+demand from the window's root view (only while the app is not in the
+background state) or from a BGTask or wake-push handler (under an
+assertion). A launch that reaches neither — prewarm, a CloudKit silent
+push — builds nothing. Verified on the simulator 2026-11-25: a silent push
+to a terminated app launched it, the root view's `onAppear` fired in the
+background state, and the guard built nothing.
 Enforced: `BackgroundActivityAssertion.swift`,
 `DeviceRegistrationService.swift` (`registerCurrentDevice`),
 `WalletManager+Notifications.swift` (background wallet open),
-`BarkWalletFFI.swift` (`getWalletDirectory`). Narrower than the title
-(audit 2026-11-12): the assertion has exactly those two call sites, and
-`getWalletDirectory` still creates the directory and runs the `.test` probe
-in init when the directory is missing.
-Test: none — the failure is a system kill, only observable in Organizer.
+`BarkWalletFFI.swift` (`getWalletDirectory`), `AppRuntime.obtain`,
+`AppRootView_iOS.buildRuntimeIfForeground`,
+`BackgroundTaskCoordinator.walletManager(for:)`. Narrower than the title
+(audit 2026-11-12): the assertion has those two call sites plus the runtime
+build, and `getWalletDirectory` still creates the directory and runs the
+`.test` probe when the directory is missing — now on first demand, not in
+`App.init`.
+Test: `AppRuntimeOwnershipTests` (one runtime per process, whichever
+trigger asks first); the kill itself is only observable in Organizer.
 
 **26. Default data is seeded only after the first CloudKit import pass completes, or when provably nothing can import — device role alone is not the guard.**
 The seeding condition is "no local rows", which is briefly true on ANY fresh

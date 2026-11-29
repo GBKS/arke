@@ -291,8 +291,12 @@ touching the store on a second thread. That ordering also means no
 `UIApplication` exists yet to take a background task assertion from, which
 rules out the "hold an assertion across the init" direction and leaves
 deferral (construct the container and `WalletManager` at first scene
-activation). The other five are the ordinary backgrounded app being
-suspended while a write (app or CloudKit's own export) is mid-commit.
+activation). **Built 2026-11-25** as `AppRuntime.obtain`
+(`Features/Launch_Init_Deferral.md`; that plan's §1.1 records that Apple's
+launch article denies prewarm runs app code while the journal's
+`prewarmed` dwell rows prove `App.init` did). The other five are the
+ordinary backgrounded app being suspended while a write (app or CloudKit's
+own export) is mid-commit.
 Apple's text ties the code to files in shared containers; our store sits in
 the app's own container and is killed anyway, so the reports win over the
 doc.

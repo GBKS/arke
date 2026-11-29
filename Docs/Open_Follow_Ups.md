@@ -85,9 +85,12 @@ uncommitted exit cost estimate change: the same signet forced move
    reviewed and suite-green 2026-11-23 (uncommitted); waits on the signet
    forced move device check**, then closes.
 2. **Defer the store, CloudKit and bark setup out of `Arke_mobile.init`** —
-   Tier 0, the widest 0xdead10cc signature (six of eleven kills); PROPOSED
-   direction in `Features/Background_Execution.md` §4, needs a plan session
-   before a build session.
+   Tier 0, the widest 0xdead10cc signature (six of eleven kills). DECIDED
+   and **built, reviewed and simulator-checked 2026-11-25** (uncommitted):
+   `Features/Launch_Init_Deferral.md` (one `AppRuntime.obtain` gate for the
+   scene and both headless wakes). Phone check 1 (cold launch) passed
+   2026-11-25 with `appState: inactive`; **checks 2 and 3 owed** (§7 there:
+   simulated BGTask, background-fetch launch), then closes.
 3. **One detector fix for the paste fallback and the address header** —
    Tier 0 Send + Tier 1 proposal (d): `BIP353Resolver.detectFormatOrNil`
    accepts plain `user@domain`; fixing it once serves both entries.
@@ -244,6 +247,8 @@ needs a ruling or a sentence of reasoning before it can become work.
   activation. Holding a task assertion across the init is ruled out: the
   initializer runs before `UIApplicationMain`. Left in Tier 0 behind the
   current picks (DECIDED 2026-11-23). Evidence: `Features/Background_Execution.md` §4.
+  **Built, reviewed and simulator-checked 2026-11-25** (`AppRuntime.obtain`;
+  `Features/Launch_Init_Deferral.md` §11–§12); waits on the phone check §7.
 - [ ] **Failed boards leave onchain coins stranded on bark 0.7.1** — upstream
   `f85ca92ac` ships in bark 0.8.0 (bindings v0.26.0), so this becomes a
   Tier 2 verification once build 26 is on a phone (**derived** from the
