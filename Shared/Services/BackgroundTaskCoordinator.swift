@@ -39,12 +39,32 @@ final class BackgroundTaskCoordinator: Sendable {
 
     static let shared = BackgroundTaskCoordinator()
 
-    /// The wallet manager background passes run against. Set once during app
-    /// init (before any BGTask can fire); weak because the App owns the
-    /// manager's lifecycle.
-    @MainActor static weak var walletManager: WalletManager?
-
     private init() {}
+
+    /// The wallet manager a background pass runs against: the process-wide
+    /// runtime, built here on a cold background launch and inside an
+    /// assertion, since building it opens the store and a suspension
+    /// mid-build is a 0xdead10cc kill (Launch_Init_Deferral.md §2.3).
+    ///
+    /// Nil when the window closed before the build could start: a cancelled
+    /// `Task` keeps running its body, so without this check an expired
+    /// BGTask (or a timed-out wake push) whose main-actor hop landed late
+    /// would open the store with no window at all, only the best-effort
+    /// assertion (adversarial pass 2026-11-25, F1). An already-built runtime
+    /// is returned regardless; nothing is opened by returning it.
+    @MainActor
+    private static func walletManager(for reason: AppRuntime.Reason) async -> WalletManager? {
+        if let current = AppRuntime.current {
+            return current.walletManager
+        }
+        guard !Task.isCancelled else {
+            Self.logger.warning("⏳ Window closed before the app runtime was built (\(reason.rawValue, privacy: .public)) — not building it outside a window")
+            return nil
+        }
+        return await withBackgroundActivityAssertion("app-runtime-build") {
+            AppRuntime.obtain(reason: reason).walletManager
+        }
+    }
 
     // MARK: - Registration
 
@@ -87,8 +107,7 @@ final class BackgroundTaskCoordinator: Sendable {
 
         let started = Date()
         let work = Task { @MainActor () -> RelayAuthRefreshOutcome in
-            guard let manager = Self.walletManager else {
-                Self.logger.warning("⚠️ No WalletManager wired to coordinator — skipping pass")
+            guard let manager = await Self.walletManager(for: .backgroundTask) else {
                 return .failed
             }
             return await manager.refreshRelayAuthInBackground(trigger: .backgroundTask)
@@ -109,7 +128,7 @@ final class BackgroundTaskCoordinator: Sendable {
             // Re-submit with the real deadline now that registration state is
             // fresh (registerDevice's success path also submits — a harmless
             // double-replace with the same date)
-            if let deadline = await MainActor.run(body: { Self.walletManager?.relayAuthRenewalDate }) {
+            if let deadline = await MainActor.run(body: { AppRuntime.current?.walletManager.relayAuthRenewalDate }) {
                 self.scheduleRefresh(earliestBeginDate: deadline)
             }
 
@@ -142,8 +161,7 @@ final class BackgroundTaskCoordinator: Sendable {
 
         let started = Date()
         let work = Task { @MainActor () -> RelayAuthRefreshOutcome in
-            guard let manager = Self.walletManager else {
-                Self.logger.warning("⚠️ No WalletManager wired to coordinator — skipping pass")
+            guard let manager = await Self.walletManager(for: .wakePush) else {
                 return .failed
             }
             return await manager.refreshRelayAuthInBackground(

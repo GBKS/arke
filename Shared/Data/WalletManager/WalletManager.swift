@@ -1665,9 +1665,9 @@ class WalletManager {
     }
 
     /// The app's model container, for registry reads on launches that never
-    /// configure the services (BGTask and wake-push launches). Set once in
-    /// `App.init`, next to `BackgroundTaskCoordinator.walletManager`; nil on
-    /// desktop, where the gate then falls back to the KV mirror.
+    /// configure the services (BGTask and wake-push launches). Set by
+    /// `AppRuntime.obtain` when the runtime is built; nil on desktop and
+    /// before the first build, where the gate then falls back to the KV mirror.
     nonisolated(unsafe) static var headlessModelContainer: ModelContainer?
 
     /// Multi-layered check whether this device may open bark. Runs BEFORE
@@ -1724,7 +1724,7 @@ class WalletManager {
         // store). "No row" and "could not ask" are different answers. The
         // headless background launch never configures the registry's model
         // context, so the service falls back to a fresh context on the app's
-        // container, wired in App.init next to the BGTask coordinator. The
+        // container, published by AppRuntime.obtain when the runtime is built. The
         // row counts only for the wallet this install linked (the record's
         // hash, else the account's): a primary row left by a wallet that was
         // wiped and replaced elsewhere is not evidence for the replacement.

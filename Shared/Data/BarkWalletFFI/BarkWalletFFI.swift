@@ -291,9 +291,9 @@ class BarkWalletFFI: BarkWalletProtocol {
             }
         } else {
             // Deliberately no writability probe here. This runs on *every*
-            // BarkWalletFFI.init, which happens inside the App's own init —
-            // including background launches, where the process can be
-            // suspended mid-write and killed for holding a file lock
+            // BarkWalletFFI.init, which `AppRuntime.obtain` runs on the first
+            // demand — including headless wake launches, where the process
+            // can be suspended mid-write and killed for holding a file lock
             // (RUNNINGBOARD 0xdead10cc; TestFlight build 23 died in exactly
             // this frame, 1.8s into a background launch, while CloudKit was
             // setting up its store on another thread). An existing directory

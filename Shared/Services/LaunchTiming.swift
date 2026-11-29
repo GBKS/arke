@@ -25,7 +25,7 @@ enum LaunchTiming {
     /// user opened the app, so elapsed-since-anchor includes hours of dwell
     /// and is meaningless as a launch-cost number (journal finding,
     /// 2026-09-18: "App launched · 4.3h").
-    private static let isPrewarmed = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
+    static let isPrewarmed = ProcessInfo.processInfo.environment["ActivePrewarm"] == "1"
 
     private static var walletReadyLogged = false
 

@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import SwiftData
 import OSLog
 
 @main
@@ -16,35 +15,27 @@ struct Arke_mobile: App {
 
     /// AppDelegate for handling APNs and notifications
     @UIApplicationDelegateAdaptor(AppDelegate_iOS.self) var appDelegate
-    
+
     /// Scene phase for detecting app lifecycle events
     @Environment(\.scenePhase) private var scenePhase
-    
-    /// Wallet manager - created during init to ensure single instance
-    @State private var walletManager: WalletManager
-    
+
     /// Shared service container for tag and contact management
     let serviceContainer = ServiceContainer.shared
-    
+
     /// Early detection result - whether a wallet exists (based on keychain check)
     /// This is set during init() and can be used by views to avoid redundant checks
     /// Note: Using a let constant since we can't mutate @State in init()
     let initialWalletDetected: Bool
-    
-    /// CloudKit-enabled model container for syncing data across devices.
-    /// The schema comes from SwiftDataHelper.appSchemaModels — the canonical
-    /// list shared with ArkeDesktop and the wipe-coverage test.
-    let modelContainer: ModelContainer = {
-        SwiftDataHelper.createAppModelContainer(
-            cloudKitEnabled: true,  // 🌥️ CloudKit sync enabled for alpha
-            cloudKitContainerIdentifier: "iCloud.gbks.sigma"  // Explicit container ID
-        )
-    }()
-    
+
     // MARK: - Early Wallet Detection
-    
-    /// Performs lightweight wallet check before app initialization
-    /// This determines whether to activate services and sync
+
+    /// Lightweight wallet check only. The model container, the WalletManager
+    /// and the bark FFI object are built by `AppRuntime.obtain` when the root
+    /// view appears or a headless wake needs them — never here. This
+    /// initializer runs before `UIApplicationMain` on every launch, including
+    /// prewarms and silent-push launches that are suspended again within a
+    /// second, and building the store here is what got those launches killed
+    /// (0xdead10cc; Features/Launch_Init_Deferral.md).
     init() {
         // Anchor the launch-timing clock before any other work (Background_Execution.md
         // Phase 1 field data: cold launch → wallet ready).
@@ -61,18 +52,6 @@ struct Arke_mobile: App {
 
         // Store the detection result (must be done before calling serviceContainer.setActive)
         self.initialWalletDetected = hasWallet
-        
-        // Create WalletManager once during init
-        Self.logger.debug("Creating WalletManager (init)")
-        let manager = WalletManager()
-        self._walletManager = State(initialValue: manager)
-
-        // Wire the manager to the BGTask coordinator before any background
-        // wake can fire (a BGTask launch runs this init but never the UI flow)
-        BackgroundTaskCoordinator.walletManager = manager
-        // Same reason: the access gate's registry read needs a container on a
-        // launch that never calls configureServices (contract rule 28)
-        WalletManager.headlessModelContainer = modelContainer
 
         if hasWallet {
             Self.logger.info("Wallet detected - services will be activated")
@@ -81,69 +60,21 @@ struct Arke_mobile: App {
             Self.logger.info("No wallet detected - services will remain passive")
             serviceContainer.setActive(false)
         }
-
-        // Set up push notification observers early (before onAppear)
-        // This ensures they're ready even if the app is launched by tapping a notification
-        if hasWallet {
-            Self.logger.debug("Setting up push notification observers...")
-            self.setupPushNotificationObserversEarly()
-        }
-    }
-    
-    /// Sets up observers during init
-    /// Note: The actual refresh will be handled by WalletManager once it's created
-    private func setupPushNotificationObserversEarly() {
-        // The mailbox notification observer will be set up by WalletManager
-        // when it's initialized. This ensures proper lifecycle management.
-        Self.logger.debug("Mailbox observer will be set up by WalletManager")
     }
 
     var body: some Scene {
         WindowGroup {
-            MainView_iOS()
-                .environment(walletManager)
-                .environment(NotificationTapRouter.shared)
-                .environment(\.initialWalletDetected, initialWalletDetected)
-                .withServiceContainer(serviceContainer)
-                // A tap parked for a wallet that is then deleted must not be
-                // applied to whatever wallet comes next
-                .onChange(of: walletManager.isInitialized) { _, isInitialized in
-                    if !isInitialized { NotificationTapRouter.shared.clear() }
-                }
-                .onAppear {
-                    // Always install observers - they only react once registration actually
-                    // happens, and late wallet detection (MainView) relies on them being ready
-                    setupPushNotificationObservers()
-
-                    // Start CloudKit sync if wallet exists
-                    // This happens when app launches with an existing wallet.
-                    // If the early check missed (keychain unavailable), MainView starts
-                    // sync itself when deeper detection finds the wallet.
-                    if initialWalletDetected {
-                        Self.logger.info("Starting CloudKit sync (wallet exists)...")
-                        serviceContainer.startCloudKitSync(modelContainer: modelContainer)
-                    } else {
-                        Self.logger.info("Skipping CloudKit sync (no wallet yet)")
-                    }
-                }
-                .task {
-                    // Only register for CloudKit notifications if a wallet exists
-                    if initialWalletDetected {
-                        Self.logger.info("Registering for remote notifications...")
-                        await registerForCloudKitNotifications()
-
-                        // Register for push notifications with relay
-                        await registerForPushNotifications()
-                    } else {
-                        Self.logger.info("Skipping remote notification registration (no wallet yet)")
-                    }
-                }
-                .onDisappear {
-                    serviceContainer.cleanup()
-                }
+            AppRootView_iOS(
+                initialWalletDetected: initialWalletDetected,
+                serviceContainer: serviceContainer
+            )
         }
-        .modelContainer(modelContainer)
         .onChange(of: scenePhase) { oldPhase, newPhase in
+            // The runtime may not exist yet (a launch that never showed the
+            // window); every branch below then does what it does with
+            // nothing to offer
+            let walletManager = AppRuntime.current?.walletManager
+
             if newPhase == .background {
                 // Safety-net BGTask submit: guarantees a pending refresh
                 // request exists even if no foreground path scheduled one
@@ -152,17 +83,17 @@ struct Arke_mobile: App {
                 // (a fixed date, so repeated backgrounding re-submits the same
                 // request instead of pushing it later each time).
                 BackgroundTaskCoordinator.shared.scheduleRefresh(
-                    earliestBeginDate: walletManager.relayAuthRenewalDate
+                    earliestBeginDate: walletManager?.relayAuthRenewalDate
                 )
 
                 Task {
-                    await (walletManager.wallet as? BarkWalletFFI)?.backupWallet()
+                    await (walletManager?.wallet as? BarkWalletFFI)?.backupWallet()
                 }
 
                 // Re-arm exit check-in reminders while exits are in flight —
                 // interim fix for the reminder gap in Background_Execution.md
                 Task {
-                    await walletManager.exitProgressionService?.rescheduleCheckInRemindersIfNeeded()
+                    await walletManager?.exitProgressionService?.rescheduleCheckInRemindersIfNeeded()
                 }
             } else if newPhase == .active {
                 // Trim the background-event journal to its caps — foreground
@@ -170,7 +101,7 @@ struct Arke_mobile: App {
                 // (Background_Activity_Journal.md)
                 Task { await BackgroundEventJournal.shared.compactIfNeeded() }
 
-                if oldPhase == .background {
+                if oldPhase == .background, let walletManager {
                     // User brought app to foreground - check if we have active exits
                     Task {
                         if let service = walletManager.exitProgressionService,
@@ -195,45 +126,6 @@ struct Arke_mobile: App {
                         await walletManager.vtxoRefreshService?.checkAndRescheduleAfterForeground()
                     }
                 }
-            }
-        }
-    }
-    
-
-    // MARK: - CloudKit Notification Registration
-    
-    /// Register for remote notifications to receive CloudKit push updates
-    /// This allows the app to be notified immediately when changes occur on other devices
-    private func registerForCloudKitNotifications() async {
-        await MainActor.run {
-            UIApplication.shared.registerForRemoteNotifications()
-            Self.logger.info("Registered for remote notifications (iOS)")
-        }
-    }
-    
-    // MARK: - Push Notification Setup
-    
-    /// Registers device for push notifications with the relay
-    private func registerForPushNotifications() async {
-        await walletManager.registerForPushNotifications()
-    }
-    
-    /// Sets up observer for APNs token changes
-    /// Note: Mailbox update observer is already set up in init()
-    private func setupPushNotificationObservers() {
-        // Capture wallet manager reference for observers
-        let manager = walletManager
-        
-        // Observer for when APNs token is received or changed
-        Self.logger.debug("Setting up APNs token observer...")
-        NotificationCenter.default.addObserver(
-            forName: .apnsTokenReceived,
-            object: nil,
-            queue: .main
-        ) { _ in
-            Task { @MainActor in
-                Self.logger.info("APNs token received, registering with relay...")
-                await manager.registerForPushNotifications(trigger: .tokenChange)
             }
         }
     }
