@@ -9,6 +9,7 @@ Reference docs for shipped features, plus the plans still in flight. Each doc ca
 - **[Exit_Completion_Issues.md](Exit_Completion_Issues.md)** — fee double-count, cancelled-exit date bump, live activity respawn
 - **[Exit_Refresh_Coordination.md](Exit_Refresh_Coordination.md)** — keeping exits and refreshes from fighting over the same VTXOs
 - **[Refresh_Deduplication.md](Refresh_Deduplication.md)** — the guiding doc for VTXO refresh scheduling and deduplication
+- **[Scheduled_Refresh.md](Scheduled_Refresh.md)** — DECIDED, built and reviewed 2026-11-29: every VTXO's refresh is scheduled with the server via `refreshVtxosScheduled` at the latest safe height; bark/server facts at 0.9.0, the height rule, Activity hiding of free and failed refresh rows, the exits-versus-scheduled refreshes question; the guiding doc for *when* a refresh is scheduled
 - **[Launch_Ark_First_Refresh.md](Launch_Ark_First_Refresh.md)** — plan (DECIDED 2026-10-14): Ark sync and Ark reads before the onchain sync in every full refresh, balance published on arrival
 - **[Exit_Cost_Estimate.md](Exit_Cost_Estimate.md)** — plan (DECIDED 2026-10-19, not built): bark's `estimateEmergencyExitFee` replaces the hand-rolled exit cost; premises at bark 0.8.0, error rule, the 0.7.1 record
 - **[Wallet_State_Divergence.md](Wallet_State_Divergence.md)** — Tier 0 field incident (2026-10): wallet missed the mailbox message settling a refresh; the four closed app defects, the remedy that waits on the bindings bump, owed answers

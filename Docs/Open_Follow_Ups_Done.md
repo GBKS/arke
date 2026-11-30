@@ -10,6 +10,39 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-11-29
+- [x] **DECIDE — Hide failed and completed refreshes that were free?** (The growing
+  "Failed refresh" list in the Tier 0 divergence cluster is the extreme
+  case; this line is the general one. Options (a) relabel superseded /
+  (b) hide in `Features/Scheduled_Refresh.md` §3.6, 2026-11-29.)
+  DECIDED 2026-11-29 (Christoph): hide failed, cancelled and zero-fee
+  completed refresh rows from Activity; amended 2026-11-30 to hide pending
+  ones too (five scheduled refreshes had put five "Refreshing" rows on the phone), so
+  the only refresh row Activity shows is a completed one that cost a fee;
+  the full record lives in X-Ray's new "Refresh History" section. Built the same day as `TransactionVisibility` (pure,
+  `TransactionVisibilityTests`), applied by both Activity lists only.
+- [x] **Refresh reminder inside the free period** (bcdb0fa): confirm no
+  reminder fires inside the fee-free window. Superseded 2026-11-29 by the
+  scheduled-refresh change: there is no free-window reminder any more. The
+  reminder is armed only while an unscheduled VTXO exists, at its scheduled refresh
+  height plus 144 blocks of grace, and recomputed after every scheduling pass
+  (`Features/Scheduled_Refresh.md` §3.7).
+- [x] **Stale "Time to Refresh" reminder after an unusable-inputs rejection**
+  — the auto check in `VTXORefreshService` returns inside the scheduling
+  `catch`, skipping `scheduleNextRefreshNotification()`, so a reminder for
+  VTXOs now held back still fires. CONFIRMED by reading, code-review
+  2026-10-21; reschedule before returning. Closed 2026-11-29 by
+  construction in the scheduled-refresh rewrite: `start()` and
+  `checkAndRescheduleAfterForeground()` recompute the reminder after the
+  pass whatever its outcome, and the reminder's candidate set excludes
+  held-back VTXOs (`selectCandidates`). Not device-verified on its own.
+- [x] **`refreshVtxosScheduled(vtxoIds:scheduledHeight:)`** — DECIDED
+  2026-10-10 as the primary mechanism of the VTXO expiry safety net; adopt
+  when that plan is written (later train, full process).
+  `RoundState.scheduledHeight` is already in the binding. Adopted
+  2026-11-29 (`Features/Scheduled_Refresh.md` §4; `Bark_Bindings_Unadopted_API.md`
+  Adopted-since).
+
 ## Moved from the open list 2026-11-20
 - [x] **Small Lightning and Ark sends fail against Second's 0.9.0 server
   until bark 0.9.0 bindings exist — done 2026-11-20** (device 2026-11-19, mainnet): the

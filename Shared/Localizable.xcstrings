@@ -3404,6 +3404,17 @@
         }
       }
     },
+    "action_schedule_refresh" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Schedule"
+          }
+        }
+      }
+    },
     "action_send_address" : {
       "localizations" : {
         "de" : {
@@ -5492,6 +5503,7 @@
       }
     },
     "balance_amount_locked" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5543,6 +5555,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "要更新的金額"
+          }
+        }
+      }
+    },
+    "balance_amount_scheduled_note" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The server refreshes these coins on its own. You can still spend them in the meantime."
           }
         }
       }
@@ -6311,7 +6334,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "These coins are already part of a refresh the server has scheduled. It will complete on its own."
+            "value" : "These coins are already in a refresh the server is running. It will complete on its own."
           }
         },
         "ja" : {
@@ -6340,7 +6363,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "A refresh check is already running and covers these coins. Nothing new was scheduled."
+            "value" : "Arké is scheduling these coins right now. Nothing new was scheduled."
           }
         },
         "ja" : {
@@ -6358,6 +6381,7 @@
       }
     },
     "balance_refresh_background" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6385,7 +6409,30 @@
         }
       }
     },
+    "balance_refresh_fold_in %@ %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Includes a %1$@ coin, which pays a small fee now, so that ^[%2$lld small coin](inflect: true) can be refreshed with it."
+          }
+        }
+      }
+    },
+    "balance_refresh_fold_in_rescheduled %@ %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Includes a %1$@ coin that was scheduled for later. It pays a small fee now so that ^[%2$lld small coin](inflect: true) can be refreshed with it."
+          }
+        }
+      }
+    },
     "balance_refresh_in %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6413,6 +6460,39 @@
         }
       }
     },
+    "balance_refresh_modal_refreshing" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A refresh is running right now. It completes on its own."
+          }
+        }
+      }
+    },
+    "balance_refresh_modal_scheduled %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your coins are scheduled for a refresh in %@. The server runs it on its own, even while Arké is closed. Nothing to do."
+          }
+        }
+      }
+    },
+    "balance_refresh_modal_scheduling" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Arké is scheduling your coins for a refresh right now."
+          }
+        }
+      }
+    },
     "balance_refresh_not_needed" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -6425,7 +6505,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "These coins are either still fresh or already part of a refresh. Nothing new was scheduled."
+            "value" : "These coins are already scheduled for a refresh or part of one. Nothing new was scheduled."
           }
         },
         "ja" : {
@@ -6524,6 +6604,50 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "伺服器拒絕了這些比特幣，因此無法從此裝置更新。從復原片語復原錢包或許能找回它們，但請先聯絡客服。"
+          }
+        }
+      }
+    },
+    "balance_refresh_scheduled_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The server runs it on its own, even while Arké is closed."
+          }
+        }
+      }
+    },
+    "balance_refresh_scheduled_in %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh scheduled in %@"
+          }
+        }
+      }
+    },
+    "balance_refresh_scheduled_message" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The server will run the refresh on its own, even while Arké is closed. You can close this."
+          }
+        }
+      }
+    },
+    "balance_refresh_scheduling" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scheduling refresh…"
           }
         }
       }
@@ -13509,6 +13633,17 @@
         }
       }
     },
+    "data_no_refreshes" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No refreshes yet"
+          }
+        }
+      }
+    },
     "data_outpoint" : {
       "localizations" : {
         "de" : {
@@ -13645,6 +13780,72 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "唯讀模式下無法使用資料檢視"
+          }
+        }
+      }
+    },
+    "data_refresh_history" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh History"
+          }
+        }
+      }
+    },
+    "data_refresh_history_more %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%lld older refreshes not shown"
+          }
+        }
+      }
+    },
+    "data_refresh_history_summary %lld %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld refreshes, %2$lld hidden from Activity"
+          }
+        }
+      }
+    },
+    "data_refresh_row_fee %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fee %@"
+          }
+        }
+      }
+    },
+    "data_refresh_row_free" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Free"
+          }
+        }
+      }
+    },
+    "data_refresh_row_inputs %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%lld input](inflect: true)"
           }
         }
       }
@@ -15257,6 +15458,17 @@
         }
       }
     },
+    "error_refresh_data_unavailable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Wallet data is not available yet. Check the connection and try again."
+          }
+        }
+      }
+    },
     "error_refresh_failed" : {
       "localizations" : {
         "de" : {
@@ -15309,6 +15521,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "無法儲存備註"
+          }
+        }
+      }
+    },
+    "error_schedule_refresh_failed %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Could not schedule the refresh: %@"
           }
         }
       }
@@ -21846,7 +22069,7 @@
       }
     },
     "notification_vtxo_refresh_body" : {
-      "extractionState" : "extracted_with_value",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21870,6 +22093,39 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你的錢包需要維護，讓資金保持在最新狀態。開啟 App 即可更新。"
+          }
+        }
+      }
+    },
+    "notification_vtxo_refresh_body_amount %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs a refresh to stay spendable. Open Arké to schedule it."
+          }
+        }
+      }
+    },
+    "notification_vtxo_refresh_body_renewal" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your payments balance needs its next refresh scheduled. Opening Arké once does it."
+          }
+        }
+      }
+    },
+    "notification_vtxo_refresh_renewal_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh due soon"
           }
         }
       }
@@ -29503,6 +29759,17 @@
         }
       }
     },
+    "status_cancelled" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cancelled"
+          }
+        }
+      }
+    },
     "status_checking_devices" : {
       "localizations" : {
         "de" : {
@@ -29555,6 +29822,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已完成"
+          }
+        }
+      }
+    },
+    "status_completed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Completed"
           }
         }
       }
@@ -29892,6 +30170,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Exit 成功"
+          }
+        }
+      }
+    },
+    "status_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed"
           }
         }
       }
@@ -30626,6 +30915,17 @@
         }
       }
     },
+    "status_refresh_already_scheduling" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Already scheduling"
+          }
+        }
+      }
+    },
     "status_refresh_already_underway" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -30713,7 +31013,19 @@
         }
       }
     },
+    "status_refresh_scheduled" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh scheduled"
+          }
+        }
+      }
+    },
     "status_refresh_started" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30799,6 +31111,7 @@
       }
     },
     "status_refreshing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -30974,6 +31287,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已儲存"
+          }
+        }
+      }
+    },
+    "status_scheduled_for_block %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scheduled for block %lld"
+          }
+        }
+      }
+    },
+    "status_scheduling_refresh" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Scheduling…"
           }
         }
       }
@@ -31198,6 +31533,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "有效"
+          }
+        }
+      }
+    },
+    "status_waiting_for_next_round" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Waiting for next round"
           }
         }
       }

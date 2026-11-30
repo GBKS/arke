@@ -1851,6 +1851,28 @@
         }
       }
     },
+    "balance_forced_move_refresh_scheduled %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A refresh is scheduled in about %@. If a forced move started now has not confirmed by then, the refresh cancels it and your funds stay in your payments balance. Waiting until the refresh is done avoids that."
+          }
+        }
+      }
+    },
+    "balance_forced_move_refresh_scheduled_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh scheduled"
+          }
+        }
+      }
+    },
     "balance_forced_move_server_connected" : {
       "localizations" : {
         "de" : {

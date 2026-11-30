@@ -3,7 +3,12 @@
 **Status: APPROVED 2026-09-21 — code IMPLEMENTED same day (Phases 2-5;
 Phase 1 partial, see below); on-device signet verification (§6) still
 pending, and it is the gate that decides whether symptom 2 is actually
-fixed.**
+fixed.** **2026-11-29:** the scheduling model this doc describes (wait for
+the free window, hourly check, signet 10 % cap) was replaced by server-side
+scheduled refreshes — `Scheduled_Refresh.md` is now the guiding doc for *when* a
+refresh is scheduled. Guard C, the valve (now switched off while a live
+scheduled refresh exists), the back-off (§9) and the card resolver (§10) carry over;
+§6's device steps still apply with "scheduled" in place of the old "scheduled by the tap".
 
 Implementation notes (2026-09-21):
 - Phase 1 (**partial**): `RefreshModalView` now routes through

@@ -135,9 +135,6 @@ needs a ruling or a sentence of reasoning before it can become work.
 - [ ] **DECIDE — When the daemon auto-exits VTXOs, how to detect and tell the user?**
 - [ ] **DECIDE — Is there exit grouping, or is each VTXO its own movement entry?**
 - [ ] **DECIDE — Options to handle failed Lightning payments (exit?)**.
-- [ ] **DECIDE — Hide failed and completed refreshes that were free?** (The growing
-  "Failed refresh" list in the Tier 0 divergence cluster is the extreme
-  case; this line is the general one.)
 - [ ] **DECIDE — Backup — how to explain that not all wallets are compatible?**
 - [ ] **DECIDE — Fiat on transaction detail and rows** — skipped 2026-09-29 (decide the
   "today's rate" wording first). `Features/Fiat_Rates.md` Phase 3.
@@ -345,6 +342,24 @@ needs a ruling or a sentence of reasoning before it can become work.
   Christoph 2026-11-23 to the next exit he runs). Log evidence: `Notification tap routed:` (delegate), `Check-in
   before start` (cold start). Relay `payment_hash` for exact matching is
   Christoph's, separate. `Features/Notification_Tap_Routing.md`.
+- [ ] **Scheduled refresh: schedule every VTXO's refresh with the server**
+  (DECIDED 2026-11-29, **built and reviewed the same day**, uncommitted;
+  prompted by Neil at Second asking why Arké needs a manual refresh tap).
+  `VTXORefreshService` schedules each unscheduled spendable VTXO at the latest
+  safe height (`RefreshSchedule`, bark's 144-block threshold or the first
+  free block) via the adopted `refreshVtxosScheduled`; the server runs it
+  with the app closed. Free-window wait, signet cap and hourly timer gone;
+  card gains scheduled refresh/scheduled states; Activity hides failed and zero-fee
+  refresh rows, X-Ray lists them all; exit screen advisories re-based.
+  Adversarial pass: 2 CONFIRMED + 5 PLAUSIBLE, all fixed or redesigned
+  (plan §10). 2026-11-30: pending refresh rows hidden too; "book" → "scheduled"
+  vocabulary; dust folding (hourly 1–3 sat Arkpool payouts ride along with a
+  real VTXO's refresh, plan §3.11); push wake runs the pass at once (§3.12).
+  Phone: fold-in ran (108 inputs, fee 6 sats, expired inputs accepted);
+  simulator: first scheduled refresh at expiry − 12, push-wake path
+  exercised. Full suite 838/833/5 skipped. Forced moves stay advisory, no
+  block (DECIDED 2026-11-30). Nothing owed before the commit plan; closes
+  with the commit. `Features/Scheduled_Refresh.md`.
 
 ### Data safety
 
@@ -706,8 +721,6 @@ names the fix it verifies; the write-ups are in the Done log.
   foreground check, "Already refreshing" on a raced tap. Also closes the
   Reminders report "active refresh in Activity while card and balance still
   say 'Refresh now'".
-- [ ] **Refresh reminder inside the free period** (bcdb0fa): confirm no
-  reminder fires inside the fee-free window.
 - [ ] **Pre-open refresh skip path** (2026-10-01): soak through normal use —
   grep exported logs for `⏭️ [Refresh] Skipped` (first real exercise; lines
   before it name the trigger, mailbox push suspected) and any
@@ -949,6 +962,16 @@ log).
 
 ### Refresh
 
+- [ ] **Two copy sites still describe the pre-scheduling refresh model**
+  (UX review 2026-11-30 of `Features/Scheduled_Refresh.md`): the
+  delete-wallet forfeit warning for other devices (`DeleteWalletSettingView`,
+  "needs a refresh within about N … open the wallet on another device") —
+  with server-side scheduled refreshes the coins may refresh without any
+  device, so the warning's premise needs a ruling before the words change;
+  and the exit cost card's dust row (`ExitCostEstimateCard`, "Refresh while
+  it is available") — there is no refresh button in the normal case now.
+  Also for the release note: testers will see pending "Refreshing" rows
+  gone from Activity (they are in X-Ray's Refresh History).
 - [ ] **PROPOSED — movement notifications fire a full balance refresh each
   during a Lightning send** (device log 2026-11-18): one send produced
   `movementCreated` plus two `movementUpdated` events inside bark's handoff,
@@ -969,11 +992,6 @@ log).
   import VTXOs come back as bare `Spent` with no reason. Blocked on upstream
   spent-reason (`sweptAtExpiry`, feedback §1.9 / ask 17); once available,
   write an explicit "expired" history entry. The pre-sweep half is the
-- [ ] **Stale "Time to Refresh" reminder after an unusable-inputs rejection**
-  — the auto check in `VTXORefreshService` returns inside the scheduling
-  `catch`, skipping `scheduleNextRefreshNotification()`, so a reminder for
-  VTXOs now held back still fires. CONFIRMED by reading, code-review
-  2026-10-21; reschedule before returning.
 - [ ] **Rejection back-off not persisted while the service is stopped** —
   `persistRejectionBackoff` returns on `guard isRunning`, but
   `refreshManually` can record a verdict after demotion's `stop()` with the
@@ -1440,10 +1458,6 @@ v0.26.0 / bark 0.8.0 since 2026-10-25). Migration guides in `Migrations/`.
   non-default.
 - [ ] **BDK fee estimator removal, Phase 3** — blocked until bark exposes
   onchain estimate/drain fee APIs; then drop `bdk-swift`.
-- [ ] **`refreshVtxosScheduled(vtxoIds:scheduledHeight:)`** — DECIDED
-  2026-10-10 as the primary mechanism of the VTXO expiry safety net; adopt
-  when that plan is written (later train, full process).
-  `RoundState.scheduledHeight` is already in the binding.
 
 ### Startup and background structure
 
