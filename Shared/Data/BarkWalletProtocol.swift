@@ -138,6 +138,11 @@ protocol BarkWalletProtocol: ExitClaimWallet {
 
     func maintenanceDelegated() async throws
     func refreshVtxosDelegated(vtxoIds: [String]) async throws -> RoundState?
+    /// Delegated refresh the server runs once the chain tip reaches
+    /// `scheduledHeight` instead of in the next round. The fee is priced at
+    /// that height when the scheduled refresh is made (bark `refresh_vtxos_scheduled`;
+    /// `Features/Scheduled_Refresh.md` C1, C4).
+    func refreshVtxosScheduled(vtxoIds: [String], scheduledHeight: UInt32) async throws -> RoundState?
     
     // MARK: - Server Connection
     

@@ -396,10 +396,8 @@ Methods present in the bindings before v0.18.0 that neither
 
 ### Maintenance & scheduling
 
-- **`refreshVtxosScheduled(vtxoIds:scheduledHeight:) -> RoundState?`** —
-  schedule a refresh at a future block height. Pairs with the Background
-  Execution plan: instead of hoping a BGTask lands before expiry, register
-  the refresh with the server at a chosen height.
+- ~~**`refreshVtxosScheduled(vtxoIds:scheduledHeight:) -> RoundState?`**~~ —
+  adopted 2026-11-29 (`Features/Scheduled_Refresh.md`); see Adopted-since.
 
 ### Onchain wallet (`OnchainWalletProtocol`, not `WalletProtocol`)
 
@@ -512,3 +510,10 @@ the FFI, policy lives in `WalletManager`).
   rule shared with `progressExits` / `drainExits`
   (`ExitProgressionLogic.exitFeeRateOverride`). Pinned by
   `ExitCostEstimateTests`.
+- **`refreshVtxosScheduled(vtxoIds:scheduledHeight:)`** — 2026-11-29, on
+  the protocol, called by `VTXORefreshService` to schedule each unscheduled
+  spendable VTXO at the latest safe height — bark's must-refresh threshold, or the first block where its refresh fee is zero if that is later (bark's
+  due set still goes through `refreshVtxosDelegated`). Height rule in
+  `RefreshSchedule`, pinned by `RefreshScheduleTests`; `RoundState.state` /
+  `scheduledHeight` drive the card's scheduled state
+  (`Features/Scheduled_Refresh.md`).

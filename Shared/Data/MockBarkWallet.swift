@@ -617,6 +617,11 @@ class MockBarkWallet: BarkWalletProtocol {
         // Return nil to indicate no refresh was needed
         return nil
     }
+
+    func refreshVtxosScheduled(vtxoIds: [String], scheduledHeight: UInt32) async throws -> RoundState? {
+        print("🔄 Mock: Scheduled refresh delegated VTXO refresh for \(vtxoIds.count) VTXOs at height \(scheduledHeight)")
+        return nil
+    }
     
     // MARK: - Server Connection (New in FFI)
     

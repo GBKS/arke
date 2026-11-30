@@ -123,7 +123,42 @@ extension BarkWalletFFI {
             throw error
         }
     }
-    
+
+    func refreshVtxosScheduled(vtxoIds: [String], scheduledHeight: UInt32) async throws -> RoundState? {
+        // Same as the delegated refresh, but the server holds the scheduled refresh
+        // until the chain tip reaches `scheduledHeight`; the fee is fixed at
+        // scheduled refresh time for that height (Features/Scheduled_Refresh.md, C4/S2).
+        if isPreview {
+            return nil
+        }
+
+        guard let wallet = wallet else {
+            throw BarkWalletFFIError.walletNotInitialized
+        }
+
+        Self.logger.debug("Scheduling delegated VTXO refresh via FFI for height \(scheduledHeight), VTXO IDs: \(vtxoIds)")
+
+        do {
+            let roundState = try await wallet.refreshVtxosScheduled(vtxoIds: vtxoIds, scheduledHeight: scheduledHeight)
+
+            if let roundState = roundState {
+                Self.logger.info("Delegated VTXO refresh scheduled for height \(scheduledHeight), Round ID: \(roundState.id)")
+            } else {
+                Self.logger.info("No refresh scheduled for specified VTXOs")
+            }
+
+            return roundState
+        } catch let error as Bark.Error {
+            // Server reason in the description, public for debug exports
+            // (same rule as the delegated refresh above).
+            Self.logger.error("FFI Error scheduled refresh scheduled VTXO refresh: \(error.localizedDescription, privacy: .public)")
+            throw BarkWalletFFIError.configurationError("Failed to schedule scheduled VTXO refresh: \(error.localizedDescription)")
+        } catch {
+            Self.logger.error("Error scheduled refresh scheduled VTXO refresh: \(error)")
+            throw error
+        }
+    }
+
     /*
     // Disabling since we always want delegated refreshes in the app
     func refreshVTXOs(vtxo_ids: [String]) async throws -> String {

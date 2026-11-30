@@ -388,6 +388,15 @@ extension WalletManager {
         }
         return try await wallet.refreshVtxosDelegated(vtxoIds: vtxoIds)
     }
+
+    /// Schedule a delegated refresh for `scheduledHeight`; the server runs it
+    /// when the tip gets there (`Features/Scheduled_Refresh.md`).
+    func refreshVtxosScheduled(vtxoIds: [String], scheduledHeight: UInt32) async throws -> RoundState? {
+        guard let wallet = wallet else {
+            throw BarkErrorArke.commandFailed("Wallet not initialized")
+        }
+        return try await wallet.refreshVtxosScheduled(vtxoIds: vtxoIds, scheduledHeight: scheduledHeight)
+    }
     
     func refreshVtxoDelegated(vtxo_id: String) async throws -> String {
         guard let walletOperationsService = walletOperationsService else {
