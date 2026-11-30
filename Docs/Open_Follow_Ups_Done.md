@@ -10,6 +10,30 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-11-30
+- [x] **Scheduled refresh: schedule every VTXO's refresh with the server**
+  (DECIDED 2026-11-29, **built and reviewed the same day**, uncommitted;
+  prompted by Neil at Second asking why Arké needs a manual refresh tap).
+  `VTXORefreshService` schedules each unscheduled spendable VTXO at the latest
+  safe height (`RefreshSchedule`, bark's 144-block threshold or the first
+  free block) via the adopted `refreshVtxosScheduled`; the server runs it
+  with the app closed. Free-window wait, signet cap and hourly timer gone;
+  card gains scheduled refresh/scheduled states; Activity hides failed and zero-fee
+  refresh rows, X-Ray lists them all; exit screen advisories re-based.
+  Adversarial pass: 2 CONFIRMED + 5 PLAUSIBLE, all fixed or redesigned
+  (plan §10). 2026-11-30: pending refresh rows hidden too; "book" → "scheduled"
+  vocabulary; dust folding (hourly 1–3 sat Arkpool payouts ride along with a
+  real VTXO's refresh, plan §3.11); push wake runs the pass at once (§3.12).
+  Phone: fold-in ran (108 inputs, fee 6 sats, expired inputs accepted);
+  simulator: first scheduled refresh at expiry − 12, push-wake path
+  exercised. Full suite 838/833/5 skipped. Forced moves stay advisory, no
+  block (DECIDED 2026-11-30). Nothing owed before the commit plan; closes
+  with the commit. `Features/Scheduled_Refresh.md`.
+  Closed 2026-11-30: committed on main as fe309c4, 35731e6, 84a92eb, 0d7f40b,
+  955b0a5 after two review rounds (plan §10), full suite 839/834/5/0, four
+  phone exports and the signet simulator. Passive looks owed only: the
+  simulator's scheduled height arriving, a suspended-app push wake.
+
 ## Moved from the open list 2026-11-29
 - [x] **DECIDE — Hide failed and completed refreshes that were free?** (The growing
   "Failed refresh" list in the Tier 0 divergence cluster is the extreme

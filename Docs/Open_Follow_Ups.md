@@ -342,24 +342,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   Christoph 2026-11-23 to the next exit he runs). Log evidence: `Notification tap routed:` (delegate), `Check-in
   before start` (cold start). Relay `payment_hash` for exact matching is
   Christoph's, separate. `Features/Notification_Tap_Routing.md`.
-- [ ] **Scheduled refresh: schedule every VTXO's refresh with the server**
-  (DECIDED 2026-11-29, **built and reviewed the same day**, uncommitted;
-  prompted by Neil at Second asking why Arké needs a manual refresh tap).
-  `VTXORefreshService` schedules each unscheduled spendable VTXO at the latest
-  safe height (`RefreshSchedule`, bark's 144-block threshold or the first
-  free block) via the adopted `refreshVtxosScheduled`; the server runs it
-  with the app closed. Free-window wait, signet cap and hourly timer gone;
-  card gains scheduled refresh/scheduled states; Activity hides failed and zero-fee
-  refresh rows, X-Ray lists them all; exit screen advisories re-based.
-  Adversarial pass: 2 CONFIRMED + 5 PLAUSIBLE, all fixed or redesigned
-  (plan §10). 2026-11-30: pending refresh rows hidden too; "book" → "scheduled"
-  vocabulary; dust folding (hourly 1–3 sat Arkpool payouts ride along with a
-  real VTXO's refresh, plan §3.11); push wake runs the pass at once (§3.12).
-  Phone: fold-in ran (108 inputs, fee 6 sats, expired inputs accepted);
-  simulator: first scheduled refresh at expiry − 12, push-wake path
-  exercised. Full suite 838/833/5 skipped. Forced moves stay advisory, no
-  block (DECIDED 2026-11-30). Nothing owed before the commit plan; closes
-  with the commit. `Features/Scheduled_Refresh.md`.
 
 ### Data safety
 
