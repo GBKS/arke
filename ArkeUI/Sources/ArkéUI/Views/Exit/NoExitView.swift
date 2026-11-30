@@ -19,6 +19,12 @@ public struct NoExitView<Media: View>: View {
     let unmovable: ExitUnmovableVtxos?
     let isConnectedToServer: Bool
     let hasOngoingRefresh: Bool
+    /// Human-readable time until the earliest refresh the server holds a
+    /// scheduled refresh for, nil when there is none. Advisory only, like
+    /// `hasOngoingRefresh`: a scheduled refresh cannot be cancelled from the app, and
+    /// the server runs it over an exiting VTXO unless the exit has confirmed
+    /// by then (Features/Scheduled_Refresh.md §3.4).
+    let scheduledRefreshIn: String?
     let onGoToBalance: (() -> Void)?
     let media: Media
 
@@ -35,6 +41,7 @@ public struct NoExitView<Media: View>: View {
         unmovable: ExitUnmovableVtxos? = nil,
         isConnectedToServer: Bool,
         hasOngoingRefresh: Bool = false,
+        scheduledRefreshIn: String? = nil,
         onGoToBalance: (() -> Void)? = nil,
         @ViewBuilder media: () -> Media
     ) {
@@ -45,6 +52,7 @@ public struct NoExitView<Media: View>: View {
         self.unmovable = unmovable
         self.isConnectedToServer = isConnectedToServer
         self.hasOngoingRefresh = hasOngoingRefresh
+        self.scheduledRefreshIn = scheduledRefreshIn
         self.onGoToBalance = onGoToBalance
         self.media = media()
     }
@@ -147,6 +155,31 @@ public struct NoExitView<Media: View>: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         Text(String(localized: "balance_forced_move_refresh_in_progress", defaultValue: "There’s a pending refresh. If you start a forced move now, it may get cancelled by the refresh. Best to wait.", bundle: .module))
+                            .font(.body)
+                            .fontWeight(.medium)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 20)
+                    .background {
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(Color.Arke.purple)
+                    }
+                }
+
+                // Scheduled refresh note. Advisory as well: the app cannot cancel
+                // a scheduled refresh, and the server runs it over an exiting VTXO
+                // unless the exit confirmed first.
+                if let scheduledRefreshIn, !hasOngoingRefresh {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(String(localized: "balance_forced_move_refresh_scheduled_title", defaultValue: "Refresh scheduled", bundle: .module))
+                            .font(.title3)
+                            .fontWeight(.semibold)
+                            .foregroundColor(.white)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                        Text(String(localized: "balance_forced_move_refresh_scheduled %@", defaultValue: "A refresh is scheduled in about \(scheduledRefreshIn). If a forced move started now has not confirmed by then, the refresh cancels it and your funds stay in your payments balance. Waiting until the refresh is done avoids that.", bundle: .module))
                             .font(.body)
                             .fontWeight(.medium)
                             .foregroundColor(.white)

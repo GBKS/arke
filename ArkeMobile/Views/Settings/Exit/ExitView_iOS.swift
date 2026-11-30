@@ -56,6 +56,14 @@ struct ExitView_iOS: View {
     @State private var showingStartConfirmation = false
     @State private var showingError = false
     @State private var inFlightExits: [ExitVtxo] = []
+    /// A refresh is actually running (interactive round, next-round
+    /// delegation or a scheduled refresh whose height has arrived). Read from bark's
+    /// round states, not from the pending-movement signal, which every
+    /// server-held scheduled refresh keeps raised for weeks (Scheduled_Refresh.md §3.4,
+    /// review 2026-11-29 F1).
+    @State private var refreshInFlight = false
+    /// Time until the earliest scheduled refresh the server holds, for the advisory.
+    @State private var scheduledRefreshIn: String?
     @State private var uncoveredVtxos: [VTXOModel] = []
     /// Ids bark reported as non-standard while estimating (sub-dust
     /// outputs inside the exit chain, which the amount cannot see). Reset
@@ -172,7 +180,8 @@ struct ExitView_iOS: View {
                         costEstimate: costEstimate,
                         unmovable: unmovableSummary,
                         isConnectedToServer: manager.connectionStatus.isConnected,
-                        hasOngoingRefresh: manager.hasActiveRefresh,
+                        hasOngoingRefresh: refreshInFlight,
+                        scheduledRefreshIn: scheduledRefreshIn,
                         onGoToBalance: onNavigateToBalance
                     ) {
                         IntroVideoPlayer_iOS(
@@ -341,6 +350,23 @@ struct ExitView_iOS: View {
 
             let partition = ExitEligibility.partition(uncoveredVtxos)
             print("📊 Exit data loaded: \(inFlightExits.count) in-flight exit(s), \(uncoveredVtxos.count) uncovered VTXO(s), \(partition.unmovable.count) below the dust limit")
+
+            // Refresh state for the two advisories. Fail-open to the
+            // movement signal when the round list cannot be read: the exit
+            // must never be blocked by this (Exit_Refresh_Coordination.md).
+            let rounds = (try? await manager.pendingRoundStates()) ?? []
+            if let height = await manager.getEstimatedBlockHeight() {
+                refreshInFlight = RefreshSchedule.hasRefreshInFlight(rounds, currentHeight: height)
+                    || (rounds.isEmpty && manager.hasActiveRefresh)
+                // Only when the refresh is close enough to matter for an exit
+                // that still has to confirm: within a day. A refresh weeks out
+                // is noise next to the other notes on this screen.
+                scheduledRefreshIn = RefreshSchedule.blocksUntilEarliestScheduledRefresh(rounds, currentHeight: height)
+                    .flatMap { $0 <= 144 ? BlockTimeFormatter.duration(forBlocks: $0) : nil }
+            } else {
+                refreshInFlight = manager.hasActiveRefresh
+                scheduledRefreshIn = nil
+            }
 
             // Sync exit state
             try await manager.syncExits()
