@@ -12,8 +12,8 @@ struct RefreshModalSuccessView: View {
     /// Headline and body vary by outcome — a newly scheduled refresh and one
     /// that was already under way are both successes, but only one of them
     /// started something (see `ManualRefreshOutcome`).
-    var title: String = String(localized: "status_refresh_started", defaultValue: "Refresh started")
-    var message: String = String(localized: "balance_refresh_background", defaultValue: "You can close this modal and the refresh will continue in the background.")
+    var title: String = String(localized: "status_refresh_scheduled", defaultValue: "Refresh scheduled")
+    var message: String = String(localized: "balance_refresh_scheduled_message", defaultValue: "The server will run the refresh on its own, even while Arké is closed. You can close this.")
     let onDone: () -> Void
 
     var body: some View {

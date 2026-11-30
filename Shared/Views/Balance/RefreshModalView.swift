@@ -52,6 +52,8 @@ struct RefreshModalView: View {
                     isLoading: isLoading,
                     amountToRefresh: viewModel?.totalAmountToRefresh,
                     vtxoIdsToRefresh: viewModel?.vtxosNeedingRefresh.map { $0.id } ?? [],
+                    foldInNote: viewModel?.foldInNote,
+                    statusNote: viewModel?.modalStatusNote,
                     minimumAmountSats: viewModel?.minimumRefreshAmountSats,
                     onConfirm: {
                         Task {
@@ -169,12 +171,12 @@ struct RefreshModalView: View {
                 // between the modal's load and the service's own check.
                 state = .noChange(
                     title: String(localized: "status_refresh_not_needed", defaultValue: "Nothing to refresh"),
-                    message: String(localized: "balance_refresh_not_needed", defaultValue: "These coins are either still fresh or already part of a refresh. Nothing new was scheduled.")
+                    message: String(localized: "balance_refresh_not_needed", defaultValue: "These coins are already scheduled for a refresh or part of one. Nothing new was scheduled.")
                 )
             case .alreadyInProgress:
                 state = .noChange(
-                    title: String(localized: "status_refresh_already_underway", defaultValue: "Already refreshing"),
-                    message: String(localized: "balance_refresh_already_underway", defaultValue: "A refresh check is already running and covers these coins. Nothing new was scheduled.")
+                    title: String(localized: "status_refresh_already_scheduling", defaultValue: "Already scheduling"),
+                    message: String(localized: "balance_refresh_already_underway", defaultValue: "Arké is scheduling these coins right now. Nothing new was scheduled.")
                 )
             case .alreadyIssuedByServer:
                 // The server rejected the request because the refresh is
@@ -182,7 +184,7 @@ struct RefreshModalView: View {
                 // it reads as success, not "Refresh Failed".
                 state = .noChange(
                     title: String(localized: "status_refresh_already_underway", defaultValue: "Already refreshing"),
-                    message: String(localized: "balance_refresh_already_scheduled", defaultValue: "These coins are already part of a refresh the server has scheduled. It will complete on its own.")
+                    message: String(localized: "balance_refresh_already_scheduled", defaultValue: "These coins are already in a refresh the server is running. It will complete on its own.")
                 )
             case .rejectedByServer:
                 // The server considers these inputs spent, exited or banned
@@ -205,7 +207,7 @@ struct RefreshModalView: View {
             let duration = endTime.timeIntervalSince(startTime)
             print("❌ [RefreshModal] Refresh failed after \(String(format: "%.2f", duration))s: \(error.localizedDescription)")
             isLoading = false
-            state = .error("Failed to schedule maintenance refresh: \(error.localizedDescription)")
+            state = .error(String(localized: "error_schedule_refresh_failed %@", defaultValue: "Could not schedule the refresh: \(error.localizedDescription)"))
         }
     }
 }

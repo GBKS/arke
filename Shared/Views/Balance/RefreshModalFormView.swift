@@ -14,6 +14,12 @@ struct RefreshModalFormView: View {
     var isLoading: Bool = false
     var amountToRefresh: Int?
     var vtxoIdsToRefresh: [String] = []
+    /// Shown under the amount when a real coin is pulled forward so small
+    /// coins can refresh with it (Scheduled_Refresh.md §3.11).
+    var foldInNote: String?
+    /// Replaces "not needed" when the card is in a state with nothing for the
+    /// user to do (scheduled, refreshing, scheduling); Start stays disabled.
+    var statusNote: String?
     /// bark's dust floor; when the candidate total is under it, Start is
     /// disabled and the form says why (Refresh_Deduplication.md §10).
     var minimumAmountSats: Int?
@@ -93,7 +99,14 @@ struct RefreshModalFormView: View {
                         .lineSpacing(6)
                         .padding(.horizontal)
                     
-                    if vtxoIdsToRefresh.isEmpty {
+                    if let statusNote {
+                        Text(statusNote)
+                            .font(.title3)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 16)
+                            .padding(.horizontal)
+                    } else if vtxoIdsToRefresh.isEmpty {
                         Text(String(localized: "balance_no_vtxos_to_refresh", defaultValue: "A refresh is not needed right now."))
                             .font(.title3)
                             .foregroundColor(.secondary)
@@ -118,7 +131,15 @@ struct RefreshModalFormView: View {
                                         .multilineTextAlignment(.center)
                                         .padding(.horizontal)
                                 } else {
-                                    Text(String(localized: "balance_amount_locked", defaultValue: "This amount will be temporarily locked."))
+                                    Text(String(localized: "balance_amount_scheduled_note", defaultValue: "The server refreshes these coins on its own. You can still spend them in the meantime."))
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                        .multilineTextAlignment(.center)
+                                        .padding(.horizontal)
+                                }
+
+                                if let foldInNote, !isBelowMinimum {
+                                    Text(foldInNote)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                         .multilineTextAlignment(.center)
@@ -156,7 +177,9 @@ struct RefreshModalFormView: View {
                             .progressViewStyle(.circular)
                             .scaleEffect(0.9)
                     }
-                    Text(isLoading ? String(localized: "status_refreshing", defaultValue: "Refreshing...") : "Start")
+                    Text(isLoading
+                         ? String(localized: "status_scheduling_refresh", defaultValue: "Scheduling…")
+                         : String(localized: "action_schedule_refresh", defaultValue: "Schedule"))
                         .font(.system(size: 21, weight: .semibold))
                         .foregroundStyle(Color.Arke.gold4)
                 }
@@ -166,7 +189,7 @@ struct RefreshModalFormView: View {
             .buttonStyle(.glassProminent)
             .controlSize(.large)
             .tint(Color.Arke.gold)
-            .disabled(isLoading || vtxoIdsToRefresh.isEmpty || isBelowMinimum)
+            .disabled(isLoading || vtxoIdsToRefresh.isEmpty || isBelowMinimum || statusNote != nil)
         }
         .padding()
     }

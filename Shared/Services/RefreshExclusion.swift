@@ -54,11 +54,19 @@ enum RefreshExclusion {
     ///   - currentBlockHeight: For the near-expiry safety valve. When nil,
     ///     the valve cannot be evaluated and Guard C excludes unconditionally
     ///     (exit exclusion is unaffected).
+    ///   - valveEnabled: Pass `false` while the wallet holds a live
+    ///     server-side scheduled refresh (`Features/Scheduled_Refresh.md` §3.4): a
+    ///     scheduled VTXO's pending entry is legitimately weeks old, and the
+    ///     valve would re-schedule it on every launch inside the threshold,
+    ///     costing one superseded row each time. The valve exists for a
+    ///     stuck entry nobody acts on; a scheduled refresh is the server's to act on.
     static func filter(
         _ vtxos: [Vtxo],
         exitingIds: Set<String>,
         beingRefreshedIds: Set<String>,
-        currentBlockHeight: Int?
+        currentBlockHeight: Int?,
+        valveEnabled: Bool = true,
+        thresholdBlocks: Int = hardExpiryThresholdBlocks
     ) -> [Vtxo] {
         vtxos.filter { vtxo in
             !isExcluded(
@@ -66,7 +74,9 @@ enum RefreshExclusion {
                 expiryHeight: Int(vtxo.expiryHeight),
                 exitingIds: exitingIds,
                 beingRefreshedIds: beingRefreshedIds,
-                currentBlockHeight: currentBlockHeight
+                currentBlockHeight: currentBlockHeight,
+                valveEnabled: valveEnabled,
+                thresholdBlocks: thresholdBlocks
             )
         }
     }
@@ -81,7 +91,9 @@ enum RefreshExclusion {
         expiryHeight: Int,
         exitingIds: Set<String>,
         beingRefreshedIds: Set<String>,
-        currentBlockHeight: Int?
+        currentBlockHeight: Int?,
+        valveEnabled: Bool = true,
+        thresholdBlocks: Int = hardExpiryThresholdBlocks
     ) -> Bool {
         if exitingIds.contains(id) {
             return true
@@ -89,11 +101,13 @@ enum RefreshExclusion {
         guard beingRefreshedIds.contains(id) else {
             return false
         }
-        // Safety valve: inside the hard expiry threshold, refresh even
-        // if an in-flight entry claims this VTXO.
-        guard let height = currentBlockHeight else {
+        // Safety valve: inside the expiry threshold, refresh even if an
+        // in-flight entry claims this VTXO. `thresholdBlocks` is bark's live
+        // value where the caller has it (12 on signet, where the 144
+        // constant would re-admit every coin — review 2026-11-30, F10).
+        guard valveEnabled, let height = currentBlockHeight else {
             return true
         }
-        return expiryHeight - height > hardExpiryThresholdBlocks
+        return expiryHeight - height > thresholdBlocks
     }
 }

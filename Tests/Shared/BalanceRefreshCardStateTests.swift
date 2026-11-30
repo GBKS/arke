@@ -4,7 +4,7 @@
 //
 //  The balance card's one decision: which state the refresh row shows and
 //  whether it offers a CTA. Tests the choices, not the arithmetic.
-//  See Docs/Features/Refresh_Deduplication.md §10.
+//  See Docs/Features/Refresh_Deduplication.md §10 and Scheduled_Refresh.md §3.5.
 //
 
 import Testing
@@ -22,26 +22,27 @@ struct BalanceRefreshCardStateTests {
 
     private static func resolve(
         hasActiveRefresh: Bool = false,
+        checkHasRun: Bool = true,
         candidates: (amount: Int, count: Int) = (0, 0),
         heldBack: (amount: Int, count: Int) = (0, 0),
-        blocksUntilPpmFree: Int? = nil
+        blocksUntilScheduledRefresh: Int? = nil
     ) -> BalanceRefreshCardState {
         BalanceRefreshCardState.resolve(
             hasActiveRefresh: hasActiveRefresh,
+            checkHasRun: checkHasRun,
             candidateAmountSats: candidates.amount,
             candidateCount: candidates.count,
             heldBackAmountSats: heldBack.amount,
             heldBackCount: heldBack.count,
-            blocksUntilPpmFree: blocksUntilPpmFree,
+            blocksUntilScheduledRefresh: blocksUntilScheduledRefresh,
             minimumSats: minimum
         )
     }
 
     @Test("Every candidate refused by the server: refused state, no CTA, never 'no refresh needed'")
     func allHeldBackIsRefused() {
-        // The divergence incident: three refused VTXOs, nothing submittable,
-        // ppm-free height in the past (so no countdown either).
-        let state = Self.resolve(heldBack: (19_995, 3), blocksUntilPpmFree: -500)
+        // The divergence incident: three refused VTXOs, nothing submittable.
+        let state = Self.resolve(heldBack: (19_995, 3))
         #expect(state == .refused(amountSats: 19_995))
         #expect(!state.showsAction)
     }
@@ -84,10 +85,28 @@ struct BalanceRefreshCardStateTests {
         #expect(state == .refreshing)
     }
 
-    @Test("Nothing submittable and nothing held back falls through to the countdown, then idle")
-    func countdownAndIdle() {
-        #expect(Self.resolve(blocksUntilPpmFree: 42) == .countdown(blocks: 42))
-        #expect(Self.resolve(blocksUntilPpmFree: 0) == .idle)
+    @Test("Before the launch pass, unscheduled VTXOs read as scheduled refresh, not as a CTA")
+    func unscheduledBeforePassIsScheduling() {
+        let state = Self.resolve(checkHasRun: false, candidates: (5_000, 1))
+        #expect(state == .scheduling)
+        #expect(!state.showsAction)
+    }
+
+    @Test("A live scheduled refresh shows as scheduled and outranks unscheduled dust")
+    func scheduledOutranksDust() {
+        #expect(Self.resolve(blocksUntilScheduledRefresh: 3_000) == .scheduled(blocks: 3_000))
+        #expect(Self.resolve(candidates: (200, 1), blocksUntilScheduledRefresh: 3_000) == .scheduled(blocks: 3_000))
+    }
+
+    @Test("A refusal outranks a scheduled refresh; a CTA outranks both")
+    func refusedAndActionOutrankScheduled() {
+        #expect(Self.resolve(heldBack: (19_995, 3), blocksUntilScheduledRefresh: 3_000) == .refused(amountSats: 19_995))
+        #expect(Self.resolve(candidates: (5_000, 1), blocksUntilScheduledRefresh: 3_000) == .refreshNow(amountSats: 5_000))
+    }
+
+    @Test("Nothing submittable, nothing held back and no scheduled refresh is idle")
+    func idle() {
+        #expect(Self.resolve(blocksUntilScheduledRefresh: 0) == .idle)
         #expect(Self.resolve() == .idle)
     }
 }

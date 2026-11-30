@@ -403,9 +403,22 @@ extension WalletManager {
         ) { [weak self] _ in
             guard let self = self else { return }
             Task { @MainActor in
-                Self.logger.info("Mailbox update notification received, refreshing... (dataVersion: \(self.dataVersion))")
-                await self.refresh()
-                Self.logger.info("Mailbox refresh complete. New dataVersion: \(self.dataVersion)")
+                // The whole wake under one assertion: a silent push gives
+                // the app ~30 s, and a store write mid-suspension is the
+                // 0xdead10cc kill (launch contract rule 25).
+                await withBackgroundActivityAssertion("mailbox-push-refresh") {
+                    Self.logger.info("Mailbox update notification received, refreshing... (dataVersion: \(self.dataVersion))")
+                    await self.refresh()
+                    Self.logger.info("Mailbox refresh complete. New dataVersion: \(self.dataVersion)")
+
+                    // A round-completed message usually means a scheduled
+                    // refresh the server ran while the app was away produced
+                    // a new VTXO. Schedule it now, inside this wake, instead
+                    // of after the 20 s coalescing delay the foreground event
+                    // path uses — on a background wake that delay would
+                    // outlast the window (Scheduled_Refresh.md §3.12).
+                    await self.vtxoRefreshService?.scheduleNowAfterPushWake()
+                }
             }
         }
     }

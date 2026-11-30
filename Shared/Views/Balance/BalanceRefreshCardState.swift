@@ -4,33 +4,37 @@
 //
 //  The one decision behind the balance card's refresh row: which state to
 //  show and whether to offer a CTA. Pure so it can be unit-tested without a
-//  WalletManager (Refresh_Deduplication.md §10).
+//  WalletManager (Refresh_Deduplication.md §10, Scheduled_Refresh.md §3.5).
 //
 
 import Foundation
 
 /// What the balance card's refresh row shows.
 ///
-/// Precedence, highest first: a refresh in flight; a submittable set at or
-/// above the floor (the only state with a CTA); VTXOs the server refused
-/// while nothing can actually be scheduled (no candidates, or candidates
-/// under the floor — bark lists dust alongside must-refresh VTXOs, so a
-/// sub-floor sibling must not mask the refusal); a submittable set under
-/// the floor on its own; the countdown to the free window; nothing to do.
+/// Precedence, highest first: a refresh in flight; unscheduled VTXOs the launch
+/// pass has not reached yet; a submittable unscheduled set at or above the
+/// floor (the only state with a CTA — after the launch pass this means a
+/// scheduled refresh failed); VTXOs the server refused while nothing can be scheduled;
+/// a live scheduled refresh with the server; an unscheduled set under the floor on its
+/// own; nothing to do.
 nonisolated enum BalanceRefreshCardState: Equatable {
-    /// A refresh is in flight.
+    /// A refresh is in flight: an interactive round, a next-round
+    /// delegation, or a scheduled refresh whose height has arrived.
     case refreshing
-    /// `amountSats` can be refreshed now; the CTA is shown.
+    /// Unscheduled VTXOs exist and the launch pass has not run yet; it will
+    /// schedule them in a moment.
+    case scheduling
+    /// `amountSats` is unscheduled after a pass; the CTA is shown.
     case refreshNow(amountSats: Int)
     /// Every candidate was refused by the server within the back-off window
     /// (or is otherwise held back); nothing can be submitted from this device.
     /// Never "expired" or "lost": the app cannot tell a sweep from a divergence.
     case refused(amountSats: Int)
-    /// Candidates exist but their total is under bark's dust floor, so a
+    /// The server holds a scheduled refresh that runs in `blocks` blocks.
+    case scheduled(blocks: Int)
+    /// Unscheduled VTXOs exist but their total is under bark's dust floor, so a
     /// refresh would be refused before anything is written.
     case tooSmall(amountSats: Int, minimumSats: Int)
-    /// Nothing to refresh yet; the free window opens in `blocks`.
-    case countdown(blocks: Int)
     /// No VTXOs, or nothing that will ever need a refresh.
     case idle
 
@@ -43,26 +47,32 @@ nonisolated enum BalanceRefreshCardState: Equatable {
     /// Resolve the state.
     ///
     /// - Parameters:
-    ///   - hasActiveRefresh: a refresh movement is pending.
-    ///   - candidateAmountSats: total of VTXOs the service would submit now
-    ///     (after the exit, in-flight and back-off exclusions).
+    ///   - hasActiveRefresh: a refresh is in flight (not a future scheduled refresh).
+    ///   - checkHasRun: the service has completed at least one scheduling pass
+    ///     this session; before that, unscheduled VTXOs are about to be scheduled.
+    ///   - candidateAmountSats: total of unscheduled VTXOs the service would
+    ///     submit (after the exit, in-flight and back-off exclusions).
     ///   - candidateCount: how many such VTXOs.
     ///   - heldBackAmountSats: total of VTXOs the back-off holds.
     ///   - heldBackCount: how many such VTXOs.
-    ///   - blocksUntilPpmFree: blocks until the next free window; nil when
-    ///     unknown or when no VTXO is waiting.
+    ///   - blocksUntilScheduledRefresh: blocks until the earliest live scheduled refresh runs;
+    ///     nil when there is none.
     ///   - minimumSats: the dust floor.
     static func resolve(
         hasActiveRefresh: Bool,
+        checkHasRun: Bool,
         candidateAmountSats: Int,
         candidateCount: Int,
         heldBackAmountSats: Int,
         heldBackCount: Int,
-        blocksUntilPpmFree: Int?,
+        blocksUntilScheduledRefresh: Int?,
         minimumSats: Int
     ) -> BalanceRefreshCardState {
         if hasActiveRefresh {
             return .refreshing
+        }
+        if candidateCount > 0 && !checkHasRun {
+            return .scheduling
         }
         if candidateCount > 0 && candidateAmountSats >= minimumSats {
             return .refreshNow(amountSats: candidateAmountSats)
@@ -74,11 +84,13 @@ nonisolated enum BalanceRefreshCardState: Equatable {
         if heldBackCount > 0 {
             return .refused(amountSats: heldBackAmountSats)
         }
+        // A live scheduled refresh outranks unscheduled dust: the funds that matter are
+        // taken care of.
+        if let blocks = blocksUntilScheduledRefresh, blocks > 0 {
+            return .scheduled(blocks: blocks)
+        }
         if candidateCount > 0 {
             return .tooSmall(amountSats: candidateAmountSats, minimumSats: minimumSats)
-        }
-        if let blocks = blocksUntilPpmFree, blocks > 0 {
-            return .countdown(blocks: blocks)
         }
         return .idle
     }

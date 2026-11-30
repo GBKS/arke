@@ -98,8 +98,8 @@ struct BalanceRefreshStatusContainerCompact: View {
         case .refused, .tooSmall:
             // Countdown grey with a warning icon: attention, not alarm.
             return (.white, .black.opacity(0.15), .Arke.orange)
-        case .countdown, .idle:
-            // Gray for countdown
+        case .scheduling, .scheduled, .idle:
+            // Gray: nothing for the user to do
             return (.white, .black.opacity(0.15), .black)
         }
     }

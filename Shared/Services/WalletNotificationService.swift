@@ -269,7 +269,12 @@ class WalletNotificationService {
         
         // Refresh balances to update UI (deduplication prevents redundant API calls)
         await walletManager?.refreshBalances()
-        
+
+        // A new movement can mean new VTXOs (a received payment, a finished
+        // refresh or round); schedule their refresh with the server now rather
+        // than at the next launch (Features/Scheduled_Refresh.md §3.1).
+        await walletManager?.vtxoRefreshService?.scheduleAfterWalletEvent()
+
         // Notify all subscribers of the new movement
         await MainActor.run {
             for callback in movementSubscribers.values {
@@ -283,9 +288,12 @@ class WalletNotificationService {
         // Same as created - upsert logic in TransactionService handles updates automatically
         let jsonString = convertMovementToJson(movement)
         await transactionService?.processSingleMovement(json: jsonString)
-        
+
         // Refresh balances to update UI (deduplication prevents redundant API calls)
         await walletManager?.refreshBalances()
+
+        // A completed refresh or round replaces VTXO ids; schedule the new ones.
+        await walletManager?.vtxoRefreshService?.scheduleAfterWalletEvent()
     }
 
     /// Handle channel lagging notification (fallback to full refresh)

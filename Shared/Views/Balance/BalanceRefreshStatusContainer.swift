@@ -86,7 +86,9 @@ struct BalanceRefreshStatusContainer: View {
         switch state {
         case .refused, .tooSmall:
             return "exclamationmark.triangle.fill"
-        case .refreshing, .refreshNow, .countdown, .idle:
+        case .scheduled:
+            return "calendar.badge.clock"
+        case .refreshing, .scheduling, .refreshNow, .idle:
             return "arrow.clockwise"
         }
     }
@@ -103,8 +105,8 @@ struct BalanceRefreshStatusContainer: View {
             // Countdown grey with a warning icon: attention, not alarm —
             // the copy must not read as "funds lost".
             return (.black.opacity(0.15), .black.opacity(0.15), .Arke.orange)
-        case .countdown, .idle:
-            // Gray for countdown
+        case .scheduling, .scheduled, .idle:
+            // Gray: nothing for the user to do
             return (.white, .black.opacity(0.15), .black)
         }
     }
