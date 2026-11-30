@@ -167,7 +167,14 @@ private struct RoundRowView: View {
     private var formattedAmount: String {
         BitcoinFormatter.shared.formatAmount(Int(roundLockedSats))
     }
-    
+
+    private var scheduleLabel: String {
+        if let height = round.scheduledHeight {
+            return String(localized: "status_scheduled_for_block %lld", defaultValue: "Scheduled for block \(Int(height))")
+        }
+        return String(localized: "status_waiting_for_next_round", defaultValue: "Waiting for next round")
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             // Status indicator
@@ -193,6 +200,16 @@ private struct RoundRowView: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color.Arke.green.opacity(0.2))
+                            .cornerRadius(4)
+                    } else if round.state == .delegatedPending {
+                        // A scheduled refresh the server holds (Features/Scheduled_Refresh.md):
+                        // either for a block height or for the next round.
+                        Text(scheduleLabel)
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.orange.opacity(0.2))
                             .cornerRadius(4)
                     } else {
                         Text(String(localized: "status_finalizing", defaultValue: "Finalizing..."))

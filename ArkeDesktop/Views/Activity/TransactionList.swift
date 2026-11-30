@@ -51,21 +51,30 @@ struct TransactionList: View {
     private func filteredTransactions(
         with metadata: TransactionMetadataSnapshot
     ) -> [PersistentTransaction] {
+        // Maintenance rows Activity does not show (superseded, failed and
+        // free refreshes); see Features/Scheduled_Refresh.md §3.6.
+        let shown = allTransactions.filter {
+            !TransactionVisibility.isHiddenFromActivity(
+                category: $0.category,
+                status: $0.transactionStatus,
+                fees: $0.fees
+            )
+        }
         if let contact = filterContact {
             // Filter by contact
             let contactId = contact.id
-            return allTransactions.filter {
+            return shown.filter {
                 metadata.transaction(withTxid: $0.txid, hasContactWithId: contactId)
             }
         } else if let tag = filterTag {
             // Filter by tag
             let tagId = tag.id
-            return allTransactions.filter {
+            return shown.filter {
                 metadata.transaction(withTxid: $0.txid, hasTagWithId: tagId)
             }
         } else {
             // No filter
-            return allTransactions
+            return shown
         }
     }
 

@@ -576,7 +576,7 @@ extension TransactionModel {
         
         switch category {
         case .refresh:
-            return String(localized: "transaction_explainer_refresh", defaultValue: "A refresh is a maintenance operation that extends the lifetime of your payments balance. No bitcoin was sent or received.")
+            return String(localized: "transaction_explainer_refresh", defaultValue: "A refresh is a maintenance operation that extends the lifetime of your payments balance. No bitcoin was sent or received. The server charged a small fee for this one; free refreshes are not listed here.")
             
         case .exit:
             return String(localized: "transaction_explainer_exit", defaultValue: "A forced move takes bitcoin from your Payments balance to your Savings balance without the server that normally handles this.")

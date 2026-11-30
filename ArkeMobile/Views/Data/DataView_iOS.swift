@@ -41,7 +41,9 @@ struct DataView_iOS: View {
                 UnilateralExitListView_iOS(reloadTrigger: reloadTrigger)
                 
                 PendingRoundsListView_iOS(reloadTrigger: reloadTrigger)
-                
+
+                RefreshHistorySectionView_iOS()
+
                 /*
                 UTXOListView_iOS(onSelectItem: { utxo in
                     onNavigateToDetail?(.utxo(utxo))
