@@ -75,31 +75,31 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 
 Owed on the current build: one cold-start exit check-in tap on the phone
 (Tier 1 Exits, deferred to the next exit Christoph runs). Owed on the
-uncommitted exit cost estimate change: the same signet forced move
+committed exit cost estimate change (022606e): the same signet forced move
 (`Features/Exit_Cost_Estimate.md` §6); one exit covers both.
 
-### Queue (rewritten 2026-11-23)
+### Queue (rewritten 2026-12-02)
 
 1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
-   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. **Built,
-   reviewed and suite-green 2026-11-23 (uncommitted); waits on the signet
-   forced move device check**, then closes.
+   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. Committed
+   022606e + d1f61d2 2026-11-24/25; **waits on the signet forced move
+   device check**, then closes.
 2. **Defer the store, CloudKit and bark setup out of `Arke_mobile.init`** —
-   Tier 0, the widest 0xdead10cc signature (six of eleven kills). DECIDED
-   and **built, reviewed and simulator-checked 2026-11-25** (uncommitted):
-   `Features/Launch_Init_Deferral.md` (one `AppRuntime.obtain` gate for the
-   scene and both headless wakes). Phone check 1 (cold launch) passed
-   2026-11-25 with `appState: inactive`; **checks 2 and 3 owed** (§7 there:
-   simulated BGTask, background-fetch launch), then closes.
-3. **One detector fix for the paste fallback and the address header** —
-   Tier 0 Send + Tier 1 proposal (d): `BIP353Resolver.detectFormatOrNil`
-   accepts plain `user@domain`; fixing it once serves both entries.
-4. **Device-ID keychain read failure makes the delete override appear** —
+   Tier 0, the widest 0xdead10cc signature (six of eleven kills). DECIDED,
+   committed dd3f56b 2026-11-29: `Features/Launch_Init_Deferral.md` (one
+   `AppRuntime.obtain` gate for the scene and both headless wakes). Phone
+   check 1 (cold launch) passed 2026-11-25; **checks 2 and 3 owed** (§7
+   there: simulated BGTask, background-fetch launch), then closes.
+3. **Device-ID keychain read failure makes the delete override appear** —
    Tier 0, CONFIRMED by trace 2026-10-21, small: read both registries with
    an unknown own id.
-5. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
+4. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
    Christoph's ruling before it is built
    (`Features/Wallet_Deletion_Ghost_Hardening.md` §7).
+
+Closed from the queue 2026-12-02: the paste-fallback / address-header
+item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
+phone look passed 2026-12-04, Done log).
 
 Pre-emption rule: a field event (incident, upstream release, tester report,
 something Christoph hits) goes to the top and the rest shifts down; nothing
@@ -191,16 +191,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   is then offered the full wipe. PROPOSED fix: move Step 1 after the
   CloudKit step, before the keychain step; re-anchor the refresh-gate
   tests' proof. Detail: `Features/Wallet_Deletion_Ghost_Hardening.md` §7.
-- [ ] **Paste button accepts unverified Lightning Addresses**: in
-  `SendViewModel+Clipboard`, `tryParallelResolution` (`:154`, fallback
-  `:216-219`) and `tryLightningAddressFallback` (`:239`, fallback `:251-253`)
-  fall back to `AddressValidator.parsePaymentRequest` when both lookups fail,
-  and its `user@domain.tld` regex (`AddressValidator.swift:350-352`) accepts
-  anything. Typing the same address rejects it (`ManualSendView.swift:337`,
-  `:386`). Seen with `chri@sto.ph`. Remove the fallback or show a "couldn't
-  verify" state so both paths match. Shares a root with the Tier 1
-  address-header proposal (d): `BIP353Resolver.detectFormatOrNil` accepts
-  plain `user@domain` — fix the detector once for both.
 - [ ] **`RelayAPIToken` is checked into the repo**: the 64-hex value sits in
   `ArkeMobile/Info.plist:15-16` (tracked, in history since 9c4a5a2) and is
   read at `WalletManager.swift:430`; no xcconfig exists, tracked or not. The
@@ -277,9 +267,12 @@ needs a ruling or a sentence of reasoning before it can become work.
   address, paid from Payments balance" and drop the row; (b) keep the row only
   when there is a choice; (c) manual flow shows a one-line caption since
   "Send to" already shows the address; (d) restrict the override to
-  ₿-prefixed or actually-resolved BIP-353 input — same permissive
-  `BIP353Resolver.detectFormatOrNil` (`:214-244`) as the Tier 0 paste
-  fallback, one detector fix serves both.
+  ₿-prefixed or actually-resolved BIP-353 input. **(d) done 2026-12-02**
+  with the paste-fallback fix (`Features/Send_Input_Resolution.md` §2.4:
+  `PaymentRequest.resolvedFromName`, the row titles itself with a name only
+  when the name differs from the destination); a plain Lightning address
+  now shows "Pay from Payments" over the address once. (a)–(c) stay open
+  as the design question they are.
 - [ ] **Contact assignment mixes up send and receive addresses** (four
   Reminders reports: batch assignment uses the receive-to address; assigning
   a payment adds the Lightning invoice as a contact address; assigning an Ark
@@ -824,6 +817,22 @@ log).
   resolved address in the send view; actually resolve and test. Unblocked
   2026-10-29: BIP-353 names resolve again (`Features/BIP353_DNSSEC.md`), so
   the `user@domain` race in `tryParallelResolution` is now live (review F6).
+  2026-12-02: the Send half is done for paste, scan and NFC
+  (`Features/Send_Input_Resolution.md`); what remains is the contact-address
+  side.
+- [ ] **A lost BIP-353 race is silent** (found 2026-12-02, plan
+  `Features/Send_Input_Resolution.md` §1): in `tryParallelResolution` the
+  Lightning lookup winning discards the BIP-353 failure, so a
+  `resolversDisagree` or `dnssecValidationFailed` on a name that also hosts
+  LNURL-pay pays over TLS-only with no word to the user. Seen on the
+  simulator with `hello@getalby.com` (DNSSEC message, Lightning won).
+  Decide whether a BIP-353 validation failure should block or warn.
+- [ ] **Send error card sits under the tab bar** (simulator 2026-12-02,
+  `~/workspace/Arke-sessions/screenshots/2026-12-02/165352.png`): the
+  card's last line and its Copy Error button are covered by the tab bar.
+  Since 2026-12-03 resolution failures show under the address field
+  instead, so the box carries only NFC and contact-setup messages, but the
+  placement is unchanged. `SendView_iOS.inputFormView` error placement.
 - [ ] **LNURL comment input and metadata** (short/long text, image) —
   `Features/LNURL_Pay.md` "not implemented"; `commentAllowed` is parsed and
   ignored (`comment: nil` passed to `payLnurl`).
@@ -1663,6 +1672,14 @@ PROPOSED, not scheduled.
   foreground re-check, no protected-data re-check, `onWalletDeleted` does
   not stop CloudKit sync or deactivate services, none of the scene-phase
   foreground work. Batch 2 in the parity doc; gates MCP Track 2.
+- [ ] **Desktop Send resolves the pasteboard on every window activation**
+  (review 2026-12-02, F1, CONFIRMED): `SendView` calls
+  `checkClipboardForAddress` on `didBecomeKey`, so any email address on
+  the Mac pasteboard sends two DNS-over-HTTPS queries and an HTTPS request
+  to that domain without a user action. Since 2026-12-02 the view model
+  returns a `PaymentInputOutcome` and writes no error for a rejection, so
+  the Mac stays silent; the lookups still happen. Fix: an explicit paste
+  action, as on iOS. `Features/Send_Input_Resolution.md` §1.
 
 ### Agents (`Features/MCP_Server.md`)
 

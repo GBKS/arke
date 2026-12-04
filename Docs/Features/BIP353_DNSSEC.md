@@ -42,7 +42,8 @@ Verified by reading `BIP353Resolver` (unchanged since commit 0bae6ad):
 Related but out of scope: `detectFormatOrNil` accepts a plain
 `user@domain`, which is the shared root of the Tier 0 paste-fallback item
 and the Tier 1 address-header proposal (d). One detector fix serves those
-two; this plan does not change the detector.
+two; this plan does not change the detector. (Done 2026-12-02 in
+`Send_Input_Resolution.md`: the detector stayed, the callers changed.)
 
 ## 2. What the platform offers (claims labelled)
 

@@ -10,6 +10,44 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-03
+- [x] **Lightning addresses are over-truncated in destination rows**: a
+  17-character `hello@getalby.com` renders as `hello@ge...alby.com` with
+  room to spare (`PaymentDestinationItem` / `shortAddress`, simulator
+  2026-12-02, `165604.png`).
+  Closed 2026-12-03 (DECIDED the same day): one rule in
+  `String.shortenedAddress`, names whole, opaque strings cut only when it
+  saves six characters or more; four copies swept
+  (`Features/Send_Input_Resolution.md` §8).
+
+## Moved from the open list 2026-12-02
+- [x] **Paste button accepts unverified Lightning Addresses**: in
+  `SendViewModel+Clipboard`, `tryParallelResolution` (`:154`, fallback
+  `:216-219`) and `tryLightningAddressFallback` (`:239`, fallback `:251-253`)
+  fall back to `AddressValidator.parsePaymentRequest` when both lookups fail,
+  and its `user@domain.tld` regex (`AddressValidator.swift:350-352`) accepts
+  anything. Typing the same address rejects it (`ManualSendView.swift:337`,
+  `:386`). Seen with `chri@sto.ph`. Remove the fallback or show a "couldn't
+  verify" state so both paths match. Shares a root with the Tier 1
+  address-header proposal (d): `BIP353Resolver.detectFormatOrNil` accepts
+  plain `user@domain` — fix the detector once for both.
+  Closed 2026-12-02 (re-tiered to Tier 1 Send the same day, DECIDED; no
+  funds path, bark re-resolves at pay time): the detector was right and
+  the callers were wrong. `SendViewModel.processPaymentInput(_:source:)`
+  is now the one entry point for paste, QR scan and NFC, returning a
+  `PaymentInputOutcome`; both lookups failing rejects with the typed path's
+  message; the dead fallback helper is gone; `PaymentRequest.resolvedFromName`
+  titles a row with a name only when it differs from the destination.
+  Adversarial pass 2 CONFIRMED + 1 PLAUSIBLE, all fixed (plan §7).
+  Simulator: `chri@sto.ph` rejected with both reasons, `hello@getalby.com`
+  one row "Pay from Payments", `matt@mattcorallo.com` row titled by the
+  name over the resolved offer. Round two 2026-12-03 after the phone look
+  (rejection into the address field with its reason, rejection replaces
+  the open flow, names never abbreviated; second adversarial pass, 7
+  findings fixed; `BitcoinAddressField` focused-field fix). Phone look
+  passed 2026-12-04, thirteen steps (plan §8.5). Full suite 848/115.
+  `Features/Send_Input_Resolution.md`.
+
 ## Moved from the open list 2026-11-30
 - [x] **Scheduled refresh: schedule every VTXO's refresh with the server**
   (DECIDED 2026-11-29, **built and reviewed the same day**, uncommitted;
