@@ -247,92 +247,30 @@ struct SendView_iOS: View {
         QRScannerView_iOS(onCodeScanned: { scannedCode in
             logger.debug("📸 QR Code Scanned: '\(scannedCode)'")
             
-            // Handle scanned QR code
+            // Handle scanned QR code: the same resolution as paste, so a
+            // scanned user@domain or ₿ name is looked up before it is a
+            // destination (Docs/Features/Send_Input_Resolution.md)
             Task { @MainActor in
-                logger.debug("📸 Parsing scanned code...")
-                
-                // Extract the actual LNURL if it has a lightning: prefix
-                let actualLNURL: String
-                if scannedCode.lowercased().hasPrefix("lightning:") {
-                    actualLNURL = String(scannedCode.dropFirst(10))
-                } else {
-                    actualLNURL = scannedCode
-                }
-                
-                // Check if this is an LNURL - needs special handling to resolve and pre-fill fixed amounts
-                if LNURLResolver.isLNURL(actualLNURL) {
-                    logger.debug("📸 Detected LNURL in QR code (original: \(scannedCode.prefix(20))...)")
-                    
-                    do {
-                        let resolved = try await LNURLResolver.resolve(actualLNURL)
-                        logger.debug("✅ LNURL resolved successfully!")
-                        logger.debug("   └─ Min: \(resolved.minSendableSats) sats, Max: \(resolved.maxSendableSats) sats")
-                        logger.debug("   └─ Callback: \(resolved.callback)")
-                        
-                        // Check if this is a fixed-amount request (point-of-sale scenario)
-                        if resolved.isFixedAmount {
-                            logger.debug("   └─ 💰 Fixed amount detected: \(resolved.fixedAmountSats!) sats (POS mode)")
-                        }
-                        
-                        // Store resolved LNURL for later use during payment
-                        viewModel.resolvedLNURL = resolved
-                        
-                        // Parse the LNURL as a payment request (use original scannedCode to preserve lightning: prefix if present)
-                        guard var paymentRequest = AddressValidator.parsePaymentRequest(scannedCode) else {
-                            viewModel.error = "Failed to parse LNURL payment request"
-                            inputMethod = .input
-                            return
-                        }
-                        
-                        // If this is a fixed-amount LNURL, pre-fill the amount
-                        if let fixedAmount = resolved.fixedAmountSats {
-                            logger.debug("   └─ Pre-filling fixed amount into payment request")
-                            paymentRequest = PaymentRequest(
-                                destinations: paymentRequest.destinations,
-                                amount: fixedAmount,
-                                label: paymentRequest.label,
-                                message: paymentRequest.message,
-                                originalString: paymentRequest.originalString
-                            )
-                        }
-                        
-                        logger.debug("   └─ Using quick mode (scanned LNURL)")
-                        await viewModel.enterQuickMode(paymentRequest: paymentRequest, source: .qrCode)
-                        
-                        logger.debug("✅ LNURL payment request configured")
-                        logger.debug("   └─ Current sendMode: \(viewModel.sendMode.description)")
-                    } catch {
-                        logger.debug("❌ LNURL resolution failed: \(error.localizedDescription)")
-                        viewModel.error = "Failed to resolve LNURL: \(error.localizedDescription)"
-                    }
-                    
-                    inputMethod = .input
-                    return
-                }
-                
-                // Parse the scanned code into a payment request
-                if let paymentRequest = AddressValidator.parsePaymentRequest(scannedCode) {
-                    logger.debug("✅ Valid payment request parsed: \(String(describing: paymentRequest))")
-                    logger.debug("   └─ Amount: \(paymentRequest.amount?.description ?? "none")")
-                    logger.debug("   └─ Label: \(paymentRequest.label ?? "none")")
-                    logger.debug("   └─ Message: \(paymentRequest.message ?? "none")")
-                    logger.debug("   └─ Destinations: \(paymentRequest.destinations.count)")
-                    
-                    // SCAN ROUTING: All scanned payment requests go to quick mode
-                    // Rationale: User scanned with intent to pay - unlikely to edit address
-                    logger.debug("   └─ Using quick mode (scanned payment)")
-                    await viewModel.enterQuickMode(paymentRequest: paymentRequest, source: .qrCode)
-                    
+                logger.debug("📸 Resolving scanned code...")
+
+                switch await viewModel.processPaymentInput(scannedCode, source: .qrCode) {
+                case .applied:
                     logger.debug("✅ Payment request configured")
                     logger.debug("   └─ Current sendMode: \(viewModel.sendMode.description)")
-                } else {
+                case .unresolved(let input, let message):
+                    // Recognised but unresolvable: into the address field with the reason
+                    logger.debug("❌ Scanned code could not be resolved")
+                    viewModel.rejectPaymentInput(input, reason: message)
+                case .unrecognized(let input):
                     logger.debug("❌ Invalid payment request - showing error")
-                    
-                    // Invalid QR code - show in manual input with error
-                    viewModel.manualInput = scannedCode
-                    viewModel.error = "Invalid payment address or QR code"
+                    viewModel.rejectPaymentInput(
+                        input,
+                        reason: String(localized: "send_invalid_qr_code", defaultValue: "Invalid payment address or QR code")
+                    )
+                case .busy:
+                    logger.debug("⏭️ Scanned code dropped, another input is resolving")
                 }
-                
+
                 logger.debug("🔄 Switching to input mode...")
                 // Switch back to input mode to review the populated data
                 inputMethod = .input
@@ -450,23 +388,36 @@ struct SendView_iOS: View {
         
         // Read clipboard content (this may trigger permission dialog on first use)
         Task {
-            let success = await viewModel?.checkClipboardForAddress() ?? false
-            
+            let outcome = await viewModel?.checkClipboardForAddress() ?? .unrecognized(input: "")
+
             await MainActor.run {
-                if success {
+                switch outcome {
+                case .applied:
                     // Only switch to input mode if clipboard parsing succeeded
                     withAnimation(.easeInOut(duration: 0.3)) {
                         inputMethod = .input
                     }
                     logger.debug("✅ Switched to input mode with clipboard data")
-                } else {
-                    // Show error if clipboard didn't contain valid payment info
-                    logger.debug("❌ Clipboard paste failed - no valid payment info found")
-                    viewModel?.error = "No valid payment address found in clipboard"
-                    // Still switch to input mode so user can see the error
+                case .unresolved(let input, let message):
+                    // A name that was recognised but could not be resolved:
+                    // into the address field with the reason, editable
+                    logger.debug("❌ Clipboard paste failed - could not resolve")
+                    viewModel?.rejectPaymentInput(input, reason: message)
                     withAnimation(.easeInOut(duration: 0.3)) {
                         inputMethod = .input
                     }
+                case .unrecognized(let input):
+                    // The clipboard held no payment request; the field shows what it held
+                    logger.debug("❌ Clipboard paste failed - no valid payment info found")
+                    viewModel?.rejectPaymentInput(
+                        input,
+                        reason: String(localized: "send_clipboard_no_payment_address", defaultValue: "No valid payment address found in clipboard")
+                    )
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        inputMethod = .input
+                    }
+                case .busy:
+                    logger.debug("⏭️ Paste dropped, another input is resolving")
                 }
             }
         }
@@ -509,31 +460,26 @@ struct SendView_iOS: View {
     private func handleNFCResult(_ scannedData: String) {
         logger.debug("📡 NFC Tag Scanned: '\(scannedData)'")
         
-        // Handle scanned NFC data (same flow as QR code)
+        // Handle scanned NFC data (same flow as QR code and paste)
         Task { @MainActor in
-            logger.debug("📡 Parsing scanned NFC data...")
-            
-            // Parse the scanned data into a payment request
-            if let paymentRequest = AddressValidator.parsePaymentRequest(scannedData) {
-                logger.debug("✅ Valid payment request parsed: \(String(describing: paymentRequest))")
-                logger.debug("   └─ Amount: \(paymentRequest.amount?.description ?? "none")")
-                logger.debug("   └─ Label: \(paymentRequest.label ?? "none")")
-                logger.debug("   └─ Message: \(paymentRequest.message ?? "none")")
-                logger.debug("   └─ Destinations: \(paymentRequest.destinations.count)")
-                
-                // SCAN ROUTING: All scanned payment requests go to quick mode
-                // Rationale: User scanned with intent to pay - unlikely to edit address
-                logger.debug("   └─ Using quick mode (scanned payment)")
-                await viewModel?.enterQuickMode(paymentRequest: paymentRequest, source: .nfc)
-                
+            logger.debug("📡 Resolving scanned NFC data...")
+
+            switch await viewModel?.processPaymentInput(scannedData, source: .nfc) ?? .unrecognized(input: scannedData) {
+            case .applied:
                 logger.debug("✅ Payment request configured")
                 logger.debug("   └─ Current sendMode: \(viewModel?.sendMode.description ?? "nil")")
-            } else {
+            case .unresolved(let input, let message):
+                // Recognised but unresolvable: into the address field with the reason
+                logger.debug("❌ NFC data could not be resolved")
+                viewModel?.rejectPaymentInput(input, reason: message)
+            case .unrecognized(let input):
                 logger.debug("❌ Invalid payment request - showing error")
-                
-                // Invalid NFC data - show in manual input with error
-                viewModel?.manualInput = scannedData
-                viewModel?.error = "Invalid payment address or NFC tag"
+                viewModel?.rejectPaymentInput(
+                    input,
+                    reason: String(localized: "send_invalid_nfc_tag", defaultValue: "Invalid payment address or NFC tag")
+                )
+            case .busy:
+                logger.debug("⏭️ NFC data dropped, another input is resolving")
             }
             
             logger.debug("🔄 Switching to input mode...")
@@ -775,13 +721,13 @@ struct SendView_iOS: View {
     
     @ViewBuilder
     private func errorView(viewModel: SendViewModel, error: String) -> some View {
+        // No payment failure reaches this box: `executeSend` reports through
+        // the send modal. Everything written to `viewModel.error` is an
+        // input or setup problem, so a Retry that re-ran the payment could
+        // only pay a selection the error was not about (review 2026-12-03, F5)
         ErrorBox(
             errorMessage: error,
-            onRetry: {
-                sendOperation = SendOperation_iOS {
-                    try await viewModel.executeSend()
-                }
-            },
+            onRetry: nil,
             onDismiss: {
                 viewModel.error = nil
             }

@@ -37,10 +37,7 @@ struct PaymentDestination: Identifiable, Hashable, Codable {
     
     /// Shortened address for display (first 8 + L10n.symbolEllipsis + last 8 characters)
     var shortAddress: String {
-        guard address.count > 16 else { return address }
-        let start = address.prefix(8)
-        let end = address.suffix(8)
-        return "\(start)...\(end)"
+        address.shortenedAddress()
     }
     
     // MARK: - Initializers

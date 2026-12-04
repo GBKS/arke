@@ -199,7 +199,7 @@ struct ContactPaymentView: View {
             let resolved = try await BIP353Resolver.resolve(contactAddr.address)
             
             guard let paymentRequest = AddressValidator.parsePaymentRequest(resolved.bip21URI) else {
-                resolutionError = "Could not parse resolved address"
+                resolutionError = L10n.sendResolvedAddressUnparseable
                 isResolvingBIP353 = false
                 return
             }

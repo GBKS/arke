@@ -496,7 +496,7 @@ struct QuickPaymentView: View {
                         primaryDestinationLabel: primaryDestinationLabel,
                         isSimpleAddress: isSimpleAddress,
                         showMatchedContact: true,
-                        formatNameOverride: BIP353Resolver.isBIP353Format(paymentRequest.originalString) ? paymentRequest.originalString : nil,
+                        formatNameOverride: paymentRequest.resolvedFromName,
                         selectedChoice: selectedChoice
                     )
                     .disabled(isSending)

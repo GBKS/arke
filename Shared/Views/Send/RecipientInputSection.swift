@@ -16,7 +16,13 @@ struct RecipientInputSection: View {
     let onPaymentRequestParsed: ((PaymentRequest) -> Void)?
     
     @FocusState.Binding var isRecipientFieldFocused: Bool
-    
+    /// An automatic input the view model already rejected: shown as invalid
+    /// with its reason and not validated again, so the lookups that just
+    /// failed do not run a second time and "Valid" never flashes for it.
+    /// Cleared here as soon as the text differs, so an edited-then-restored
+    /// string is looked up afresh (review 2026-12-03, F4)
+    @Binding var rejectedInput: RejectedPaymentInput?
+
     @State private var debounceTask: Task<Void, Never>?
     @State private var showingAddressReview = false
     @AppStorage(UserDefaults.showAddressIconsKey) private var showAddressIcons = true
@@ -71,9 +77,27 @@ struct RecipientInputSection: View {
             .onChange(of: input) { _, newValue in
                 validateInput(newValue)
             }
+
+            // The reason an input was refused, under the field. The badge
+            // above only says "Invalid"; a pasted or typed name that failed
+            // to resolve needs its two lookup reasons readable here
+            if case .invalid(let reason) = state, !reason.isEmpty {
+                Text(reason)
+                    .font(.footnote)
+                    .foregroundColor(.Arke.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 20)
+        .onChange(of: rejectedInput) { _, newValue in
+            // A rejection arriving while a debounce from earlier typing is
+            // pending must not be overwritten by that debounce (review F6)
+            if newValue != nil {
+                debounceTask?.cancel()
+            }
+        }
         .background {
             RoundedRectangle(cornerRadius: 20)
                 .fill(.ultraThinMaterial)
@@ -101,9 +125,21 @@ struct RecipientInputSection: View {
         guard !trimmed.isEmpty else {
             state = .idle
             destination = nil
+            rejectedInput = nil
             return
         }
-        
+
+        // A rejected paste or scan keeps its verdict while the text is
+        // unchanged; any edit releases it and validation runs as usual
+        if let rejected = rejectedInput {
+            if trimmed == rejected.input {
+                state = .invalid(rejected.reason)
+                destination = nil
+                return
+            }
+            rejectedInput = nil
+        }
+
         // Show typing state immediately
         state = .typing
         

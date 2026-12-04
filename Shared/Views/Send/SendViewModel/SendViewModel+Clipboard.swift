@@ -4,8 +4,13 @@
 //
 //  Created by Assistant on 12/8/25.
 //
-//  Clipboard operations including detection, parsing, and resolution
-//  of payment requests (BIP-353, Lightning Address, BIP-21, invoices).
+//  Automatic payment input: detection, parsing and resolution of payment
+//  requests (BIP-353, Lightning Address, LNURL, BIP-21, invoices) for
+//  everything that arrives as a string the user did not type — the paste
+//  button, a scanned QR code, an NFC tag. One entry point,
+//  `processPaymentInput(_:source:)`, so every source resolves a
+//  human-readable name the same way the typed path does
+//  (Docs/Features/Send_Input_Resolution.md).
 //
 
 import SwiftUI
@@ -13,10 +18,34 @@ import ArkeUI
 import Bark
 import OSLog
 
+/// What became of a string handed to `SendViewModel.processPaymentInput`.
+/// The view model never writes `error` or the form for a rejection; the
+/// caller decides what to show, so a trigger without a user action (the
+/// Mac's paste on window activation) can stay silent (review 2026-12-02, F1).
+/// iOS callers hand a rejection to `rejectPaymentInput(_:reason:)`.
+enum PaymentInputOutcome: Equatable {
+    /// A payment request was applied and the quick flow entered
+    case applied
+    /// The input was recognised as a name, LNURL or resolved record but
+    /// could not be resolved or parsed; the message names the reason
+    case unresolved(input: String, message: String)
+    /// The input is not a payment request of any known form
+    case unrecognized(input: String)
+    /// Another input is still being resolved; this one was dropped
+    case busy
+}
+
+/// An automatic input the view model rejected, kept so the address field
+/// can show it with its reason and skip validating it again
+struct RejectedPaymentInput: Equatable {
+    let input: String
+    let reason: String
+}
+
 extension SendViewModel {
-    
+
     // MARK: - Clipboard Availability
-    
+
     /// Checks if clipboard has string content without reading it
     /// On iOS, this is less intrusive and doesn't trigger permission dialogs
     /// On macOS, this freely checks the clipboard
@@ -24,44 +53,58 @@ extension SendViewModel {
         hasClipboardContent = clipboardService.hasStrings()
         logger.debug("Clipboard availability check: \(self.hasClipboardContent)")
     }
-    
+
     // MARK: - Clipboard Payment Detection
-    
+
     /// Checks clipboard for valid payment requests
     /// This is called when the user explicitly taps the paste button
-    /// Returns true if valid payment info was found and processed
-    func checkClipboardForAddress() async -> Bool {
-        // Only check if we're in manual entry mode
-        /*
-        guard case .manual = sendMode else {
-            logger.debug("Not in manual mode, skipping clipboard check")
-            return false
-        }
-        */
-        
+    @discardableResult
+    func checkClipboardForAddress() async -> PaymentInputOutcome {
         guard let clipboardString = clipboardService.getCurrentString() else {
             logger.debug("No clipboard content found")
-            return false
+            return .unrecognized(input: "")
         }
-        
-        let trimmedString = clipboardString.trimmingCharacters(in: .whitespacesAndNewlines)
-        logger.debug("Checking clipboard content: \(trimmedString)")
-        
-        // Don't clear state yet - only clear after confirming valid payment data
-        // This prevents losing user's partial input if clipboard has invalid data
-        
+
+        return await processPaymentInput(clipboardString, source: .clipboard)
+    }
+
+    // MARK: - Automatic Input
+
+    /// Resolves and applies a payment string that arrived automatically
+    /// (paste, QR scan, NFC tag). A human-readable name (`user@domain`,
+    /// `₿user@domain`) is accepted only once BIP-353 or Lightning Address
+    /// resolution has succeeded; when both fail the outcome carries the same
+    /// message the typed path shows and nothing is applied. One input at a
+    /// time: a second call while a lookup is in flight returns `.busy`, so a
+    /// late failure cannot paint over an earlier success (review F3).
+    func processPaymentInput(_ input: String, source: PaymentRequestSource) async -> PaymentInputOutcome {
+        guard !isResolvingPaymentInput else {
+            logger.debug("Payment input from \(source.displayName) dropped: another input is still resolving")
+            return .busy
+        }
+        isResolvingPaymentInput = true
+        defer { isResolvingPaymentInput = false }
+
+        let trimmedString = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        logger.debug("Processing payment input from \(source.displayName): \(trimmedString)")
+
+        // The form changes only once the outcome is known: an applied
+        // request replaces it (`applyPaymentRequest`), a rejection replaces
+        // it through the caller (`rejectPaymentInput`), a dropped input
+        // leaves it alone
+
         // Check if this looks like a user@domain format (ambiguous between BIP-353 and Lightning Address)
-        let isUserAtDomainFormat = BIP353Resolver.isBIP353Format(trimmedString) || 
+        let isUserAtDomainFormat = BIP353Resolver.isBIP353Format(trimmedString) ||
                                    LightningAddressResolver.isLightningAddressFormat(trimmedString)
-        
+
         if isUserAtDomainFormat && !trimmedString.hasPrefix("₿") {
             // Ambiguous format - try both BIP-353 and Lightning Address in parallel
             logger.debug("Detected ambiguous user@domain format: \(trimmedString)")
             logger.debug("   → Trying BIP-353 and Lightning Address in parallel...")
-            
-            return await tryParallelResolution(trimmedString)
+
+            return await tryParallelResolution(trimmedString, source: source)
         }
-        
+
         // Extract the actual LNURL if it has a lightning: prefix
         let actualLNURL: String
         if trimmedString.lowercased().hasPrefix("lightning:") {
@@ -69,36 +112,36 @@ extension SendViewModel {
         } else {
             actualLNURL = trimmedString
         }
-        
+
         // Check for LNURL format
         if LNURLResolver.isLNURL(actualLNURL) {
             logger.debug("Detected LNURL: \(actualLNURL)")
             if actualLNURL != trimmedString {
                 logger.debug("   → Original had lightning: prefix")
             }
-            
+
             do {
                 let resolved = try await LNURLResolver.resolve(actualLNURL)
                 logger.info("LNURL resolved successfully!")
                 logger.debug("   → Min: \(resolved.minSendableSats) sats, Max: \(resolved.maxSendableSats) sats")
                 logger.debug("   → Callback: \(resolved.callback)")
-                
+
                 // Check if this is a fixed-amount request (point-of-sale scenario)
-                if resolved.isFixedAmount {
-                    logger.debug("   Fixed amount detected: \(resolved.fixedAmountSats!) sats (POS mode)")
+                if let fixedAmount = resolved.fixedAmountSats {
+                    logger.debug("   Fixed amount detected: \(fixedAmount) sats (POS mode)")
                 }
-                
-                // Store resolved LNURL for later use during payment
-                await MainActor.run {
-                    self.resolvedLNURL = resolved
-                }
-                
+
                 // Parse the LNURL as a payment request (use original trimmedString to preserve lightning: prefix if present)
                 guard var paymentRequest = AddressValidator.parsePaymentRequest(trimmedString) else {
-                    self.error = "Failed to parse LNURL payment request"
-                    return false
+                    return .unresolved(
+                        input: trimmedString,
+                        message: String(localized: "send_lnurl_parse_failed", defaultValue: "Failed to parse LNURL payment request")
+                    )
                 }
-                
+
+                // Store resolved LNURL for later use during payment
+                resolvedLNURL = resolved
+
                 // If this is a fixed-amount LNURL, pre-fill the amount
                 if let fixedAmount = resolved.fixedAmountSats {
                     logger.debug("   → Pre-filling fixed amount into payment request")
@@ -110,42 +153,73 @@ extension SendViewModel {
                         originalString: paymentRequest.originalString
                     )
                 }
-                
+
                 // Process the payment request with the amount pre-filled
-                return await processClipboardPaymentRequest(paymentRequest)
+                return await applyPaymentRequest(paymentRequest, source: source)
             } catch {
                 logger.error("LNURL resolution failed: \(error.localizedDescription)")
-                self.error = "Failed to resolve LNURL: \(error.localizedDescription)"
-                return false
+                return .unresolved(
+                    input: trimmedString,
+                    message: String(localized: "send_lnurl_resolution_failed", defaultValue: "Failed to resolve LNURL: \(error.localizedDescription)")
+                )
             }
         }
-        
+
         // Unambiguous BIP-353 (has ₿ prefix)
         if trimmedString.hasPrefix("₿") && BIP353Resolver.isBIP353Format(trimmedString) {
             logger.debug("Detected unambiguous BIP-353 address: \(trimmedString)")
-            
+
             do {
                 let resolved = try await BIP353Resolver.resolve(trimmedString)
                 logger.info("BIP-353 resolved successfully!")
                 logger.debug("   → Original BIP-353: \(resolved.originalAddress)")
                 logger.debug("   → Resolved BIP-21 URI: \(resolved.bip21URI)")
 
-                return await processClipboardPaymentRequest(resolved.bip21URI, originalBIP353Address: resolved.originalAddress)
+                return await applyResolvedName(resolved, input: trimmedString, source: source)
             } catch {
                 logger.error("BIP-353 resolution failed: \(error.localizedDescription)")
-                return false
+                return .unresolved(
+                    input: trimmedString,
+                    message: String(localized: "send_bip353_resolution_failed", defaultValue: "Couldn't resolve this address. \(error.localizedDescription)")
+                )
             }
         }
-        
-        // Not a recognized address format, process as regular payment request
-        return await processClipboardPaymentRequest(trimmedString)
+
+        // Not a human-readable name or LNURL: parse as a regular payment request
+        guard let paymentRequest = AddressValidator.parsePaymentRequest(trimmedString) else {
+            logger.debug("   Input is not a valid payment request")
+            return .unrecognized(input: trimmedString)
+        }
+        return await applyPaymentRequest(paymentRequest, source: source)
     }
-    
+
+    /// Puts a rejected automatic input into the address field, marked
+    /// invalid with its reason, and drops whatever form or quick flow was
+    /// open: the user pasted or scanned, so the new input is the intent, and
+    /// the text stays editable for the usual typo (DECIDED 2026-12-03, plan
+    /// §8). The field skips validating this exact text again.
+    func rejectPaymentInput(_ input: String, reason: String) {
+        logger.debug("Rejecting payment input: \(input) — \(reason)")
+        // Nothing was read (a denied paste prompt): there is no new input
+        // to replace the form with, so the form stays and the reason goes
+        // to the error box (review 2026-12-03, F3)
+        guard !input.isEmpty else {
+            error = reason
+            return
+        }
+        clearAll()
+        rejectedInput = RejectedPaymentInput(input: input, reason: reason)
+        manualInput = input
+        recipientState = .invalid(reason)
+    }
+
     // MARK: - Resolution Helpers
-    
-    /// Tries both BIP-353 and Lightning Address resolution in parallel for ambiguous user@domain formats
-    /// Returns true if either resolution succeeds
-    private func tryParallelResolution(_ address: String) async -> Bool {
+
+    /// Tries both BIP-353 and Lightning Address resolution in parallel for ambiguous user@domain formats.
+    /// Whichever succeeds first is applied. Both failing rejects the input:
+    /// a name nothing could resolve is not a destination, however
+    /// address-shaped it looks (plan §2.3).
+    private func tryParallelResolution(_ address: String, source: PaymentRequestSource) async -> PaymentInputOutcome {
         // Race both resolution methods - whichever succeeds first wins
         await withTaskGroup(of: ResolutionResult.self) { group in
             // Launch BIP-353 resolution
@@ -158,10 +232,10 @@ extension SendViewModel {
                     return .bip353Success(resolved)
                 } catch {
                     self.logger.error("BIP-353 resolution failed: \(error.localizedDescription)")
-                    return .bip353Failure
+                    return .bip353Failure(error)
                 }
             }
-            
+
             // Launch Lightning Address resolution
             group.addTask { [self] in
                 do {
@@ -170,103 +244,91 @@ extension SendViewModel {
                     return .lightningSuccess(resolved)
                 } catch {
                     self.logger.error("Lightning Address resolution failed: \(error.localizedDescription)")
-                    return .lightningFailure
+                    return .lightningFailure(error)
                 }
             }
-            
+
             // Wait for first successful result
-            var bip353Failed = false
-            var lightningFailed = false
-            
+            var bip353Error: Swift.Error?
+            var lightningError: Swift.Error?
+
             for await result in group {
                 switch result {
                 case .bip353Success(let resolved):
                     // BIP-353 succeeded - cancel other task and use this result
                     group.cancelAll()
-                    return await processClipboardPaymentRequest(resolved.bip21URI, originalBIP353Address: resolved.originalAddress)
-                    
+                    return await applyResolvedName(resolved, input: address, source: source)
+
                 case .lightningSuccess:
-                    // Lightning Address succeeded - cancel other task and use this result
+                    // Lightning Address succeeded - cancel other task and use this result.
+                    // The address is its own destination; the validator classifies it
                     group.cancelAll()
-                    return await processClipboardPaymentRequest(address)
-                    
-                case .bip353Failure:
-                    bip353Failed = true
-                    
-                case .lightningFailure:
-                    lightningFailed = true
-                }
-                
-                // If both have failed, give up
-                if bip353Failed && lightningFailed {
-                    logger.error("Both BIP-353 and Lightning Address resolution failed")
-                    
-                    // Final fallback: Try parsing as a regular address without validation
-                    if AddressValidator.parsePaymentRequest(address) != nil {
-                        logger.debug("Falling back to parsing as unvalidated address")
-                        return await processClipboardPaymentRequest(address)
+                    guard let paymentRequest = AddressValidator.parsePaymentRequest(address) else {
+                        return .unrecognized(input: address)
                     }
-                    
-                    return false
+                    return await applyPaymentRequest(paymentRequest, source: source)
+
+                case .bip353Failure(let failure):
+                    bip353Error = failure
+
+                case .lightningFailure(let failure):
+                    lightningError = failure
+                }
+
+                // Both have failed: reject, with the same message the typed path shows
+                if let bip353Error, let lightningError {
+                    logger.error("Both BIP-353 and Lightning Address resolution failed")
+                    return .unresolved(
+                        input: address,
+                        message: String(localized: "send_address_resolution_failed", defaultValue: "Couldn't resolve this address. BIP-353: \(bip353Error.localizedDescription) Lightning: \(lightningError.localizedDescription)")
+                    )
                 }
             }
-            
-            return false
+
+            return .unrecognized(input: address)
         }
     }
-    
+
     /// Result type for parallel resolution
     private enum ResolutionResult {
         case bip353Success(BIP353Resolver.ResolvedBIP353)
-        case bip353Failure
+        case bip353Failure(Swift.Error)
         case lightningSuccess(LightningAddressResolver.ResolvedLightningAddress)
-        case lightningFailure
+        case lightningFailure(Swift.Error)
     }
-    
-    /// Attempts to resolve a Lightning Address, falling back to basic parsing if resolution fails
-    /// Returns true if address was successfully processed
-    private func tryLightningAddressFallback(_ address: String) async -> Bool {
-        do {
-            let resolved = try await LightningAddressResolver.resolve(address)
-            logger.info("Lightning Address validated: \(resolved.originalAddress)")
-            logger.debug("   → Min: \(resolved.minSendableSats) sats, Max: \(resolved.maxSendableSats) sats")
-            
-            // Lightning Address is valid, process it
-            return await processClipboardPaymentRequest(address)
-        } catch {
-            logger.error("Lightning Address resolution failed: \(error.localizedDescription)")
-            
-            // Final fallback: Try parsing as a regular address without validation
-            if AddressValidator.parsePaymentRequest(address) != nil {
-                logger.debug("Falling back to parsing as unvalidated Lightning Address")
-                return await processClipboardPaymentRequest(address)
-            } else {
-                logger.debug("Address is not a valid payment request")
-                return false
-            }
+
+    /// Applies a BIP-353 resolution: parses the resolved BIP-21 URI and keeps
+    /// the human-readable name as the request's original string so rows can
+    /// title themselves with it (`PaymentRequest.resolvedFromName`). A record
+    /// whose URI the validator cannot parse is a resolution failure with its
+    /// own message, not an unrecognised input (review F2)
+    private func applyResolvedName(_ resolved: BIP353Resolver.ResolvedBIP353, input: String, source: PaymentRequestSource) async -> PaymentInputOutcome {
+        logger.debug("applyResolvedName()")
+        logger.debug("   → bip21URI: \(resolved.bip21URI)")
+        logger.debug("   → original name: \(resolved.originalAddress)")
+
+        guard let parsed = AddressValidator.parsePaymentRequest(resolved.bip21URI) else {
+            logger.error("   Resolved BIP-21 URI is not a valid payment request")
+            return .unresolved(input: input, message: L10n.sendResolvedAddressUnparseable)
         }
+
+        let paymentRequest = PaymentRequest(
+            destinations: parsed.destinations,
+            amount: parsed.amount,
+            label: parsed.label,
+            message: parsed.message,
+            originalString: resolved.originalAddress  // Store the human-readable BIP-353 address
+        )
+        return await applyPaymentRequest(paymentRequest, source: source)
     }
-    
-    /// Processes a payment request string from clipboard and shows it in the UI
+
+    /// Applies a parsed payment request: clears the form and enters quick mode
     /// - Parameters:
-    ///   - paymentString: The payment request string (BIP-21 URI, address, invoice, etc.)
-    ///   - originalBIP353Address: The original BIP-353 address if this was resolved from one
-    /// - Returns: true if payment request was successfully processed
-    private func processClipboardPaymentRequest(_ paymentString: String, originalBIP353Address: String? = nil) async -> Bool {
-        logger.debug("processClipboardPaymentRequest()")
-        logger.debug("   → paymentString: \(paymentString)")
-        logger.debug("   → originalBIP353Address: \(originalBIP353Address ?? "nil")")
-        
-        // Check if clipboard contains a valid payment request
-        guard var paymentRequest = AddressValidator.parsePaymentRequest(paymentString) else {
-            logger.error("   Clipboard content is not a valid payment request")
-            return false
-        }
-        
-        logger.info("   Payment request parsed successfully")
-        
+    ///   - paymentRequest: The parsed and possibly amended payment request
+    ///   - source: Where the request came from, for the quick flow's header
+    private func applyPaymentRequest(_ paymentRequest: PaymentRequest, source: PaymentRequestSource) async -> PaymentInputOutcome {
         // Now that we have valid payment data, clear existing state
-        logger.debug("Clearing existing state before applying clipboard data")
+        logger.debug("Clearing existing state before applying \(source.displayName) data")
         manualInput = ""
         amount = ""
         error = nil
@@ -274,76 +336,11 @@ extension SendViewModel {
         rankedDestinations = []
         currentPaymentRequest = nil
         recipientState = .idle
-        logger.debug("   → Initial destinations count: \(paymentRequest.destinations.count)")
-        for (index, dest) in paymentRequest.destinations.enumerated() {
-            logger.debug("      [\(index)] format: \(dest.format.rawValue), address: \(dest.shortAddress)")
-        }
-        
-        // If this was resolved from a BIP-353 address, preserve that as the original string
-        if let bip353Address = originalBIP353Address {
-            logger.debug("   → Preserving BIP-353 address as originalString: \(bip353Address)")
-            paymentRequest = PaymentRequest(
-                destinations: paymentRequest.destinations,
-                amount: paymentRequest.amount,
-                label: paymentRequest.label,
-                message: paymentRequest.message,
-                originalString: bip353Address  // Store the human-readable BIP-353 address
-            )
-        }
-        
-        // Debug log all payment request details from clipboard
-        logger.debug("   Final payment request details:")
-        if let bip353 = originalBIP353Address {
-            logger.debug("      Resolved from BIP-353: \(bip353)")
-        }
-        logger.debug("      Destinations: \(paymentRequest.destinations.count)")
-        if let primary = paymentRequest.primaryDestination {
-            logger.debug("      Primary format: \(primary.format.rawValue) (\(primary.format.displayName))")
-            logger.debug("      Primary network: \(primary.network?.displayName ?? "N/A")")
-            logger.debug("      Primary address: \(primary.address)")
-        }
-        logger.debug("      Amount: \(paymentRequest.amount?.description ?? "N/A") sats")
-        logger.debug("      Label: \(paymentRequest.label ?? "N/A")")
-        logger.debug("      Message: \(paymentRequest.message ?? "N/A")")
-        logger.debug("      Has alternatives: \(paymentRequest.hasAlternatives)")
-        
-        if paymentRequest.hasAlternatives {
-            logger.debug("      Alternative destinations:")
-            for (index, dest) in paymentRequest.alternativeDestinations.enumerated() {
-                logger.debug("         [\(index + 1)] \(dest.format.displayName): \(dest.shortAddress)")
-            }
-        }
-        
-        // Always use quick mode for clipboard paste to match QR scanner behavior
-        // This provides consistency: automatic input (scan/paste) → quick mode
-        logger.debug("   → Using quick mode (clipboard paste)")
-        await enterQuickMode(paymentRequest: paymentRequest, source: .clipboard)
-        
-        return true
-    }
-    
-    /// Processes a pre-parsed payment request from clipboard
-    /// This overload is used when the PaymentRequest has already been created and modified
-    /// (e.g., for LNURL with fixed amounts pre-filled)
-    /// - Parameter paymentRequest: The pre-parsed and potentially modified payment request
-    /// - Returns: true if payment request was successfully processed
-    private func processClipboardPaymentRequest(_ paymentRequest: PaymentRequest) async -> Bool {
-        logger.debug("processClipboardPaymentRequest() [PaymentRequest overload]")
-        logger.debug("   → Destinations: \(paymentRequest.destinations.count)")
-        logger.debug("   → Amount: \(paymentRequest.amount?.description ?? "N/A") sats")
-        
-        // Clear existing state
-        logger.debug("Clearing existing state before applying clipboard data")
-        manualInput = ""
-        amount = ""
-        error = nil
-        selectedDestination = nil
-        rankedDestinations = []
-        currentPaymentRequest = nil
-        recipientState = .idle
-        
+        rejectedInput = nil
+
         // Debug log all payment request details
         logger.debug("   Payment request details:")
+        logger.debug("      Original string: \(paymentRequest.originalString)")
         logger.debug("      Destinations: \(paymentRequest.destinations.count)")
         if let primary = paymentRequest.primaryDestination {
             logger.debug("      Primary format: \(primary.format.rawValue) (\(primary.format.displayName))")
@@ -354,18 +351,19 @@ extension SendViewModel {
         logger.debug("      Label: \(paymentRequest.label ?? "N/A")")
         logger.debug("      Message: \(paymentRequest.message ?? "N/A")")
         logger.debug("      Has alternatives: \(paymentRequest.hasAlternatives)")
-        
+
         if paymentRequest.hasAlternatives {
             logger.debug("      Alternative destinations:")
             for (index, dest) in paymentRequest.alternativeDestinations.enumerated() {
                 logger.debug("         [\(index + 1)] \(dest.format.displayName): \(dest.shortAddress)")
             }
         }
-        
-        // Always use quick mode for clipboard paste to match QR scanner behavior
-        logger.debug("   → Using quick mode (clipboard paste)")
-        await enterQuickMode(paymentRequest: paymentRequest, source: .clipboard)
-        
-        return true
+
+        // Automatic input (paste, scan, tag) always lands in quick mode:
+        // the user did not type the address and is unlikely to edit it
+        logger.debug("   → Using quick mode (\(source.displayName))")
+        await enterQuickMode(paymentRequest: paymentRequest, source: source)
+
+        return .applied
     }
 }

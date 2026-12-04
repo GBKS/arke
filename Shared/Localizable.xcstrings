@@ -25218,6 +25218,28 @@
         }
       }
     },
+    "send_bip353_resolution_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't resolve this address. %@"
+          }
+        }
+      }
+    },
+    "send_clipboard_no_payment_address" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No valid payment address found in clipboard"
+          }
+        }
+      }
+    },
     "send_contact_picker_hint" : {
       "localizations" : {
         "de" : {
@@ -25356,6 +25378,50 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "輸入方式"
+          }
+        }
+      }
+    },
+    "send_invalid_nfc_tag" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Invalid payment address or NFC tag"
+          }
+        }
+      }
+    },
+    "send_invalid_qr_code" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Invalid payment address or QR code"
+          }
+        }
+      }
+    },
+    "send_lnurl_parse_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed to parse LNURL payment request"
+          }
+        }
+      }
+    },
+    "send_lnurl_resolution_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed to resolve LNURL: %@"
           }
         }
       }
@@ -25549,6 +25615,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "傳送至"
+          }
+        }
+      }
+    },
+    "send_resolved_address_unparseable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Could not parse resolved address"
           }
         }
       }

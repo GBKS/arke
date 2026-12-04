@@ -191,7 +191,11 @@ struct ManualSendView: View {
                 onPaymentRequestParsed: { paymentRequest in
                     handlePaymentRequestParsed(paymentRequest)
                 },
-                isRecipientFieldFocused: $isRecipientFieldFocused
+                isRecipientFieldFocused: $isRecipientFieldFocused,
+                rejectedInput: Binding(
+                    get: { sendViewModel?.rejectedInput },
+                    set: { sendViewModel?.rejectedInput = $0 }
+                )
             )
             .padding(.top, 15)
             
@@ -372,12 +376,15 @@ struct ManualSendView: View {
         switch (oldState, newState) {
         case (.validBIP353Format, .validBIP353Format),
              (.validBIP353Format, .resolvingBIP353),
-             (.resolvingBIP353, .bip353Resolved),
-             (.resolvingBIP353, .invalid):
+             (.resolvingBIP353, .bip353Resolved):
             // These are valid transitions in the BIP-353 resolution flow
             shouldCancelResolution = false
         case (.validBIP353Format, _), (.resolvingBIP353, _):
-            // Moving away from BIP-353 flow to another state
+            // Moving away from BIP-353 flow to another state. `.invalid` is
+            // included: the task's own failure write finds it already
+            // finished, while a rejection arriving from paste or scan must
+            // stop the in-flight lookup before it overwrites the rejection
+            // (review 2026-12-03, F2)
             shouldCancelResolution = true
         default:
             shouldCancelResolution = false
@@ -410,7 +417,7 @@ struct ManualSendView: View {
             
             // Parse resolved BIP-21 URI
             guard var paymentRequest = AddressValidator.parsePaymentRequest(resolved.bip21URI) else {
-                recipientState = .invalid("Could not parse resolved address")
+                recipientState = .invalid(L10n.sendResolvedAddressUnparseable)
                 return
             }
             
@@ -477,9 +484,10 @@ struct ManualSendView: View {
                     originalString: trimmedInput
                 )
                 
-                // Store resolved data
+                // Store resolved data. A Lightning address is its own
+                // destination, so there is no second name to title the row with
                 resolvedPaymentRequest = paymentRequest
-                originalBIP353Address = trimmedInput
+                originalBIP353Address = nil
                 selectedDestination = lightningDestination
                 localSelectedChoice = PaymentDestinationSelector.Choice(
                     destinationId: lightningDestination.id,

@@ -131,6 +131,13 @@ final class SendViewModel {
     // MARK: - Clipboard State
     /// Tracks whether clipboard has content available
     var hasClipboardContent: Bool = false
+    /// True while `processPaymentInput` resolves a pasted, scanned or tagged
+    /// string; a second input arriving meanwhile is dropped as `.busy`
+    var isResolvingPaymentInput: Bool = false
+    /// The last automatic input that was rejected, shown in the address
+    /// field with its reason; the field's own validation leaves it alone so
+    /// the lookups do not run a second time (`rejectPaymentInput`)
+    var rejectedInput: RejectedPaymentInput?
     
     // MARK: - LNURL State
     /// Resolved LNURL-pay data (cached from resolution for payment execution)

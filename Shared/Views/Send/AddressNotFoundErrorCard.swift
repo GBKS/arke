@@ -15,10 +15,7 @@ struct AddressNotFoundErrorCard: View {
     let contactAddressCount: Int
     
     private var shortAddress: String {
-        guard providedAddress.count > 16 else { return providedAddress }
-        let start = providedAddress.prefix(8)
-        let end = providedAddress.suffix(8)
-        return "\(start)...\(end)"
+        providedAddress.shortenedAddress()
     }
     
     var body: some View {

@@ -86,6 +86,23 @@ struct PaymentRequest: Identifiable, Hashable, Codable {
     var primaryNetwork: BitcoinNetwork? {
         primaryDestination?.network
     }
+
+    /// The human-readable name this request was resolved from, if any.
+    ///
+    /// A BIP-353 lookup keeps the name (`₿alice@example.com` or
+    /// `alice@example.com`) as `originalString` while the destinations come
+    /// from the resolved BIP-21 URI, so the two differ. A plain Lightning
+    /// address is its own destination: `originalString` equals the
+    /// address and there is no second name to show. Rows use this for
+    /// their title so an address is never shown twice
+    /// (Docs/Features/Send_Input_Resolution.md §2.4).
+    var resolvedFromName: String? {
+        guard BIP353Resolver.isBIP353Format(originalString),
+              originalString != primaryDestination?.address else {
+            return nil
+        }
+        return originalString
+    }
     
     // MARK: - Query Methods
     

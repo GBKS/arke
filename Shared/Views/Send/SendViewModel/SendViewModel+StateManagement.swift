@@ -187,6 +187,7 @@ extension SendViewModel {
         currentPaymentRequest = nil
         error = nil
         recipientState = .idle
+        rejectedInput = nil
         sendModalState = nil
         cachedLightningFee = nil
         cachedLightningFeeAmount = nil

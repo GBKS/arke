@@ -28,18 +28,12 @@ struct MovementDestination: Codable, Hashable, Sendable {
     
     /// Short display version of the address (truncated for UI)
     var shortAddress: String {
-        if address.count > 20 {
-            return "\(address.prefix(10))...\(address.suffix(10))"
-        }
-        return address
+        address.shortenedAddress(prefix: 10, suffix: 10)
     }
-    
+
     /// Very short version for compact display
     var veryShortAddress: String {
-        if address.count > 16 {
-            return "\(address.prefix(8))...\(address.suffix(6))"
-        }
-        return address
+        address.shortenedAddress(prefix: 8, suffix: 6)
     }
     
     /// Display text with type and shortened address

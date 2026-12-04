@@ -259,6 +259,10 @@ enum L10n {
     static var statusValid: String {
         String(localized: "status_valid", defaultValue: "Valid")
     }
+    /// A BIP-353 record resolved, but its BIP-21 URI holds nothing the app can pay
+    static var sendResolvedAddressUnparseable: String {
+        String(localized: "send_resolved_address_unparseable", defaultValue: "Could not parse resolved address")
+    }
     static var symbolBullet: String {
         String(localized: "symbol_bullet", defaultValue: "•")
     }

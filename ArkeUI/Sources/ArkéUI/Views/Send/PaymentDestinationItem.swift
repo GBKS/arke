@@ -103,9 +103,14 @@ public struct PaymentDestinationItem: View {
                     // The address is the payload: black whenever the destination
                     // is usable, selectable or not (DECIDED 2026-10-27; a single
                     // destination used to read as faded grey)
+                    // Names arrive whole (String.shortenedAddress never cuts
+                    // them); one that still overflows the row truncates in
+                    // the middle rather than wrapping
                     Text(shortAddress)
                         .font(.body)
                         .foregroundColor(viable ? .primary : .secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     
                     // Show viability reason for non-viable destinations
                     if !viable {

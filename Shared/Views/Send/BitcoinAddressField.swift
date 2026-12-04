@@ -71,12 +71,17 @@ struct BitcoinAddressField: UIViewRepresentable {
         // Only update text if it's different and not currently being edited by user
         if uiView.text != text {
             print("📱 [iOS] Text mismatch - view: '\(uiView.text ?? "")', binding: '\(text)'")
-            // If user is actively typing, don't update the text from binding
-            if uiView.isFirstResponder {
-                print("📱 [iOS] Early return: isFirstResponder")
+            // While the user types, the binding lags the view by the async
+            // writes still in flight; applying such a stale value would eat
+            // keystrokes. Once every write has landed, a mismatch is a
+            // programmatic change (a rejected paste put into the field) and
+            // must land even while the field has focus (2026-12-03,
+            // Docs/Features/Send_Input_Resolution.md §8.4)
+            if uiView.isFirstResponder && context.coordinator.pendingBindingWrites > 0 {
+                print("📱 [iOS] Early return: binding writes still in flight while first responder")
                 return
             }
-            
+
             print("📱 [iOS] Updating text from binding")
             uiView.text = text
             // Reapply paragraph style and color when text changes
@@ -109,12 +114,15 @@ struct BitcoinAddressField: UIViewRepresentable {
         @Binding var text: String
         @FocusState.Binding var isFocused: Bool
         var isUpdatingText = false
-        
+        /// Binding writes dispatched from `textViewDidChange` that have not
+        /// run yet; while any is pending the binding is behind the view
+        var pendingBindingWrites = 0
+
         init(text: Binding<String>, isFocused: FocusState<Bool>.Binding) {
             _text = text
             _isFocused = isFocused
         }
-        
+
         func textViewDidChange(_ textView: UITextView) {
             print("📱 [iOS] textViewDidChange - text: '\(textView.text ?? "")', isUpdatingText: \(isUpdatingText), isFirstResponder: \(textView.isFirstResponder)")
             guard !isUpdatingText else {
@@ -134,9 +142,12 @@ struct BitcoinAddressField: UIViewRepresentable {
             
             print("📱 [iOS] textViewDidChange - updating binding")
             // Update the binding without triggering view updates
+            pendingBindingWrites += 1
             DispatchQueue.main.async { [weak self] in
                 print("📱 [iOS] textViewDidChange async - setting text binding")
-                self?.text = textView.text
+                guard let self else { return }
+                self.text = textView.text
+                self.pendingBindingWrites -= 1
             }
         }
         
@@ -277,12 +288,13 @@ struct BitcoinAddressField: NSViewRepresentable {
         
         // Only update text if it's different and not currently being edited by user
         if textView.string != text {
-            // If user is actively typing, don't update the text from binding
+            // Same rule as iOS: skip only while the user's own writes are
+            // still in flight; a programmatic change lands even when focused
             let isCurrentlyFocused = textView.window?.firstResponder == textView
-            if isCurrentlyFocused {
+            if isCurrentlyFocused && context.coordinator.pendingBindingWrites > 0 {
                 return
             }
-            
+
             textView.string = text
             // Reapply paragraph style when text changes
             if let style = textView.typingAttributes[.paragraphStyle] as? NSParagraphStyle {
@@ -312,12 +324,14 @@ struct BitcoinAddressField: NSViewRepresentable {
         @Binding var text: String
         @FocusState.Binding var isFocused: Bool
         var isUpdatingText = false
-        
+        /// Binding writes dispatched from `textDidChange` that have not run yet
+        var pendingBindingWrites = 0
+
         init(text: Binding<String>, isFocused: FocusState<Bool>.Binding) {
             _text = text
             _isFocused = isFocused
         }
-        
+
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             guard !isUpdatingText else { return }
@@ -337,8 +351,11 @@ struct BitcoinAddressField: NSViewRepresentable {
             }
             
             // Update the binding without triggering view updates
+            pendingBindingWrites += 1
             DispatchQueue.main.async { [weak self] in
-                self?.text = textView.string
+                guard let self else { return }
+                self.text = textView.string
+                self.pendingBindingWrites -= 1
             }
         }
         

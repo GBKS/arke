@@ -66,10 +66,7 @@ final class PersistentContactAddress {
     
     /// Shortened address for display
     var shortAddress: String {
-        guard address.count > 16 else { return address }
-        let start = address.prefix(8)
-        let end = address.suffix(8)
-        return "\(start)...\(end)"
+        address.shortenedAddress()
     }
     
     // MARK: - Methods
