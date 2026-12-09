@@ -90,15 +90,14 @@ committed exit cost estimate change (022606e): the same signet forced move
    `AppRuntime.obtain` gate for the scene and both headless wakes). Phone
    check 1 (cold launch) passed 2026-11-25; **checks 2 and 3 owed** (§7
    there: simulated BGTask, background-fetch launch), then closes.
-3. **Deletion abort after Step 1** — Tier 0, reorder DECIDED 2026-12-09,
-   ready to build
-   (`Features/Wallet_Deletion_Ghost_Hardening.md` §7).
 
 Closed from the queue 2026-12-02: the paste-fallback / address-header
 item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
 phone look passed 2026-12-04, Done log). Closed 2026-12-05: the device-ID
 keychain read item (`Features/Wallet_Deletion_Ghost_Hardening.md` §11,
-both rulings DECIDED, Done log).
+both rulings DECIDED, Done log). Closed 2026-12-09: the deletion
+abort-after-Step-1 item (same plan §12; built, reviewed, two-phone check
+passed the same day, Done log).
 
 Re-tiered 2026-12-09 (stale-entry check): the Production schema entry
 closed (deployed 2026-10-26; the TestFlight sync check went to Tier 2); the
@@ -188,13 +187,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   is accepted, so the table gates actions *after* a recorded link (phrase,
   deletions, promote/demote/unlink, send as opt-in) and the link screen
   itself is not a gated action. Build with or after the linking scope pass.
-- [ ] **Deletion abort after Step 1 strips this device's own blocker
-  evidence** (found 2026-10-16, pre-existing): `performDeleteWalletData`
-  unregisters first, so a CloudKit or keychain throw leaves the wallet
-  working with no registration until the next cold launch; another device
-  is then offered the full wipe. Fix DECIDED 2026-12-09 (Christoph: "I will
-  go with your recommendation"): move Step 1 after the CloudKit step, before
-  the keychain step; re-anchor the refresh-gate tests' proof. Ready to build. Detail: `Features/Wallet_Deletion_Ghost_Hardening.md` §7.
 - [ ] **`RelayAPIToken` is checked into the repo**: the 64-hex value sits in
   `ArkeMobile/Info.plist:15-16` (tracked, in history since 9c4a5a2) and is
   read at `WalletManager.swift:430`; no xcconfig exists, tracked or not. The

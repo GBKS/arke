@@ -11,6 +11,21 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-09
+- [x] **Deletion abort after Step 1 strips this device's own blocker
+  evidence** (found 2026-10-16, pre-existing): `performDeleteWalletData`
+  unregisters first, so a CloudKit or keychain throw leaves the wallet
+  working with no registration until the next cold launch; another device
+  is then offered the full wipe. Fix DECIDED 2026-12-09 (Christoph: "I will
+  go with your recommendation"): move Step 1 after the CloudKit step, before
+  the keychain step; re-anchor the refresh-gate tests' proof. Built and
+  reviewed 2026-12-09; owed: the two-phone check with `-failCloudKitDeletion`.
+  Detail: `Features/Wallet_Deletion_Ghost_Hardening.md` §7, §12.
+  Closed 2026-12-09: Step 1 runs between Step 2 and Step 3; gate tests
+  re-anchored on seams, new `cloudKitFailureLeavesRegistrationIntact`;
+  `fault-class-reviewer` pass (no production defect, F1–F4 fixed); full
+  mobile suite 868/868; two-phone check with `-failCloudKitDeletion` passed
+  (Christoph): A kept its registration and primary role, B saw A as a
+  blocker with no full wipe.
 - [x] **CloudKit Production schema was never deployed — no TestFlight build
   has ever synced a SwiftData row** (found 2026-10-26 in the Console:
   Production holds only `Users`, Development every `CD_` type). Remedy:
