@@ -90,16 +90,15 @@ committed exit cost estimate change (022606e): the same signet forced move
    `AppRuntime.obtain` gate for the scene and both headless wakes). Phone
    check 1 (cold launch) passed 2026-11-25; **checks 2 and 3 owed** (§7
    there: simulated BGTask, background-fetch launch), then closes.
-3. **Device-ID keychain read failure makes the delete override appear** —
-   Tier 0, CONFIRMED by trace 2026-10-21, small: read both registries with
-   an unknown own id.
-4. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
+3. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
    Christoph's ruling before it is built
    (`Features/Wallet_Deletion_Ghost_Hardening.md` §7).
 
 Closed from the queue 2026-12-02: the paste-fallback / address-header
 item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
-phone look passed 2026-12-04, Done log).
+phone look passed 2026-12-04, Done log). Closed 2026-12-05: the device-ID
+keychain read item (`Features/Wallet_Deletion_Ghost_Hardening.md` §11,
+both rulings DECIDED, Done log).
 
 Pre-emption rule: a field event (incident, upstream release, tester report,
 something Christoph hits) goes to the top and the rest shifts down; nothing
@@ -244,13 +243,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   above it since `8fab49706`); disable boarding while the server is
   unreachable (Tier 1 offline list). Evidence: `Features/Board_And_Offboard.md`.
 
-- [ ] **A device-ID keychain read failure makes the delete override appear**
-  — `otherDeviceReport` calls `getOrCreateDeviceId()` before reading either
-  registry, so the 2026-10-16 throw-on-read-failure guard aborts with no
-  evidence; `assessDeletion` maps that to `.undetermined` (nil report) and
-  `shouldOfferOverride` answers true. CONFIRMED by trace, code-review
-  2026-10-21; low likelihood (device unlocked, override still needs the
-  acknowledgement + phrase). Fix: read both stores with an unknown own id.
 
 ## Tier 1 — What users hit every day
 
@@ -443,6 +435,14 @@ check). The security-check matrix is still its own Tier 0 item.
   over its own. Candidates: ignore slot copies stamped before this
   device's own `becamePrimaryAt`; or the backup hook checks the mirror
   first. `Features/Device_Linking.md` §17.2 H2.
+- [ ] **Linked Devices is silently empty while this device's own ID is
+  unreadable** (review 2026-12-04, class 2): the registry list filters with
+  `getOrCreateDeviceId()` inside a `try`, and the mirror-only rows are hidden
+  under `OtherDeviceReport.ownIdentityUnknown` (DECIDED 2026-12-05), so the
+  screen shows no devices and no reason, while the delete screen at least
+  says the devices "couldn't be checked". Fix: a one-line note on the Devices
+  screen under the same flag; desktop likewise.
+  `Features/Wallet_Deletion_Ghost_Hardening.md` §11.
 - [ ] **A payment on the primary does not promptly update the secondary's
   balance**, while tags and activity do. Narrowed 2026-09-23: the re-read
   path is proven (`ReadOnlySyncedDataTests/balancePicksUpInPlaceUpdate`), so
@@ -1330,6 +1330,16 @@ survivors.)
   `getOrCreateDeviceId()` still precedes `removeMirrorEntries`, the one
   fallible step left ahead of it (contract rule 24 (d)); the cleanup
   service records it as `.failed`. `Development/Contract_Audit_2026_11.md` A.7.
+- [ ] **PROPOSAL (2026-12-05) — a device-local read fallback for the device
+  ID**: `getOrCreateDeviceId` has one source, a `ThisDeviceOnly` keychain
+  item, and any read status other than success or not-found leaves identity
+  unknown for the session (registration, heartbeat, the other-device report,
+  unlink, the line above). A copy in `UserDefaults`, written on every
+  successful read or mint and consulted only when the keychain read fails,
+  would make that state near-impossible. Needs its own invariants first: the
+  copy never mints, never migrates (defaults are device-local), and each
+  delete scope says what happens to it. Filed from the Tier 0 keychain-read
+  fix, `Features/Wallet_Deletion_Ghost_Hardening.md` §11.
 - [ ] **Rule 23 sweep: multi-row deletes outside the cleanup service**:
   `TransactionService.cleanupOldPendingMetadata` (age-based, a mirrored
   model), the dedups `dedupeOwnRecords`,

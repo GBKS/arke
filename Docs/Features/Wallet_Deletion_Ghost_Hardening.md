@@ -564,3 +564,105 @@ longer claims unlink cannot clear mirror-only entries.
 mobile suite **566 passed, 0 failed** on the iPhone 17 Pro simulator;
 `translation_lint.py` clean. **Not verified:** the gesture on a device, and
 the two-device ghost run the Tier 1 entry still owes.
+
+## 11. Own device ID unreadable during the other-device check (2026-12-04)
+
+**Status: DONE 2026-12-05.** Built and reviewed 2026-12-04; simplified
+2026-12-05 after a second look (below); both rulings DECIDED 2026-12-05:
+keep the dead end, and close on the pure suite plus the two review passes,
+since nothing can induce the fault on a device.
+
+**Item.** Tier 0 "A device-ID keychain read failure makes the delete
+override appear" (CONFIRMED by trace, code review 2026-10-21; queue item 3).
+
+**Trace (verified 2026-12-04).** `otherDeviceReport(walletHash:)` opened
+with `try getOrCreateDeviceId()`. Since the 2026-10-16 guard (§9, ledger)
+that call throws on every keychain status other than success and
+not-found, so the report threw before either registry was consulted.
+`WalletDataCleanupService.assessDeletion` catches, maps to `.undetermined`
+→ `.localOnly` with `report: nil`, and `shouldOfferOverride` answers true
+for a nil report — the branch written for "registries unreadable", which
+must stay escapable or an outage makes the wallet undeletable. Net effect:
+a keychain fault on a device whose registries were readable and full of
+live devices offered the full-wipe override, gated only by the
+acknowledgement and the two-word phrase check.
+
+**Change.** The own ID is optional on the report path only:
+- `DeviceRegistrationService.otherDeviceReport(walletHash:)` catches the
+  ID read, logs it and continues with `nil`. A private
+  `activeDevices(walletHash:excluding:)` does the registry fetch;
+  `getOtherDevices` delegates to it with the required ID, so callers that
+  act on rows (`unlinkAllOtherDevices`) keep failing without an identity.
+- The pure `otherDeviceReport(kvsEntries:…)` and `otherRegisteredDeviceIds`
+  take `String?`; `nil` excludes nothing, so this device's own row and
+  mirror entry count as blockers.
+- `OtherDeviceReport.ownIdentityUnknown` (new, `currentDeviceId == nil`).
+  While it is set, `DeleteWalletSettingView` shows no blocker rows and uses
+  the existing "your other devices couldn't be checked" intro, and
+  `LinkedDevicesView_iOS` shows no mirror-only rows (its registry list is
+  already empty under the fault). Reason: `unlinkDevice` has no self-guard,
+  and a self-unlink removes the own row, mirror entry and primary flag, then
+  trips the live-unlink reroute once the ID reads again (review F1, both
+  passes). The override logic does not read the flag; the unchanged
+  all-doubtful rule applies, and the own fresh row vetoes it.
+
+**Simplification (2026-12-05, DECIDED).** The first build kept the rows
+visible without their button and explained that with a new intro
+("the list below may include this device"). Dropped on the second look: the
+list is unreliable under the fault (one row may be this device and the app
+cannot say which), the existing "couldn't be checked" sentence is accurate
+(the question "are there others?" has no answer without knowing who "me"
+is), and hiding the rows makes the delete screen and Linked Devices agree
+instead of disagreeing. The new string and the `showsRemedy` parameter
+went with it; the catalog dropped the orphaned key on the next build.
+
+**Outcomes under the fault (registries readable).**
+
+| Stores | Before | After |
+|---|---|---|
+| Own fresh row (+ own mirror entry) | nil report → override offered | `.localOnly`, own row blocks, no rows shown, no override until the keychain reads again or the row is stale (30 d) with the entry past 48 h — **DECIDED 2026-12-05: keep** (the same screen a healthy other device produces; the local delete still runs; the valve returns on evidence) |
+| Own young mirror entry, row not imported | override offered | `.localOnly`, mirror entry vetoes the override |
+| Both stores empty | override offered | `.promptForCloudData`, same as with a known ID |
+| Registry unreadable, mirror empty | override offered | unchanged: `registryErrorToPropagate` throws, nil report, override |
+
+A local-only delete still runs in every row: Step 1's `unregisterCurrentDevice`
+throws on the same read and is recorded `.failed` (DECIDED 2026-10-16).
+
+**Sweep (reviewer's table, abridged).** Covered: both registry reads in the
+report, the pure merge, the delete screen rows and intro, the one production
+`OtherDeviceReport` constructor, the `fullWipeScopeInvalidated` payload,
+Linked Devices' mirror-only rows. Exempt-because: `getOtherDevices` →
+`unlinkAllOtherDevices` (throws by design), `unregisterCurrentDevice`
+(Tier 4 line), `takeOver` via Make Primary (section hidden when the own row
+is unreadable), desktop mirror-only rows (no action), `try?` degrade sites
+(`updateHeartbeat`, main views, `WalletManager`). Filed: Linked Devices'
+registry list empties under the same fault while the delete screen names
+rows (Tier 1 Multi-device, rule 24(a)).
+
+**Review record (`fault-class-reviewer`, two passes, same session).** Pass
+1: F1 CONFIRMED class 3/2, self-unlink from the delete screen — fixed with
+the flag; F2 CONFIRMED class 2, Linked Devices vs delete screen — filed; F3
+PLAUSIBLE class 1, the report path still mints an ID on not-found — correct
+and acknowledged. Pass 2 on the delta: F1 PLAUSIBLE class 3, the same
+self-unlink through Linked Devices' mirror-only rows — fixed; F2 CONFIRMED
+class 1, the dead end — DECIDE filed; classes 2, 4, 5 sound (flag survives
+every constructor; `#Predicate` `!= ""` matches every UUID row; new string
+extraction-only). Neither pass executed a forced keychain failure: there is
+no seam, `cachedDeviceId` and the SecItem call are not injectable.
+
+**Verified.** Diagnostics clean on the four files; `BuildProject` green;
+`OwnIdentityUnknownTests` plus the five neighbouring deletion suites green
+(35 tests) — after deleting an **unsigned** simulator build product that
+concurrent `xcodebuild` runs (mine and the reviewer's) had left in
+DerivedData, which made the test host fail to spawn. Full mobile suite green
+on the `Arke Tests` simulator (853 tests in 116 suites, 2026-12-04, after
+the second review pass). After the 2026-12-05 simplification: diagnostics
+clean on the three files, `BuildProject` green (the catalog dropped the
+orphaned key), the six deletion suites green (44 tests). Two-phone
+regression look passed 2026-12-08 (Christoph): the delete screen on each
+phone names the other with its unlink remedy and no override, Linked
+Devices lists both; no deletion executed. **Not verified:** the fault
+itself on a device (nothing can induce it), the desktop build; under the
+fault the delete screen is the pre-existing "couldn't be checked" screen
+and Linked Devices its pre-existing empty list, so nothing new is on
+screen.

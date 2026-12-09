@@ -10,6 +10,35 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-05
+- [x] **A device-ID keychain read failure makes the delete override appear**
+  — `otherDeviceReport` calls `getOrCreateDeviceId()` before reading either
+  registry, so the 2026-10-16 throw-on-read-failure guard aborts with no
+  evidence; `assessDeletion` maps that to `.undetermined` (nil report) and
+  `shouldOfferOverride` answers true. CONFIRMED by trace, code-review
+  2026-10-21; low likelihood (device unlocked, override still needs the
+  acknowledgement + phrase). Fix: read both stores with an unknown own id.
+  Closed 2026-12-05 (built 2026-12-04, two `fault-class-reviewer` passes,
+  simplified 2026-12-05): an unreadable own ID excludes nothing, so this
+  device's own row blocks the full wipe; `OtherDeviceReport.ownIdentityUnknown`
+  makes the delete screen and Linked Devices show no rows (the existing
+  "couldn't be checked" copy), so no self-unlink is reachable; the override
+  keeps the unchanged all-doubtful rule. Closed on `OwnIdentityUnknownTests`,
+  the full mobile suite and the reviews, with no device check (nothing can
+  induce the fault). `Features/Wallet_Deletion_Ghost_Hardening.md` §11.
+- [x] **DECIDE — Deletion with an unreadable own device ID: dead end or
+  valve?** (2026-12-04, from the Tier 0 keychain-read fix). With the own ID
+  unreadable the delete screen offers neither the per-device unlink nor the
+  override, so the wallet cannot leave the account until the keychain reads
+  again, or the row goes stale (30 d) with the mirror entry past 48 h.
+  Before, the same state opened the full-wipe override with no evidence.
+  DECIDED 2026-12-05 (Christoph, as recommended): keep the dead end — it is
+  the screen a healthy other device produces, a persistent keychain failure
+  also stops registration and heartbeats, the local delete still runs (Step
+  1 records `.failed`), and the valve returns on evidence after 30 days.
+  Second call DECIDED the same day: closed on the pure suite plus two review
+  passes, since no scenario can induce the fault on a device.
+
 ## Moved from the open list 2026-12-03
 - [x] **Lightning addresses are over-truncated in destination rows**: a
   17-character `hello@getalby.com` renders as `hello@ge...alby.com` with
