@@ -65,7 +65,13 @@ struct LinkedDevicesView_iOS: View {
                 // device from the entry's own identity (Device_Linking.md §5.2);
                 // the same unlink applies, since `unlinkDevice` clears the
                 // mirror entries first and treats a row-less ID as success.
-                ForEach(otherDeviceReport?.mirrorOnly ?? []) { device in
+                // No rows while this device's own ID is unreadable: the
+                // report was built with nothing excluded, so an entry here may
+                // be this device's own, and unlinking oneself is a dead end
+                // (`OtherDeviceReport.ownIdentityUnknown`). The registry
+                // list above is empty under the same fault, so the screen
+                // shows no devices at all rather than an unreliable subset.
+                ForEach(otherDeviceReport?.ownIdentityUnknown == true ? [] : (otherDeviceReport?.mirrorOnly ?? [])) { device in
                     UnsyncedDeviceRow(device: device, onUnlink: {
                         deviceToUnlink = UnlinkTarget(
                             deviceId: device.deviceId,

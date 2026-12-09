@@ -885,6 +885,103 @@ struct FullWipeRetryAfterHashLossTests {
     }
 }
 
+// MARK: - Own identity unknown
+
+/// The other-device check used to call `getOrCreateDeviceId()` before reading
+/// either registry and throw on any keychain failure. The delete flow then
+/// held a nil report, which `shouldOfferOverride` reads as "registries
+/// unreadable" and answers with the full-wipe override — on a device whose
+/// registries were never consulted (code review 2026-10-21, Tier 0). Since
+/// 2026-12-04 an unknown own ID excludes nothing: both stores are read and
+/// this device's own evidence counts as a blocker. These pin that decision.
+@Suite("Own Identity Unknown")
+struct OwnIdentityUnknownTests {
+
+    private static let hash = "Zm9vYmFyaGFzaA=="
+    private static let me = "11111111-1111-1111-1111-111111111111"
+    private static let other = "22222222-2222-2222-2222-222222222222"
+    private static let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+    private static func mirrorKey(_ deviceId: String) -> String {
+        "\(DeviceRegistrationService.registeredDevicesPrefix)\(hash).\(deviceId)"
+    }
+
+    private static func ownRow(lastSeenAt: Date = now) -> RegistryDeviceSnapshot {
+        RegistryDeviceSnapshot(deviceId: me, deviceName: "This iPhone", walletHash: hash,
+                               lastSeenAt: lastSeenAt, isActive: true)
+    }
+
+    private static func report(
+        kvsEntries: [String: Any] = [:],
+        registryDevices: [RegistryDeviceSnapshot] = []
+    ) -> OtherDeviceReport {
+        DeviceRegistrationService.otherDeviceReport(
+            kvsEntries: kvsEntries,
+            walletHash: hash,
+            registryDevices: registryDevices,
+            currentDeviceId: nil,
+            registryError: nil,
+            now: now
+        )
+    }
+
+    @Test("The KVS scan excludes nothing without an own ID")
+    func scanExcludesNothing() {
+        let keys = [Self.mirrorKey(Self.me), Self.mirrorKey(Self.other)]
+        #expect(DeviceRegistrationService.otherRegisteredDeviceIds(kvsKeys: keys, walletHash: Self.hash, currentDeviceId: nil) == [Self.me, Self.other])
+        // The known-ID path is unchanged
+        #expect(DeviceRegistrationService.otherRegisteredDeviceIds(kvsKeys: keys, walletHash: Self.hash, currentDeviceId: Self.me) == [Self.other])
+    }
+
+    @Test("This device's own fresh row blocks and does not open the override")
+    func ownFreshRowBlocksWithoutOverride() {
+        let result = Self.report(
+            kvsEntries: [Self.mirrorKey(Self.me): Self.now.timeIntervalSince1970],
+            registryDevices: [Self.ownRow()]
+        )
+
+        #expect(result.hasOthers)
+        #expect(result.others.map(\.deviceId) == [Self.me])
+        #expect(result.others.first?.source == .registry)
+        #expect(!result.registryUnreadable)
+        // The screens read this to show no rows: one may be this device,
+        // and unlinking oneself is a dead end
+        #expect(result.ownIdentityUnknown)
+
+        let strategy = WalletDataCleanupService.deletionStrategy(for: result.hasOthers ? .othersPresent : .noneFound)
+        #expect(strategy == .localOnly)
+        // The old outcome was `report: nil` → override offered. A fresh,
+        // named, registry-backed blocker is the one kind that must veto it.
+        #expect(!WalletDataCleanupService.shouldOfferOverride(strategy: strategy, report: result, now: Self.now))
+    }
+
+    @Test("This device's own young mirror entry vetoes the override before its row imports")
+    func ownYoungMirrorEntryVetoes() {
+        let result = Self.report(kvsEntries: [Self.mirrorKey(Self.me): Self.now.addingTimeInterval(-60).timeIntervalSince1970])
+
+        #expect(result.mirrorOnly.map(\.deviceId) == [Self.me])
+        #expect(!WalletDataCleanupService.shouldOfferOverride(strategy: .localOnly, report: result, now: Self.now))
+    }
+
+    @Test("Empty stores still read as the last device, as with a known ID")
+    func emptyStoresAreLastDevice() {
+        let result = Self.report()
+
+        #expect(!result.hasOthers)
+        #expect(WalletDataCleanupService.deletionStrategy(for: result.hasOthers ? .othersPresent : .noneFound) == .promptForCloudData)
+    }
+
+    @Test("A known ID keeps the remedy: the flag is only raised when nothing was excluded")
+    func knownIdentityKeepsRemedy() {
+        let result = DeviceRegistrationService.otherDeviceReport(
+            kvsEntries: [:], walletHash: Self.hash, registryDevices: [Self.ownRow()],
+            currentDeviceId: Self.me, registryError: nil, now: Self.now
+        )
+        #expect(!result.ownIdentityUnknown)
+        #expect(!result.hasOthers)
+    }
+}
+
 // MARK: - Registry error propagation
 
 /// Pure rule behind the other-device check: an unreadable registry with

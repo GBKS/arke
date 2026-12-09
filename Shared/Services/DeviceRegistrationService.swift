@@ -787,11 +787,23 @@ class DeviceRegistrationService {
     ///   that wallet - registrations left over from another (test) wallet must not
     ///   count, the same scoping `getPrimaryDevice(walletHash:)` applies
     func getOtherDevices(walletHash: String? = nil) async throws -> [DeviceRegistration] {
+        try activeDevices(walletHash: walletHash, excluding: try getOrCreateDeviceId())
+    }
+
+    /// Active registry rows, optionally scoped to a wallet, minus one device.
+    ///
+    /// `excluding: nil` keeps every row, this device's included. Only the
+    /// other-device *report* passes nil, when the own ID could not be read:
+    /// counting this device as a blocker is the conservative error there,
+    /// whereas `getOtherDevices` callers act on the rows (`unlinkAllOtherDevices`)
+    /// and must keep failing without an identity.
+    private func activeDevices(walletHash: String?, excluding ownDeviceId: String?) throws -> [DeviceRegistration] {
         guard let modelContext = modelContext else {
             throw DeviceRegistrationError.noModelContext
         }
 
-        let currentDeviceId = try getOrCreateDeviceId()
+        // Device IDs are UUID strings, so an empty exclusion matches no row
+        let currentDeviceId = ownDeviceId ?? ""
 
         let descriptor: FetchDescriptor<DeviceRegistration>
         if let walletHash = walletHash {
@@ -816,10 +828,12 @@ class DeviceRegistrationService {
     /// Pure and testable. Keys are `com.arke.device.registered.<walletHash>.<deviceId>`;
     /// the wallet hash is base64 (PBKDF2, no dots) and device IDs are UUID strings
     /// (no dots), so a prefix match isolates the device ID exactly.
+    ///
+    /// `currentDeviceId: nil` (own identity unreadable) excludes nothing.
     nonisolated static func otherRegisteredDeviceIds(
         kvsKeys: [String],
         walletHash: String,
-        currentDeviceId: String
+        currentDeviceId: String?
     ) -> Set<String> {
         let prefix = "\(registeredDevicesPrefix)\(walletHash)."
         var ids: Set<String> = []
@@ -876,12 +890,24 @@ class DeviceRegistrationService {
     ///   with corroborating mirror entries still answers "others exist"; an
     ///   unreadable registry with an empty mirror is genuine ignorance, and the
     ///   caller must map it to the conservative strategy rather than to "alone".
+    ///   An unreadable own device ID is **not** a reason to throw: both stores
+    ///   are read anyway with nothing excluded, so this device's own row and
+    ///   mirror entry count as blockers. Throwing here used to hand the delete
+    ///   flow a nil report, which `shouldOfferOverride` treats as "registries
+    ///   unreadable" and answers with the full-wipe override — on a device
+    ///   whose registries were never consulted (code review 2026-10-21).
     func otherDeviceReport(walletHash: String?) async throws -> OtherDeviceReport {
-        let currentDeviceId = try getOrCreateDeviceId()
+        let currentDeviceId: String?
+        do {
+            currentDeviceId = try getOrCreateDeviceId()
+        } catch {
+            currentDeviceId = nil
+            Self.logger.warning("Own device ID unreadable during the other-device check (\(error.localizedDescription)); reading both registries with nothing excluded")
+        }
 
         guard let walletHash, !walletHash.isEmpty else {
             Self.logger.warning("Other-device check without a wallet hash — falling back to the unscoped registry check")
-            let others = try await getOtherDevices()
+            let others = try activeDevices(walletHash: nil, excluding: currentDeviceId)
             return Self.otherDeviceReport(
                 kvsEntries: [:],
                 walletHash: nil,
@@ -897,7 +923,7 @@ class DeviceRegistrationService {
         var registryDevices: [RegistryDeviceSnapshot] = []
         var registryError: Error?
         do {
-            registryDevices = try await getOtherDevices(walletHash: walletHash).map(Self.snapshot(of:))
+            registryDevices = try activeDevices(walletHash: walletHash, excluding: currentDeviceId).map(Self.snapshot(of:))
         } catch {
             registryError = error
             Self.logger.warning("Device registry unreadable during the other-device check: \(error.localizedDescription)")
@@ -983,6 +1009,11 @@ class DeviceRegistrationService {
     ///     flags, so non-registry keys and non-numeric values must be ignored.
     ///   - walletHash: `nil` when the account wallet is unknown: the mirror can't
     ///     be queried without it and the registry is read unscoped.
+    ///   - currentDeviceId: this device's ID, excluded from both stores. `nil`
+    ///     when the keychain would not give it up: nothing is excluded, so
+    ///     this device's own fresh row then blocks like any other device's —
+    ///     the conservative reading, since the alternative was a nil report
+    ///     that opened the full-wipe override.
     ///   - registryError: what went wrong reading the registry, if anything. Only
     ///     recorded here; whether it is fatal depends on the mirror.
     ///   - now: injected so staleness is deterministic under test.
@@ -990,7 +1021,7 @@ class DeviceRegistrationService {
         kvsEntries: [String: Any],
         walletHash: String?,
         registryDevices: [RegistryDeviceSnapshot],
-        currentDeviceId: String,
+        currentDeviceId: String?,
         registryError: Error?,
         now: Date,
         staleThresholdDays: Int = 30
@@ -1089,7 +1120,11 @@ class DeviceRegistrationService {
             return lhs.deviceId < rhs.deviceId
         }
 
-        return OtherDeviceReport(others: others, registryUnreadable: registryError != nil)
+        return OtherDeviceReport(
+            others: others,
+            registryUnreadable: registryError != nil,
+            ownIdentityUnknown: currentDeviceId == nil
+        )
     }
     
     /// Gets the current device registration
@@ -1807,6 +1842,21 @@ nonisolated struct OtherDeviceReport: Equatable, Sendable {
     /// The registry could not be read at all. `others` then holds mirror entries
     /// only, so its contents are a floor, not a total.
     let registryUnreadable: Bool
+
+    /// This device's own ID could not be read from the keychain, so nothing was
+    /// excluded and `others` may include this very device. `hasOthers` still
+    /// decides the strategy (the own row blocking is the safe error), but the
+    /// delete screen and Linked Devices show no rows: unlinking oneself
+    /// removes the own row, mirror entry and primary flag and, once the ID
+    /// reads again, trips the live-unlink reroute — a wallet-losing dead end
+    /// behind a button meant for other devices (DECIDED 2026-12-05).
+    let ownIdentityUnknown: Bool
+
+    init(others: [OtherWalletDevice], registryUnreadable: Bool, ownIdentityUnknown: Bool = false) {
+        self.others = others
+        self.registryUnreadable = registryUnreadable
+        self.ownIdentityUnknown = ownIdentityUnknown
+    }
 
     /// Whether anything at all blocks treating this as the last device.
     var hasOthers: Bool { !others.isEmpty }

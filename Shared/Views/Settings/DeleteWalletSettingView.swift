@@ -78,7 +78,12 @@ struct DeleteWalletSettingView: View {
                     // The devices that keep this deletion local, each with its
                     // remedy. Names and dates come from the merged report, so
                     // this list and Linked Devices cannot disagree.
-                    if deletionStrategy == .localOnly, let report = blockerReport, !report.others.isEmpty {
+                    // No rows while this device's own ID is unreadable: the
+                    // list was built with nothing excluded, so one row may be
+                    // this device, and its unlink would be a wallet-losing dead
+                    // end. The intro then says the check could not be made.
+                    if deletionStrategy == .localOnly, let report = blockerReport,
+                       !report.ownIdentityUnknown, !report.others.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             ForEach(report.others) { device in
                                 DeletionBlockerRow(device: device, isDisabled: isUnlinking || isDeleting) {
@@ -425,9 +430,11 @@ struct DeleteWalletSettingView: View {
     private var introText: String {
         switch deletionStrategy {
         case .localOnly:
-            guard blockerReport != nil else {
-                // Registries unreadable — the strategy is conservative by
-                // design, and the copy must not invent devices to justify it
+            guard let blockerReport, !blockerReport.ownIdentityUnknown else {
+                // Registries unreadable, or this device's own ID unreadable —
+                // either way "are there others?" has no answer. The strategy
+                // is conservative by design, and the copy must not invent
+                // devices to justify it (nor list rows that may be this one)
                 return String(localized: "settings_delete_warning_check_failed", defaultValue: "This will permanently delete your wallet from this device. Your other devices couldn't be checked, so the wallet stays on the account.")
             }
             // The blockers follow as rows, named from the merged report (or
