@@ -10,6 +10,7 @@
 
 import Testing
 import Foundation
+import SwiftData
 
 #if os(iOS)
 @testable import ArkeMobile
@@ -150,9 +151,10 @@ struct WalletWipeCoverageTests {
 
     @Test("Merging the CloudKit sub-summary never erases Step 1's record")
     func summaryUnregistrationRecordSurvivesMerge() {
-        // Step 1 runs once, before the CloudKit sub-summary exists; the
-        // sub-summary carries .notAttempted and must not overwrite a retained
-        // row, which is the export's only trace of a blocker left behind
+        // Step 1 runs once, in the outer summary (since 2026-12-09 after the
+        // CloudKit merge); a sub-summary carries .notAttempted and must never
+        // overwrite a retained row, which is the export's only trace of a
+        // blocker left behind
         var outer = DeletionSummary(timestamp: Date())
         outer.deviceUnregistration = .rowRetained("save failed")
         outer.merge(DeletionSummary(timestamp: Date()))
@@ -654,9 +656,48 @@ struct DeletionAssessmentOrchestrationTests {
         #expect(assessment.report == nil)
     }
 
+    // "Nothing destructive reached" is proven by the first destructive step
+    // of each scope never running, as seen by its seam: the CloudKit row deletion (Step 2, the first destructive
+    // act of a full wipe) and the unregister (Step 1, the first of a
+    // local-only delete since the 2026-12-09 reorder). The service gets a
+    // real in-memory context, so the proof no longer rests on a missing
+    // context making performDeleteWalletData throw.
+
+    /// Records which destructive steps a deletion reached, in order.
+    private final class DestructiveStepProbe {
+        var steps: [String] = []
+    }
+
+    private struct InjectedCloudKitFailure: Error {}
+
+    /// A service wired so no destructive step can touch a real store before
+    /// its seam records it: both seams installed, an in-memory context that
+    /// passes the full wipe's context guard. The CloudKit seam always throws,
+    /// a tripwire: a full wipe that wrongly gets past the pre-checks stops
+    /// there, before the KVS, backup and keychain deletes, which would run
+    /// against the test host's real stores (review 2026-12-09, F1).
+    private static func makeProbedService() throws -> (WalletDataCleanupService, DestructiveStepProbe, ModelContainer) {
+        let service = makeService()
+        let probe = DestructiveStepProbe()
+        let container = try ModelContainer(
+            for: DeviceRegistration.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        service.setModelContext(container.mainContext)
+        service.cloudKitDataDeleter = { _ in
+            probe.steps.append("cloudKit")
+            throw InjectedCloudKitFailure()
+        }
+        service.deviceUnregistrar = {
+            probe.steps.append("unregister")
+            return .complete(mirrorEntriesRemoved: 1, rowExisted: true)
+        }
+        return (service, probe, container)
+    }
+
     @Test("The pre-wipe recheck aborts on fresh evidence, before anything destructive")
-    func revalidationRunsOnFreshEvidence() async {
-        let service = Self.makeService()
+    func revalidationRunsOnFreshEvidence() async throws {
+        let (service, probe, container) = try Self.makeProbedService()
         // The stale screen verdict said "last device"; the fresh evidence at
         // execution time has a blocker
         service.otherDeviceReportProvider = { _ in Self.report(others: [Self.healthyDevice()]) }
@@ -666,26 +707,24 @@ struct DeletionAssessmentOrchestrationTests {
                                                    isLoadingWalletData: { false })
             Issue.record("Expected fullWipeScopeInvalidated")
         } catch let WalletCleanupError.fullWipeScopeInvalidated(fresh) {
-            // The abort carries the fresh assessment for the UI, and it fired
-            // BEFORE performDeleteWalletData — no noModelContext error despite
-            // the service having no model context, which proves nothing
-            // destructive was reached.
+            // The abort carries the fresh assessment for the UI
             #expect(fresh.strategy == .localOnly)
             #expect(fresh.report?.others.count == 1)
         } catch {
             Issue.record("Unexpected error: \(error)")
         }
+        #expect(probe.steps.isEmpty)
+        withExtendedLifetime(container) {}
     }
 
     // The refresh gate (Wallet_Deletion_Partial_Failure.md §4.1): the delete
     // screen hides its button while wallet data loads, and the service
     // re-checks the same signal at its first step for a refresh that started
-    // between the button and the slide. Same proof shape as above — no
-    // noModelContext means performDeleteWalletData was never entered.
+    // between the button and the slide.
 
     @Test("A refresh running at the first step aborts the wipe with nothing deleted")
-    func refreshGateAbortsBeforeAnythingDestructive() async {
-        let service = Self.makeService()
+    func refreshGateAbortsBeforeAnythingDestructive() async throws {
+        let (service, probe, container) = try Self.makeProbedService()
         service.otherDeviceReportProvider = { _ in Self.report(others: []) }   // full wipe justified
 
         do {
@@ -697,11 +736,13 @@ struct DeletionAssessmentOrchestrationTests {
         } catch {
             Issue.record("Unexpected error: \(error)")
         }
+        #expect(probe.steps.isEmpty)
+        withExtendedLifetime(container) {}
     }
 
     @Test("The refresh gate also guards the local-only path")
-    func refreshGateGuardsLocalOnlyDeletion() async {
-        let service = Self.makeService()
+    func refreshGateGuardsLocalOnlyDeletion() async throws {
+        let (service, probe, container) = try Self.makeProbedService()
         // No scope recheck on .localOnly, so the gate is the only pre-step
 
         do {
@@ -713,6 +754,32 @@ struct DeletionAssessmentOrchestrationTests {
         } catch {
             Issue.record("Unexpected error: \(error)")
         }
+        #expect(probe.steps.isEmpty)
+        withExtendedLifetime(container) {}
+    }
+
+    // The abort-after-Step-1 fix (Wallet_Deletion_Ghost_Hardening.md §12,
+    // DECIDED 2026-12-09): an unregister ahead of the CloudKit step left a
+    // device whose deletion failed running the wallet with no registration,
+    // and another device was offered the full wipe of the shared seed.
+
+    @Test("A CloudKit failure on a full wipe leaves this device registered")
+    func cloudKitFailureLeavesRegistrationIntact() async throws {
+        let (service, probe, container) = try Self.makeProbedService()
+        service.otherDeviceReportProvider = { _ in Self.report(others: []) }   // full wipe justified
+
+        do {
+            _ = try await service.deleteWalletData(strategy: .promptForCloudData, overrideConfirmed: false,
+                                                   isLoadingWalletData: { false })
+            Issue.record("Expected the CloudKit failure to abort the deletion")
+        } catch is InjectedCloudKitFailure {
+            // expected: the error reaches the delete screen's phase-1 catch
+        } catch {
+            Issue.record("Unexpected error: \(error)")
+        }
+        // The unregister — mirror clear and row delete — never ran
+        #expect(probe.steps == ["cloudKit"])
+        withExtendedLifetime(container) {}
     }
 
     @Test("When both pre-checks fail, the scope abort wins (it carries the information the screen needs)")
@@ -732,8 +799,8 @@ struct DeletionAssessmentOrchestrationTests {
     }
 
     // Step 1 (Wallet_Deletion_Ghost_Hardening.md §3.2): the unregister's
-    // outcome is recorded, never fatal. Nothing before Step 1 is destructive
-    // and the mirror — the half with no remedy — is cleared before anything
+    // outcome is recorded, never fatal. On a full wipe Step 1 runs after the
+    // CloudKit step, and the mirror — the half with no remedy — is cleared before anything
     // inside unregisterCurrentDevice can fail, so a retained row (a named,
     // unlinkable blocker) must not make the wallet undeletable.
 
@@ -758,7 +825,8 @@ struct DeletionAssessmentOrchestrationTests {
         service.deviceUnregistrar = { .rowRetained(mirrorEntriesRemoved: 1, reason: "save failed") }
 
         // Local-only with no model context: Steps 2 and 3 are skipped, so the
-        // run reaches the summary without touching any store
+        // run reaches the summary without touching CloudKit, KVS or the
+        // keychain (Steps 4 and 5 still write the host's UserDefaults)
         let summary = try await service.deleteWalletData(strategy: .localOnly, overrideConfirmed: false,
                                                          isLoadingWalletData: { false })
 

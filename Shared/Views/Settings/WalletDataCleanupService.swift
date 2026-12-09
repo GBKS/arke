@@ -118,10 +118,20 @@ class WalletDataCleanupService {
         return try await deviceRegistrationService.unregisterCurrentDevice()
     }
 
+    /// Test seam for Step 2's fallible half. Nil in production → the real
+    /// CloudKit row deletion.
+    var cloudKitDataDeleter: ((ModelContext) async throws -> DeletionSummary)?
+
+    private func runCloudKitDeletion(modelContext: ModelContext) async throws -> DeletionSummary {
+        if let cloudKitDataDeleter { return try await cloudKitDataDeleter(modelContext) }
+        return try await deleteCloudKitData(modelContext: modelContext)
+    }
+
     /// Maps Step 1's result onto the summary. Pure; pinned by
     /// `DeletionAssessmentOrchestrationTests`. The deletion continues on
-    /// every outcome (DECIDED 2026-10-16): nothing before Step 1 is
-    /// destructive, the mirror — the half with no remedy — is cleared before
+    /// every outcome (DECIDED 2026-10-16): Step 1 runs after the CloudKit
+    /// step, so stopping here would leave a full wipe half done; the
+    /// mirror — the half with no remedy — is cleared before
     /// anything can fail inside `unregisterCurrentDevice`, and a retained row
     /// is a named blocker that ages out after 30 days and that the other
     /// devices can unlink (desktop today; the iOS row menu returns with the
@@ -351,38 +361,14 @@ class WalletDataCleanupService {
         print("🗑️ [WalletDataCleanupService] Starting wallet data deletion (includeCloudData: \(includeCloudData))")
         #endif
 
-        // Step 1: Unregister device. Non-fatal by decision (see
-        // deviceUnregistrationRecord); the outcome is the summary's record
-        // and, when anything was retained, an error-level line for the export
-        updateProgress(.unregisteringDevice, message: "Unregistering device...")
-        let unregisterResult: Result<UnregistrationOutcome, Swift.Error>
-        do {
-            unregisterResult = .success(try await unregisterCurrentDevice())
-        } catch {
-            unregisterResult = .failure(error)
-        }
-        summary.deviceUnregistration = Self.deviceUnregistrationRecord(unregisterResult)
-        switch summary.deviceUnregistration {
-        case .complete:
-            #if DEBUG
-            print("✅ [WalletDataCleanupService] Device unregistered")
-            #endif
-        case .rowRetained(let reason):
-            Self.logger.error("Device unregistration left the registry row behind (mirror cleared) — \(reason, privacy: .public); it blocks other devices' full wipe until unlinked or stale (30 d)")
-        case .failed(let reason):
-            Self.logger.error("Device unregistration failed before the mirror could be cleared — \(reason, privacy: .public); a ghost entry may block other devices' full wipe")
-        case .notAttempted:
-            break
-        }
-        
         // Step 2: Delete cloud data if requested. The fallible part (the
         // CloudKit row deletion, which can throw on fetch or save) runs
         // FIRST; the KVS and backup writes below it cannot fail. Reordered
         // 2026-10-15: a CloudKit failure used to land after the hash, the
         // mirror, the network config and the backups were already gone, and
         // left partially queued deletes in the context for the next save
-        // anywhere to commit. Now it leaves the account untouched except for
-        // Step 1's unregister, which a retry repeats harmlessly.
+        // anywhere to commit. Now it leaves the account untouched, this
+        // device's registration included (Step 1 runs after this block).
         if includeCloudData {
             guard let modelContext = modelContext else {
                 throw WalletCleanupError.noModelContext
@@ -398,18 +384,8 @@ class WalletDataCleanupService {
             }
 
             do {
-                let cloudSummary = try await deleteCloudKitData(modelContext: modelContext)
+                let cloudSummary = try await runCloudKitDeletion(modelContext: modelContext)
                 summary.merge(cloudSummary)
-
-                // deleteDeviceRegistrations deleted every row, this device's
-                // included, and the save above committed Step 1's pending
-                // delete with it — a row Step 1 could not commit is gone
-                // now, so the record must not keep saying "retained"
-                // (review 2026-10-16, finding 3)
-                if case .rowRetained(let reason) = summary.deviceUnregistration {
-                    Self.logger.info("Device registration row retained in Step 1 (\(reason, privacy: .public)) was deleted by the full wipe")
-                    summary.deviceUnregistration = .complete
-                }
             } catch {
                 // Drop whatever deleteCloudKitData queued before it threw
                 modelContext.rollback()
@@ -459,6 +435,40 @@ class WalletDataCleanupService {
             #if DEBUG
             print("⏭️ [WalletDataCleanupService] Skipping cloud data deletion")
             #endif
+        }
+
+        // Step 1: Unregister device — after Step 2, before Step 3 (DECIDED
+        // 2026-12-09, Wallet_Deletion_Ghost_Hardening.md §12). Run first, a
+        // CloudKit throw returned the user to a working wallet with this
+        // device's row and mirror entry gone, and another device was offered
+        // the full wipe of a seed this device still spends from. Here every
+        // throw above leaves the registration intact; on a full wipe Step 2
+        // has already deleted every row, so this finds none and clears the
+        // mirror (across hashes, so also when the KVS hash was unreadable);
+        // on a local-only delete nothing fallible follows. The keychain throw
+        // below is the one abort left after it (contract rule 17 residual).
+        // Non-fatal by decision (see deviceUnregistrationRecord); the outcome
+        // is the summary's record and, when anything was retained, an
+        // error-level line for the export.
+        updateProgress(.unregisteringDevice, message: "Unregistering device...")
+        let unregisterResult: Result<UnregistrationOutcome, Swift.Error>
+        do {
+            unregisterResult = .success(try await unregisterCurrentDevice())
+        } catch {
+            unregisterResult = .failure(error)
+        }
+        summary.deviceUnregistration = Self.deviceUnregistrationRecord(unregisterResult)
+        switch summary.deviceUnregistration {
+        case .complete:
+            #if DEBUG
+            print("✅ [WalletDataCleanupService] Device unregistered")
+            #endif
+        case .rowRetained(let reason):
+            Self.logger.error("Device unregistration left the registry row behind (mirror cleared) — \(reason, privacy: .public); it blocks other devices' full wipe until unlinked or stale (30 d)")
+        case .failed(let reason):
+            Self.logger.error("Device unregistration failed before the mirror could be cleared — \(reason, privacy: .public); a ghost entry may block other devices' full wipe")
+        case .notAttempted:
+            break
         }
 
         // Step 3: Delete keychain data — full wipe only, and deliberately the
@@ -672,6 +682,16 @@ class WalletDataCleanupService {
         
         // Save all deletions
         do {
+            #if DEBUG
+            // Device check for the Step 1 reorder (Wallet_Deletion_Ghost_Hardening.md
+            // §12): launched with -failCloudKitDeletion, a full wipe fails
+            // here with every row delete queued, so the caller's rollback runs
+            // exactly as it would on a real save failure
+            if CommandLine.arguments.contains("-failCloudKitDeletion") {
+                Self.logger.notice("🧪 [WalletCleanup] -failCloudKitDeletion is set — failing the CloudKit save")
+                throw InjectedCloudKitFailure()
+            }
+            #endif
             try modelContext.save()
             #if DEBUG
             print("✅ [WalletDataCleanupService] All CloudKit deletions saved")
@@ -894,8 +914,14 @@ class WalletDataCleanupService {
         return profiles.count
     }
     
+    #if DEBUG
+    private struct InjectedCloudKitFailure: LocalizedError {
+        var errorDescription: String? { "Injected CloudKit failure (-failCloudKitDeletion)" }
+    }
+    #endif
+
     // MARK: - Progress Tracking
-    
+
     private func updateProgress(_ step: DeletionStep, message: String) {
         deletionProgress = DeletionProgress(
             currentStep: step,
@@ -932,20 +958,21 @@ struct DeletionProgress {
 /// Individual deletion steps. Raw values follow execution order (they feed
 /// the progress percentage): the fallible CloudKit row deletions come
 /// first, the infallible KVS/backup writes after them (`deletingCloudHash`
-/// covers that whole block), and the keychain-seed step runs LAST among the
-/// destructive steps — see performDeleteWalletData.
+/// covers that whole block), then this device's unregister, and the
+/// keychain-seed step runs LAST among the destructive steps — see
+/// performDeleteWalletData.
 enum DeletionStep: Int, CaseIterable {
-    case unregisteringDevice = 1
-    case deletingTransactions = 2
-    case deletingTags = 3
-    case deletingContacts = 4
-    case deletingBalanceCache = 5
-    case deletingConfiguration = 6
-    case deletingDeviceRegistry = 7
-    case deletingBackupStatus = 8
-    case deletingAddressHistory = 9
-    case deletingUserProfile = 10
-    case deletingCloudHash = 11
+    case deletingTransactions = 1
+    case deletingTags = 2
+    case deletingContacts = 3
+    case deletingBalanceCache = 4
+    case deletingConfiguration = 5
+    case deletingDeviceRegistry = 6
+    case deletingBackupStatus = 7
+    case deletingAddressHistory = 8
+    case deletingUserProfile = 9
+    case deletingCloudHash = 10
+    case unregisteringDevice = 11
     case deletingKeychain = 12
     case clearingUserDefaults = 13
     case finalizingDeletion = 14
