@@ -203,17 +203,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   unverified with Universal Clipboard); `PhraseExposureCover` is a no-op on
   macOS; desktop Send logs clipboard content on every `didBecomeKey`
   (`SendViewModel+Clipboard`). Detail in the Done log, 2026-10-29.
-- [ ] **Metadata import attaches addresses to existing contacts by name**
-  (moved up from Tier 1 2026-10-09: a foreign file can set the default payee
-  of a trusted contact, which misdirects funds). `MetadataImportService.swift`
-  `matchContact` (`:55-63`): an imported contact merges by UUID, then by any
-  shared address, then by normalized name alone; `mergeAddresses`
-  (`:356-382`) inserts addresses without `AddressValidator` (no reference in
-  the file), maps an unknown `format` string silently to `.bitcoin`, and
-  applies an imported primary flag when the local contact has none (`:372`).
-  The preview shows counts only (`MetadataBackupSectionView.swift:200-225`).
-  Fix: validate imported addresses, drop or disclose name-only merges, list
-  added addresses per contact in the preview.
 - [ ] **Background runs killed for holding a store lock (0xdead10cc)** — all
   eleven Arké crash reports on record (TestFlight builds 21–27 plus
   Christoph's phone, last re-pull 2026-11-23) are this kill; the Organizer
@@ -339,6 +328,22 @@ needs a ruling or a sentence of reasoning before it can become work.
   payments misfiles notes onto other rows; nothing in the export survives a
   re-import for Ark payments. Needs a stable key (VTXO ids or funding txid).
   Found by the 0.26 user-outcome trace (`Migrations/Bark-0.25.0-to-0.26.0/03-impact-analysis.md` §3b).
+- [ ] **Metadata import residuals** (filed 2026-12-09 from the Tier 0
+  close): annotation contact assignments follow an address match with only
+  a count in the preview; `MetadataImportService.apply` has no rollback, so
+  a throw before `save()` leaves inserts a later save can commit; a file's
+  faucet now arrives as a standard contact and can share an address with
+  the real one (signet); regtest and older address shapes are skipped as
+  invalid. Data safety, not funds; Tier 1 as one entry DECIDED 2026-12-09
+  (Christoph). `Features/Metadata_Export_Import.md` "Import hardening",
+  Residuals.
+- [ ] **Look-alike contact names** (filed 2026-12-09) — the import's name
+  skip and `ContactValidation.nameExists` compare trimmed, lowercased names
+  only, so Cyrillic letters, punctuation or zero-width characters make a
+  second "Alice"; `PaymentInfoReceivedSheet.createContact` names contacts
+  from a remote label. Misdirection needs the user to pick the wrong one,
+  so Tier 1, DECIDED 2026-12-09 (Christoph). Likely fix: fold compatibility
+  forms and strip invisible characters before comparing. Same plan section.
 - [ ] **Savings funds invisible after a launch-time iCloud restore** —
   `BarkWalletFFI.restoreWalletFromBackup` (and `importWalletWithBackup`'s
   restore) copy only `db.sqlite`; the BDK store under `bdk/` starts empty
@@ -759,7 +764,8 @@ names the fix it verifies; the write-ups are in the Done log.
   German separator on the keypad key and in the partial display.
 - [ ] **Metadata import round-trip**: export on one device → import on a
   fresh wallet (`Features/Metadata_Export_Import.md`); then the faucet
-  avatar re-encode drops the export to ~KB.
+  avatar re-encode drops the export to ~KB. (The 2026-12-09 import preview
+  sheet was checked by Christoph the same day.)
 - [ ] **Startup routing retests** (Reminders): delete-and-create landing on
   the delete-wallet screen instead of the wallet; importing right after
   delete seeming to freeze the app. Both predate the startup hardening.

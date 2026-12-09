@@ -10,6 +10,33 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-09
+- [x] **Metadata import attaches addresses to existing contacts by name**
+  (moved up from Tier 1 2026-10-09: a foreign file can set the default payee
+  of a trusted contact, which misdirects funds). `MetadataImportService.swift`
+  `matchContact` (`:55-63`): an imported contact merges by UUID, then by any
+  shared address, then by normalized name alone; `mergeAddresses`
+  (`:356-382`) inserts addresses without `AddressValidator` (no reference in
+  the file), maps an unknown `format` string silently to `.bitcoin`, and
+  applies an imported primary flag when the local contact has none (`:372`).
+  The preview shows counts only (`MetadataBackupSectionView.swift:200-225`).
+  Fix: validate imported addresses, drop or disclose name-only merges, list
+  added addresses per contact in the preview.
+  Closed 2026-12-09 (three `fault-class-reviewer` passes): one plan,
+  `MetadataImportPolicy.planContacts`, drives preview and apply; no name
+  match (a name-only match is skipped and named), addresses pass
+  `AddressValidator` with format and network from it, additions to an
+  existing contact are never primary and sort after its own addresses, an
+  address never lands on a second contact, `contactType` is never imported,
+  locked contacts take nothing, and the preview lists every added address
+  and rename; apply refuses a plan that changed since the preview. Closed on
+  `MetadataImportLogicTests` and the full mobile suite; Christoph tested
+  the preview sheet the same day.
+  Name skip, no `contactType` import and closing on tests DECIDED
+  2026-12-09 (Christoph). `Features/Metadata_Export_Import.md` "Import
+  hardening".
+
+
 ## Moved from the open list 2026-12-05
 - [x] **A device-ID keychain read failure makes the delete override appear**
   — `otherDeviceReport` calls `getOrCreateDeviceId()` before reading either

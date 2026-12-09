@@ -97,7 +97,8 @@ membership pass — Shared files are opt-in per target):
      UUID match).
    - **Fallback identity match** to avoid duplicates when UUIDs differ
      (fresh install, cross-account move): tags by normalized name; contacts by
-     any shared normalized address, else exact name match.
+     any shared normalized address, else exact name match. *(Superseded
+     2026-12-09 for contacts: no name match, see "Import hardening" below.)*
    - **Annotations** apply only to transactions present locally (matched by
      `txid`); note fills/overwrites per the same newest-wins rule, assignments
      are additive (the join-table `id` is `{tagId}_{txid}` — natural dedup).
@@ -181,3 +182,99 @@ if ever wanted.
 3. **Phase 3 — QA**: localization pass, mobile test batch, on-device
    round-trip (export on iPhone → import on clean simulator), Open_Follow_Ups
    update.
+
+## Import hardening: foreign files and contact addresses (2026-12-09)
+
+**Status:** DONE 2026-12-09: three `fault-class-reviewer` passes, full
+mobile suite green (867 tests), uncommitted. No device check yet. Closes the
+Tier 0 backlog item "Metadata import attaches addresses to existing contacts
+by name".
+
+**Threat.** An `arke-metadata` file from someone else could attach addresses
+to a contact the user already trusts and make one of them the payee. The
+import preview showed counts only, so nothing told the user.
+
+**Claims the change rests on**
+
+| # | Claim | Label |
+|---|---|---|
+| C1 | `MetadataImportPolicy.matchContact` fell through UUID → any shared normalized address → normalized name | verified (read) |
+| C2 | `mergeAddresses` inserted without `AddressValidator`, mapped an unknown `format` to `.bitcoin`, and applied an imported primary when the contact had none | verified (read) |
+| C3 | Quick send pays `contact.primaryAddress` (`ContactsView_iOS.handleQuickSend`); `ContactPaymentView.matchedContactAddress` with no address given pays `primaryAddress ?? addresses.first` | verified (read; reviewers re-traced it, plus the desktop list) |
+| C4 | `PersistentContact.liveAddresses` sorts by `createdAt` ascending, and the import copied `createdAt` from the file, so a back-dated address became `addresses.first` on a contact without a primary | verified (read) |
+| C5 | Only `ContactAddressService.performValidateAndCreateAddress` (through `toPersistentAddress`) and the import create `PersistentContactAddress` | verified (grep, all targets) |
+| C6 | The export writes `contact.id`, so re-importing one's own export matches by UUID | verified (read `MetadataExportService.makeExportData`) |
+| C7 | `AddressValidator.parsePaymentRequest` is synchronous and offline. It is a format check: Bitcoin and Ark addresses pass on prefix and pattern alone; only silent payments get a bech32m decode | verified (read; the first draft of this table said "bech32 checks", corrected after review) |
+| C8 | A UUID or address match is still reachable by a foreign file (a contact's address is semi-public), so dropping the name match alone does not close the item; disclosure covers the rest | derived |
+| C9 | Contact names are unique in the app (`ContactValidation.nameExists`, `ContactService+CRUD`), so a same-name contact breaks an invariant | verified by the second review pass (read) |
+
+**What the import does now** (`MetadataImportPolicy.planContacts`)
+
+1. One plan drives both the preview and apply. Apply re-plans against the
+   current store and throws `MetadataImportError.changedSincePreview` before
+   writing anything if the plan's signature differs from the previewed one
+   (a CloudKit sync landing while the sheet is open).
+2. A repeated contact UUID in the file is skipped; the first entry wins.
+3. A match by UUID or by a shared address may add addresses. Fields (name,
+   notes, avatar) follow newest-wins only on a UUID match, and not when the
+   new name is one another contact already uses. `contactType` is never
+   imported: matched contacts keep theirs, created ones are standard.
+4. A contact the user can't edit (`ContactType.canBeEdited`, the faucet)
+   takes no addresses and no fields, since nothing written to it could be
+   undone.
+5. No match but a name already in use: the contact is skipped and named in
+   the preview. Exact after trimming and lowercasing only.
+6. Every address passes `AddressValidator`, must be a single bare address
+   (no URIs), and takes format and network from the validator. An address
+   already held by any local contact, or written earlier in the run, is
+   never added again, so attribution stays unambiguous.
+7. Addresses added to an existing contact are never primary, get a fresh
+   row id, and are stamped after the contact's newest address
+   (`addedAddressStamp`), so they never become its payee. Created contacts
+   keep the file's primary flag, ids and timestamps.
+8. The preview lists, above the counts, every address added to an existing
+   contact (under its local name), every rename, the skipped names, and the
+   number of invalid addresses.
+
+**Decisions (Christoph, 2026-12-09, as recommended).** DECIDED: a
+name-only match is skipped and named in the preview, not imported and
+disclosed. DECIDED: `contactType` is never imported, so a file's faucet
+arrives as a standard contact. DECIDED: the item closes on the tests and
+three review passes. Christoph tested the import preview sheet on
+2026-12-09: looks good. Translations for the seven new keys applied the
+same day (de/ja/zh-Hant, `needs_review`, lint clean).
+
+**Review record.** First pass: F1 address-match overwrite and type lock,
+F2 twin, F3 duplicate inserts, F6 fast-clock stamp, F7 warning below the
+fold — fixed; F4, F5 filed. Second pass: name uniqueness (twin replaced by
+skip), duplicate UUIDs, cross-contact addresses, faucet additions, renames,
+file-supplied row ids — fixed. Third pass: preview/apply drift on a store
+change and rename onto a used name — fixed; the rest filed below. Rework
+Ledger lines 2026-12-09.
+
+**Residuals (filed, not fixed)** — backlog Tier 1 Data safety "Metadata
+import residuals" and "Look-alike contact names" (tiers DECIDED 2026-12-09,
+Christoph: both Tier 1, the residuals kept as one entry):
+
+- Annotation contact assignments follow an address match, so a file's
+  annotations can attribute known txids to a trusted contact; the preview
+  gives only a count (pre-existing).
+- `apply` has no rollback: if a fetch or `save()` throws, the pending
+  inserts stay in the main context and a later save can commit a partial
+  import (pre-existing).
+- With `contactType` no longer imported, a file's faucet with no local
+  match arrives as a standard "Faucetto Signetto"; the real faucet syncing
+  in later makes two contacts share an address (signet only).
+- Addresses today's validator rejects are skipped and counted, never
+  imported: regtest `bcrt1…` (no pattern in `detectBitcoinNetwork`) and any
+  older stored shapes. Count rejections on a real mainnet export.
+- Two local rows with the same contact UUID (CloudKit has no unique
+  constraint): the snapshot sorts, `contactsById` keeps the first fetched,
+  so preview and apply could name different rows. Not traced.
+- Look-alike names (Cyrillic letters, trailing punctuation, zero-width
+  characters) pass the name skip, and new contacts appear only as a count.
+  The same gap exists in `PaymentInfoReceivedSheet.createContact`.
+
+**Not verified:** the CloudKit-during-preview path on a device, and the
+desktop build (parked, not built). The sheet itself was tested by
+Christoph on 2026-12-09.
