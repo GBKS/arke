@@ -141,8 +141,8 @@ struct MetadataExportService {
 
         // All contacts travel, including app-provisioned ones (faucet, developer):
         // excluding them would leave dangling contactId references in the
-        // annotations below. The importer's identity matching merges them
-        // instead of duplicating.
+        // annotations below. The importer matches them by UUID or address,
+        // skips a name it already has, and never imports contactType.
         let contacts = try context.fetch(FetchDescriptor<PersistentContact>(sortBy: [SortDescriptor(\.cachedName)])).map { contact in
             ExportedContact(
                 id: contact.id,

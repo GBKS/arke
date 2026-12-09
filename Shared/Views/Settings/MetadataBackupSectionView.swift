@@ -176,7 +176,8 @@ struct MetadataBackupSectionView: View {
 
     private func applyImport(_ preview: MetadataImportPreview) {
         do {
-            let result = try MetadataImportService.apply(file: preview.file, context: modelContext)
+            let result = try MetadataImportService.apply(file: preview.file, context: modelContext,
+                                                         previewedContactPlan: preview.contactPlanSignature)
             importPreview = nil
             importResultMessage = String(localized: "metadata_import_success",
                                          defaultValue: "Imported \(result.createdContacts + result.updatedContacts) contacts, \(result.createdTags) tags, \(result.annotationsApplied) transaction annotations.")
@@ -205,8 +206,60 @@ private struct MetadataImportPreviewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
+            ScrollView {
+                summary
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            HStack(spacing: 12) {
+                Button(L10n.buttonCancel) {
+                    dismiss()
+                }
+
+                Button(String(localized: "metadata_import_confirm", defaultValue: "Import")) {
+                    onConfirm()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .controlSize(.large)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(24)
+        #if os(macOS)
+        .frame(minWidth: 400, maxHeight: 600)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .presentationDetents(preview.addressAdditions.isEmpty && preview.renames.isEmpty ? [.medium] : [.medium, .large])
+        #endif
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 20) {
             Text(String(localized: "metadata_import_preview_title", defaultValue: "Import Preview"))
                 .font(.system(size: 24, design: .serif))
+
+            // Contact warnings come first so they're on screen at the medium
+            // detent, above the Import button
+            if !preview.addressAdditions.isEmpty {
+                contactList(title: String(localized: "metadata_import_added_addresses_title",
+                                          defaultValue: "Adds addresses to existing contacts"),
+                            hint: String(localized: "metadata_import_added_addresses_hint",
+                                         defaultValue: "Check that each address belongs to that contact. Added addresses never replace the one you pay by default."),
+                            entries: preview.addressAdditions)
+            }
+
+            if !preview.renames.isEmpty {
+                renames
+            }
+
+            if !preview.skippedNames.isEmpty {
+                Label(String(localized: "metadata_import_skipped_names",
+                             defaultValue: "Skips \(preview.skippedNames.formatted(.list(type: .and))): you already have a contact with that name.",
+                             comment: "The placeholder is a list of contact names"),
+                      systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
+            }
 
             VStack(alignment: .leading, spacing: 8) {
                 row(label: String(localized: "metadata_import_exported", defaultValue: "Exported",
@@ -246,26 +299,67 @@ private struct MetadataImportPreviewSheet: View {
                     .foregroundColor(.Arke.orange)
             }
 
-            HStack(spacing: 12) {
-                Button(L10n.buttonCancel) {
-                    dismiss()
-                }
-
-                Button(String(localized: "metadata_import_confirm", defaultValue: "Import")) {
-                    onConfirm()
-                }
-                .buttonStyle(.borderedProminent)
+            if preview.rejectedAddresses > 0 {
+                Label(String(localized: "metadata_import_rejected_addresses",
+                             defaultValue: "Skips ^[\(preview.rejectedAddresses) invalid address](inflect: true)."),
+                      systemImage: "info.circle")
+                    .font(.callout)
+                    .foregroundColor(.secondary)
             }
-            .controlSize(.large)
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(24)
-        #if os(macOS)
-        .frame(minWidth: 400)
-        #else
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .presentationDetents([.medium])
-        #endif
+    }
+
+    /// Existing contacts the file renames, so a file can't quietly turn one
+    /// contact into another the user trusts
+    private var renames: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(String(localized: "metadata_import_renames_title", defaultValue: "Renames existing contacts"),
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundColor(.Arke.orange)
+
+            ForEach(preview.renames) { rename in
+                HStack(spacing: 8) {
+                    Text(rename.localName)
+                    Image(systemName: "arrow.right")
+                        .foregroundColor(.secondary)
+                        .accessibilityLabel(String(localized: "metadata_import_renamed_to", defaultValue: "renamed to"))
+                    Text(rename.importedName)
+                        .fontWeight(.medium)
+                }
+                .font(.callout)
+            }
+        }
+    }
+
+    /// Contacts and the addresses the import adds to them, so a file can't
+    /// quietly attach a stranger's address to a trusted contact
+    private func contactList(title: String, hint: String, entries: [MetadataImportAddressAddition]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(title, systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundColor(.Arke.orange)
+
+            Text(hint)
+                .font(.callout)
+                .foregroundColor(.secondary)
+
+            ForEach(entries) { addition in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(addition.contactName)
+                        .font(.body.weight(.medium))
+                    ForEach(Array(addition.destinations.enumerated()), id: \.offset) { _, destination in
+                        HStack(spacing: 8) {
+                            Text(destination.format.displayName)
+                                .foregroundColor(.secondary)
+                            Text(destination.address.shortenedAddress())
+                                .font(.callout.monospaced())
+                        }
+                        .font(.callout)
+                    }
+                }
+            }
+        }
     }
 
     private var isNetworkMismatch: Bool {

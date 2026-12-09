@@ -20921,6 +20921,64 @@
         }
       }
     },
+    "metadata_import_added_addresses_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Prüfe, ob jede Adresse zu diesem Kontakt gehört. Hinzugefügte Adressen ersetzen nie die Adresse, an die du standardmäßig zahlst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check that each address belongs to that contact. Added addresses never replace the one you pay by default."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "各アドレスがその連絡先のものか確認してください。追加されたアドレスが、通常の支払い先アドレスに置き換わることはありません。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "請確認每個地址都屬於該聯絡人。新增的地址絕不會取代你預設付款的地址。"
+          }
+        }
+      }
+    },
+    "metadata_import_added_addresses_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fügt bestehenden Kontakten Adressen hinzu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Adds addresses to existing contacts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "既存の連絡先にアドレスを追加します"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "為現有聯絡人新增地址"
+          }
+        }
+      }
+    },
     "metadata_import_annotations" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -21033,6 +21091,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "聯絡人"
+          }
+        }
+      }
+    },
+    "metadata_import_error_changed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deine Kontakte haben sich geändert, während die Vorschau offen war. Importiere die Datei erneut, um die Änderungen zu prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your contacts changed while the preview was open. Import the file again to review the changes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "プレビューを開いている間に連絡先が変更されました。ファイルをもう一度インポートして、変更内容を確認してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "預覽開啟期間你的聯絡人已有變更。請再次匯入檔案以檢視變更內容。"
           }
         }
       }
@@ -21267,6 +21354,135 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "將套用"
+          }
+        }
+      }
+    },
+    "metadata_import_rejected_addresses" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "Überspringt %lld ungültige Adresse."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "Überspringt %lld ungültige Adressen."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skips ^[%lld invalid address](inflect: true)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無効なアドレス %lld 件をスキップします。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將略過 %lld 個無效地址。"
+          }
+        }
+      }
+    },
+    "metadata_import_renamed_to" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "umbenannt in"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "renamed to"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新しい名前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新命名為"
+          }
+        }
+      }
+    },
+    "metadata_import_renames_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Benennt bestehende Kontakte um"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Renames existing contacts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "既存の連絡先の名前を変更します"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "重新命名現有聯絡人"
+          }
+        }
+      }
+    },
+    "metadata_import_skipped_names" : {
+      "comment" : "The placeholder is a list of contact names",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Überspringt %@: Du hast bereits einen Kontakt mit diesem Namen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skips %@: you already have a contact with that name."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ をスキップします。同じ名前の連絡先がすでにあります。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將略過 %@：你已有同名的聯絡人。"
           }
         }
       }
