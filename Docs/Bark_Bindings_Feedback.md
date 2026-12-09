@@ -632,6 +632,24 @@ those three calls cannot be read again and has to be shown as
 (`unknown(paymentHash:)`), or return the resolved invoice alongside the
 status from the address, LNURL and offer pay calls.
 
+### 2.10 A stuck Lightning send's HTLCs can only leave through bark, and the app cannot reach that path
+
+Read 2026-12-09 at `bark-0.9.0` and bindings v0.28.0 (DerivedData
+checkout). An in-flight Lightning send holds its HTLC output VTXOs as
+`VtxoState::Locked { holder: Action }`. When the payment fails and the
+server will not revoke, the send parks in `Progress::RevocationStuck`;
+`Wallet::allow_lightning_send_to_exit(hash)` opts it into exiting those
+HTLCs once they near expiry. The bindings expose neither that call nor the
+lock holder (`Vtxo` state is a bare `locked`), so the app cannot tell a
+VTXO held by a Lightning send from one held by a round, an offboard, a
+board or a seed recovery. The app's forced move therefore excludes every
+locked VTXO; a user whose server is gone keeps HTLC funds stuck until
+bark's own drive happens to run with the flag set, which nothing can set.
+
+**Ask:** expose `allowLightningSendToExit(paymentHash:)`, and carry the
+lock holder on `Vtxo` (`locked(holder:)` with the action kind and, for a
+Lightning send, its payment hash).
+
 ## Priority 3 — ergonomics and polish
 
 **Server info**
@@ -813,3 +831,4 @@ pattern we're asking you to extend everywhere:
 | 23 | Single-flight `sync_mailbox` (§2.8) | Doubled mailbox work and the "Checkpoint not advanced" error storm |
 | 24 | Payment hash on `LightningSendStatus.unknown` for address, LNURL and offer sends (§2.9) | A "could not confirm this payment" message for a payment that settled during bark-ffi's own state read |
 | 25 | Dust consolidation (added 2026-11-30): when the must-refresh set is under `VTXO_DUST`, pad it with another spendable VTXO instead of failing every round ("vtxo amount must be at least 0.00000330 BTC"); and a scheduled-refresh helper that picks the latest safe height and folds sub-dust coins in. A wallet fed 1–3 sat VTXOs hourly (Bitaxe via Arkpool) accumulates ~720 unspendable inputs a month otherwise. | `RefreshSchedule.plan` in the app: dust rides along with a real VTXO's scheduled refresh; expired dust pulls the smallest real VTXO into the next round (`Features/Scheduled_Refresh.md` §3.11) |
+| 26 | `allowLightningSendToExit(paymentHash:)` and the lock holder on `Vtxo` (§2.10, added 2026-12-09) | Locked VTXOs excluded from the forced move with no way to say what holds them or to exit a stuck Lightning send's HTLCs |

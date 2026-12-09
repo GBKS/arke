@@ -402,3 +402,44 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   input to see `fundable == false` behave. Sibling sites that keep their
   own rate logic and are *not* touched: `ExitProgressionService:170-173`,
   `UnilateralExitListView_iOS:239`.
+
+## 11. Locked VTXOs in a forced move — research for the F2 DECIDE (2026-12-09)
+
+Question (Christoph): include locked VTXOs when the server is unreachable,
+exclude them when it is reachable? Read at `bark-0.9.0`:
+
+- **verified** — `start_exit_for_entire_wallet` takes `UNSPENT_STATES`
+  (Spendable and Locked); the exit progression accepts a never-exited
+  Locked VTXO like a Spendable one (`exit/mod.rs`). Bark itself does not
+  refuse to exit a locked VTXO.
+- **verified** — what holds a lock: a Lightning send holds its HTLC output
+  VTXOs as `Locked { holder: Action }` while the payment is in flight
+  (`lightning/pay.rs`); boards, rounds and offboards lock their inputs;
+  seed recovery stages server-returned VTXOs as Locked and never releases
+  them because they "may be spent" (`actions/mod.rs`
+  `release_action_locks`, `actions/recovery.rs`).
+- **verified** — bark has its own exit path for a stuck Lightning send:
+  `allow_lightning_send_to_exit(hash)` opts the send into exiting its HTLCs
+  once revocation has failed and the HTLC nears expiry
+  (`Progress::RevocationStuck`). It is not in the Swift bindings at
+  v0.28.0 (grep of the DerivedData checkout), and neither is the lock
+  holder, so the app cannot tell which action holds a lock.
+- **derived, not traced in code** — exiting an HTLC VTXO early pays exit
+  fees for coins the server may still claim with the preimage if the
+  payment went through; exiting round inputs whose forfeits were signed
+  risks the server claiming them through the forfeit once the round
+  completed; exiting recovery-staged VTXOs may exit already-spent coins.
+
+Consequence for the proposal: "server unreachable" is the condition under
+which none of these holders can be asked whether the coin is still ours,
+so it is the worst moment to exit them blind, not the best.
+
+PROPOSED: never pass locked VTXOs to the forced move, online or offline.
+Show them as a third line on the card ("Held by a payment in progress,
+n sats — not included"), and file the bindings ask for
+`allow_lightning_send_to_exit` plus the lock holder, so a later change can
+route stuck Lightning HTLCs through bark's own expiry-aware exit.
+
+Not decided (Christoph, 2026-12-09): research and decide when the item is
+tackled; the recommendation above is a starting point, not a ruling. The
+bindings ask is filed as `Bark_Bindings_Feedback.md` §2.10 (ask 26).

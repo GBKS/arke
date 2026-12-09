@@ -90,8 +90,8 @@ committed exit cost estimate change (022606e): the same signet forced move
    `AppRuntime.obtain` gate for the scene and both headless wakes). Phone
    check 1 (cold launch) passed 2026-11-25; **checks 2 and 3 owed** (§7
    there: simulated BGTask, background-fetch launch), then closes.
-3. **Deletion abort after Step 1** — Tier 0, PROPOSED reorder needs
-   Christoph's ruling before it is built
+3. **Deletion abort after Step 1** — Tier 0, reorder DECIDED 2026-12-09,
+   ready to build
    (`Features/Wallet_Deletion_Ghost_Hardening.md` §7).
 
 Closed from the queue 2026-12-02: the paste-fallback / address-header
@@ -99,6 +99,11 @@ item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
 phone look passed 2026-12-04, Done log). Closed 2026-12-05: the device-ID
 keychain read item (`Features/Wallet_Deletion_Ghost_Hardening.md` §11,
 both rulings DECIDED, Done log).
+
+Re-tiered 2026-12-09 (stale-entry check): the Production schema entry
+closed (deployed 2026-10-26; the TestFlight sync check went to Tier 2); the
+stranded-boards entry left Tier 0 (fixed upstream in bark 0.8.0; Tier 2
+look plus a Tier 3 boarding-form cap).
 
 Pre-emption rule: a field event (incident, upstream release, tester report,
 something Christoph hits) goes to the top and the rest shifts down; nothing
@@ -187,9 +192,9 @@ needs a ruling or a sentence of reasoning before it can become work.
   evidence** (found 2026-10-16, pre-existing): `performDeleteWalletData`
   unregisters first, so a CloudKit or keychain throw leaves the wallet
   working with no registration until the next cold launch; another device
-  is then offered the full wipe. PROPOSED fix: move Step 1 after the
-  CloudKit step, before the keychain step; re-anchor the refresh-gate
-  tests' proof. Detail: `Features/Wallet_Deletion_Ghost_Hardening.md` §7.
+  is then offered the full wipe. Fix DECIDED 2026-12-09 (Christoph: "I will
+  go with your recommendation"): move Step 1 after the CloudKit step, before
+  the keychain step; re-anchor the refresh-gate tests' proof. Ready to build. Detail: `Features/Wallet_Deletion_Ghost_Hardening.md` §7.
 - [ ] **`RelayAPIToken` is checked into the repo**: the 64-hex value sits in
   `ArkeMobile/Info.plist:15-16` (tracked, in history since 9c4a5a2) and is
   read at `WalletManager.swift:430`; no xcconfig exists, tracked or not. The
@@ -224,13 +229,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   current picks (DECIDED 2026-11-23). Evidence: `Features/Background_Execution.md` §4.
   **Built, reviewed and simulator-checked 2026-11-25** (`AppRuntime.obtain`;
   `Features/Launch_Init_Deferral.md` §11–§12); waits on the phone check §7.
-- [ ] **Failed boards leave onchain coins stranded on bark 0.7.1** — upstream
-  `f85ca92ac` ships in bark 0.8.0 (bindings v0.26.0), so this becomes a
-  Tier 2 verification once build 26 is on a phone (**derived** from the
-  commit message, not reproduced). Still app-side: pass `ArkInfo.maxVtxoAmount`
-  into `BoardingModalFormView` and refuse client-side (the server rejects
-  above it since `8fab49706`); disable boarding while the server is
-  unreachable (Tier 1 offline list). Evidence: `Features/Board_And_Offboard.md`.
 
 
 ## Tier 1 — What users hit every day
@@ -300,6 +298,8 @@ needs a ruling or a sentence of reasoning before it can become work.
   exiting a VTXO committed to an HTLC is correct. Options: exit `.locked`
   too, or show them as a third line. Found by the fault-class pass
   2026-11-23 (`Features/Exit_Cost_Estimate.md` §8, F2).
+  Research 2026-12-09 (§11) recorded; the decision waits until this item
+  is tackled (Christoph, 2026-12-09). Bindings ask filed (feedback ask 26).
 - [ ] **Notification taps go nowhere, and a cold-start tap on the exit
   check-in is dropped** (DECIDED 2026-11-23, Christoph: "Yes"; built,
   reviewed and committed the same day): `AppDelegate_iOS.userNotificationCenter(_:didReceive:)`
@@ -403,14 +403,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   there and decide what the error path shows. `Development/Contract_Audit_2026_11.md` A.4.
 
 ### Multi-device (guiding doc: `Architecture/Multi_Device_Design.md`)
-
-- [ ] **CloudKit Production schema was never deployed — no TestFlight build
-  has ever synced a SwiftData row** (found 2026-10-26 in the Console:
-  Production holds only `Users`, Development every `CD_` type). Remedy:
-  Christoph deploys once ("Deploy Schema Changes…"), then watches for
-  duplicate default tags / contacts as his TestFlight devices merge; the
-  Tier 2 two-device checklist needs one TestFlight run after. Consequences
-  and the process fix: `Architecture/CloudKit_Realtime_Sync.md` "Production schema".
 
 Status: explicit device linking scope pass DECIDED 2026-11-13
 (`Features/Device_Linking.md`): state model, five flows, order of work. It
@@ -625,6 +617,12 @@ names the fix it verifies; the write-ups are in the Done log.
 
 ### Two-device
 
+- [ ] **Two devices sync SwiftData rows on a TestFlight build** (split
+  2026-12-09 from the closed "Production schema was never deployed" entry):
+  the schema went to Production 2026-10-26; no TestFlight run has confirmed
+  rows arrive on a second device, or watched for duplicate default tags and
+  contacts as devices merge. `Architecture/CloudKit_Realtime_Sync.md`
+  "Production schema".
 - [ ] **Backup import rolled back for a server mismatch leaves the FFI handle
   open on an unlinked database** (`WalletManager.importWalletWithBackup`
   → `BarkErrorArke.backupBelongsToAnotherServer`; same shape as the older
@@ -759,6 +757,11 @@ names the fix it verifies; the write-ups are in the Done log.
 
 ### Other on-device looks
 
+- [ ] **A failed board no longer strands onchain coins** (moved from Tier 0
+  2026-12-09): upstream `f85ca92ac` shipped in bark 0.8.0 (bindings v0.26.0)
+  and the app has run 0.9.0 since build 28; the fix is **derived** from the
+  commit message, never reproduced. Look when a board fails in the field.
+  `Features/Board_And_Offboard.md`.
 - [ ] **Fiat**: X-Ray "Exchange Rates" section on a wallet install (currency
   count, file time, last checked, last result — the simulator has no wallet);
   German separator on the keypad key and in the partial display.
@@ -940,6 +943,13 @@ log).
 
 ### Balance, board / offboard
 
+- [ ] **Boarding form ignores the server's `maxVtxoAmount`** (split
+  2026-12-09 from the Tier 0 stranded-boards entry): `BoardingModalFormView`
+  does not read `ArkInfo.maxVtxoAmount` (only `ReceiveViewModel` does), so
+  an oversized board is left to the server to reject (it has since
+  `8fab49706`). Since bark 0.8.0 a rejection no longer strands coins, so this
+  is form polish: refuse client-side with the limit shown.
+  `Features/Board_And_Offboard.md`.
 - [ ] **VoiceOver hears nothing about the running launch load** (filed
   2026-10-13 from the load-wave item): the activity screen's balance
   element has a label and value but no "updating" state while

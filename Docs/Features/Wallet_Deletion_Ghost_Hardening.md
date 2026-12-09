@@ -443,6 +443,12 @@ Also seen, recorded rather than fixed:
 - KVS removals are handed to `synchronize()`; whether they reach iCloud when
   the app is killed right after the deletion is the same reliance as before.
 
+**Ruling 2026-12-09:** the reorder above is DECIDED (Christoph: "I will go
+with your recommendation"). Current code re-read the same day: Step 1 still
+runs first in `performDeleteWalletData`, nothing after Step 1 can throw on a
+local-only delete, and on a full wipe the CloudKit step deletes every row
+anyway. Not built yet.
+
 ### 7.1 Backlog entry text for the abort-after-Step-1 residual (moved 2026-11-10)
 
 Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, relocation only; the open entry is now a stub pointing here).

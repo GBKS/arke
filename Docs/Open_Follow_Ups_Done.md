@@ -11,6 +11,17 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-09
+- [x] **CloudKit Production schema was never deployed — no TestFlight build
+  has ever synced a SwiftData row** (found 2026-10-26 in the Console:
+  Production holds only `Users`, Development every `CD_` type). Remedy:
+  Christoph deploys once ("Deploy Schema Changes…"), then watches for
+  duplicate default tags / contacts as his TestFlight devices merge; the
+  Tier 2 two-device checklist needs one TestFlight run after. Consequences
+  and the process fix: `Architecture/CloudKit_Realtime_Sync.md` "Production schema".
+  Closed 2026-12-09 as stale: the first deploy happened 2026-10-26 (four
+  `ArkBalanceModel` fields, Builds table row 26; CLAUDE.md records the same
+  date). The one remaining check, two devices syncing on a TestFlight build,
+  moved to Tier 2 Two-device.
 - [x] **Metadata import attaches addresses to existing contacts by name**
   (moved up from Tier 1 2026-10-09: a foreign file can set the default payee
   of a trusted contact, which misdirects funds). `MetadataImportService.swift`
