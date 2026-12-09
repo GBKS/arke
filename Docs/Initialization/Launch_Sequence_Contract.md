@@ -329,9 +329,12 @@ unstructured task with no cancellation point, and a visible wait before
 committing is simpler than a pause, a resume and a timeout after. Inside
 the cleanup service the fallible CloudKit row deletion runs before the
 infallible KVS/backup writes, with a context rollback on failure, so every
-failure before the seed step leaves a working wallet (minus this device's
-registration: `unregisterCurrentDevice` has already run and is not rolled
-back; a retry or the next registration repeats it); a failure in the
+failure before the seed step leaves a working wallet, this device's
+registration included: `unregisterCurrentDevice` runs after the CloudKit
+step and before the keychain step (DECIDED 2026-12-09,
+`Features/Wallet_Deletion_Ghost_Hardening.md` §12), so on a full wipe only
+a keychain failure follows it and on a local-only delete nothing fallible
+does; a failure in the
 manager's local teardown after the cleanup returned logs, clears the local
 evidence, marks the leftover directory stale (`SecurityService`; the next
 create or import removes it, since bark refuses to open a database for a
@@ -520,7 +523,9 @@ escape hatch presented as a routine option is its own hazard. Also fixed here: `
 only inside `if let registration`, so a device whose row hadn't imported (fresh
 adopt) or had already been deduped left a permanent ghost that each reinstall
 re-wrote. (d) **This device's mirror entry is cleared before any step that
-can fail.** `unregisterCurrentDevice` and `unlinkDevice` remove the KVS
+can fail** inside `unregisterCurrentDevice` and `unlinkDevice`; the deletion
+itself unregisters only after its fallible CloudKit step (rule 17), so an
+aborted wipe leaves this device's evidence in place. Both functions remove the KVS
 entries first and only then touch the row (one gap: in
 `unregisterCurrentDevice` the device-ID read can still throw ahead of the
 clear, audit 2026-11-12); a retained row is reported as a
@@ -549,7 +554,7 @@ Enforced: `DeviceRegistrationService.swift`
 still built by the views themselves, without the 30-day filter).
 Test: `OtherDeviceReportTests`, `FullWipeOverrideTests`,
 `OverrideAvailabilityTests`, `MirrorKeySelectionTests`, `UnlinkVerdictTests`,
-`DeletionAssessmentOrchestrationTests` (Step 1 record, non-fatal). The
+`DeletionAssessmentOrchestrationTests` (Step 1 record, non-fatal; a CloudKit throw never reaches Step 1). The
 clear-first ordering and the in-task skip are traced by hand, not tested.
 
 **25. Store and file writes on background-reachable paths hold a task assertion; `App.init()` does no filesystem probing.**

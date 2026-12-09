@@ -447,7 +447,7 @@ Also seen, recorded rather than fixed:
 with your recommendation"). Current code re-read the same day: Step 1 still
 runs first in `performDeleteWalletData`, nothing after Step 1 can throw on a
 local-only delete, and on a full wipe the CloudKit step deletes every row
-anyway. Not built yet.
+anyway. Built, reviewed and device-checked 2026-12-09 (§12); closed.
 
 ### 7.1 Backlog entry text for the abort-after-Step-1 residual (moved 2026-11-10)
 
@@ -672,3 +672,157 @@ itself on a device (nothing can induce it), the desktop build; under the
 fault the delete screen is the pre-existing "couldn't be checked" screen
 and Linked Devices its pre-existing empty list, so nothing new is on
 screen.
+
+## 12. Unregister after the CloudKit step (2026-12-09)
+
+**Status: DONE 2026-12-09.** Built and reviewed the same day; the
+two-phone device check below passed (Christoph, 2026-12-09).
+
+**Item.** Tier 0 "Deletion abort after Step 1 strips this device's own
+blocker evidence" (§7, filed 2026-10-16). Reorder DECIDED 2026-12-09.
+
+**Claims the build rests on (re-read 2026-12-09).**
+- **Verified (read):** Step 1 ran first in `performDeleteWalletData`; the
+  only fallible step after Step 2 is the keychain delete, full wipe only,
+  so a local-only delete has nothing fallible after Step 1.
+  `deleteDeviceRegistrations` deletes every row, this device's included,
+  and `deleteCloudKitData` commits with one `save()`; a throw is rolled back
+  by the caller. `removeMirrorEntries` works across hashes (it filters every
+  KVS key by the `.<deviceId>` suffix) and needs no hash.
+- **Verified (read):** `liveUnlinkVerdict` returns `.none` while
+  `registrationSuspended` is set, and both `deleteWalletData` callers
+  (`DeleteWalletSettingView.deleteWallet`, shared with desktop, and
+  `LaunchCheckView.remove`) set it for the whole call. New dependency: on a
+  full wipe this device's row now disappears in Step 2, before Step 1 resets
+  `ownRowWasPresent`; only the flag stops a `loadRegisteredDevices` in that
+  window from rerouting as a live unlink.
+- **Derived:** on a full wipe Step 1 now fetches after Step 2's committed
+  save, finds no row and reports `.complete(rowExisted: false)`, with the
+  mirror cleared even when the KVS hash was unreadable (the clear is
+  cross-hash). The `.rowRetained` → `.complete` upgrade (review finding 3 of
+  2026-10-16) assumed Step 2's save committed Step 1's pending delete; that
+  premise is gone, so the upgrade is removed. A `.rowRetained` after Step 2
+  would now mean a row that really is still there, and the record says so.
+
+**Change.** `WalletDataCleanupService.performDeleteWalletData`: the Step 1
+block moves from the top to between Step 2 and Step 3, and the upgrade goes.
+`DeletionStep` is renumbered to the new execution order (`unregisteringDevice`
+= 11, after `deletingCloudHash`); raw values feed only the progress bar,
+nothing persists them. A test seam `cloudKitDataDeleter` wraps
+`deleteCloudKitData`. DEBUG only: the launch argument `-failCloudKitDeletion`
+throws inside `deleteCloudKitData` right before its save, after every row
+delete is queued, so the caller's rollback runs as on a real save failure.
+
+**Tests** (`DeletionAssessmentOrchestrationTests`). The scope-abort and both
+refresh-gate tests used to prove "nothing destructive reached" by the
+absence of a `noModelContext` error from a context-less service. Re-anchored:
+the service gets an in-memory context, both destructive seams record calls,
+and each test asserts neither ran. The CloudKit seam always throws, so a
+regressed pre-check stops at Step 2 rather than reaching the host's real KVS
+and keychain (review F1). New: `cloudKitFailureLeavesRegistrationIntact`, a
+full wipe whose CloudKit step throws: the error reaches the caller and the
+unregister seam never ran. Not tested: the success path's order (Step 2 →
+Step 1 → Step 3) — a successful full wipe in the test host would delete the
+host's real KVS hash, network config, backups and keychain item; traced by
+hand.
+
+**Sweep.**
+
+| Site | Verdict |
+|---|---|
+| `DeleteWalletSettingView.deleteWallet`, phase-1 catch | covered: returns to the info screen; the registration is now intact on a CloudKit throw |
+| Desktop deletion | covered: `ArkeDesktop` `SettingsView` shows the shared `DeleteWalletSettingView`; no separate path |
+| `LaunchCheckView.remove` | covered: local-only; Step 1 is still the first destructive act there |
+| `unregisterCurrentDevice` callers | covered: the cleanup service is the only one |
+| `unlinkDevice` (§3.4; delete screen's blocker rows, Linked Devices both targets, `unlinkAllOtherDevices`, takeover) | exempt: a separate action on another device's ID, never inside a deletion; its own clear-first order is unchanged |
+| `liveUnlinkVerdict` / `loadRegisteredDevices` | covered by the deletion flag (above) |
+| "new device linked" notice in `loadRegisteredDevices` | exempt: already skips while `registrationSuspended` |
+| `refresh()`, seeding funnels, `registerCurrentDevice` (flag readers) | exempt: the flag's lifetime is unchanged |
+| `clearDeviceRegistrationsFromKVStore` | covered: runs before Step 1 now; Step 1 still clears this device's entries under every hash |
+| Progress bar (three confirmation views) | exempt, cosmetic: a local-only delete now opens at 11/14 instead of 1/14 (review F5); left as is, DECIDED 2026-12-09 |
+| Contract rules 17 and 24(d), `Wallet_Deletion_Partial_Failure.md` §4 table, §7 here, backlog | updated in the same change |
+
+**Review record (`fault-class-reviewer`, 2026-12-09, working-tree diff).**
+No production defect. F1 PLAUSIBLE class 1 (tests): the in-memory context
+removed the no-context safety net, so a regressed pre-check would have run
+the real KVS, backup and keychain deletes in the test host — fixed, the
+CloudKit seam is a tripwire. F2 CONFIRMED class 5: the code cited this
+section before it existed — written. F3 CONFIRMED class 5: rule 17 ("minus
+this device's registration") and rule 24(d) no longer matched the code —
+updated. F4 CONFIRMED class 5, pre-existing: a test comment said a local-only
+run touches no store; it writes the host's UserDefaults — corrected. F5
+cosmetic, progress jump — accepted. Classes 2, 3, 4 sound for production.
+
+**Verified.** Diagnostics clean on both files; scoped suites green on the
+`Arke Tests` simulator before the review (33 tests in 5 suites, the new test
+included; it also showed `TaskDeduplicationManager` rethrows the original
+error). After the review fixes: `BuildProject` green; full mobile suite
+green on `Arke Tests` (868 tests in 116 suites, 2026-12-09), whose log also
+shows that simulator has no iCloud account (`CKAccountStatusNoAccount`).
+**Not verified:** the device check below; the success-path order (no
+test, traced only); `ModelContext.rollback()` restoring the queued
+`DeviceRegistration` deletes is a 2026-10-15 docs claim that the device
+check exercises for the first time with the injection; the desktop build
+(parked).
+
+**Device check (PROPOSED, owed).** Two iPhones, A and B, signed into the
+same iCloud account, holding a **throwaway signet wallet** — if the
+injection is not active (Release build, argument missing or unticked) the
+slide in step 4 runs a real full wipe and deletes that account's seed.
+Debug builds from Xcode, A attached with the console open. A full wipe is
+offered on A only when A sees no other device, so B links *after* the
+aborted wipe and *before* A relaunches (a cold launch re-registers A and
+would hide the old bug).
+
+*Setup*
+1. Scheme **Arke mobile** → Edit Scheme… → Run → Info: Build Configuration
+   **Debug**. Arguments → Arguments Passed On Launch → add
+   `-failCloudKitDeletion`, ticked. (The scheme file shows in the diff;
+   untick it afterwards, don't commit it.)
+2. A holds the wallet alone. If B is linked: on B, Settings → Delete wallet
+   → Continue → **Delete from This Device**; wait until A's Settings →
+   Delete wallet shows "This permanently deletes your wallet from this
+   device and from iCloud…" (the last-device copy, no device rows).
+3. Run A from Xcode with the argument.
+
+*Aborted wipe on A*
+4. Settings → Delete wallet → Continue → complete the backup-file export step → confirm the two words → sheet "Delete Permanently?" → tick
+   "I have my recovery phrase written down…" → **Slide to Delete**.
+5. Expect on screen: back on the Delete wallet info screen with
+   "Failed to save deletion changes: Injected CloudKit failure
+   (-failCloudKitDeletion)"; leave the screen, the wallet still shows its
+   balance and history and a refresh completes.
+6. Expect in A's console, in order: `📊 … Progress: Deleting Transactions`
+   … `Deleting User Profile`; `🧪 [WalletCleanup] -failCloudKitDeletion is
+   set — failing the CloudKit save`; `❌ … Failed to save deletions`;
+   `❌ … CloudKit deletion failed, context rolled back`; `🛑
+   [DeleteWalletSettingView] Deletion aborted before the seed step, wallet
+   intact`. Must **not** appear: `Progress: Unregistering Device`,
+   `Unregistered current device`, `✅ … Device unregistered`,
+   `Progress: Deleting Keychain`. (Under the old order the first two came
+   before any CloudKit line.)
+
+*B sees A (A not relaunched)*
+7. On B: launch; the link screen ("You removed this wallet from this device
+   on …" if B was removed in step 2) → **Link This Device**; wait for the
+   wallet. A may post "New device linked".
+8. On B, Settings → Delete wallet: intro "The wallet stays on the account
+   for the devices below.", A listed with a "Last seen" date and "I no
+   longer have this device"; **no** "Delete from the account anyway…",
+   and Continue leads to **Delete from This Device**, never Delete
+   Everything. Back out without deleting.
+9. On B and on A, Settings → Linked devices: both phones, A primary.
+
+*A after relaunch*
+10. Untick the argument, stop and re-run A. It opens straight into the
+    wallet (no link screen, no "This device was the primary device"
+    copy); Linked devices still shows one row for A, primary, and B.
+
+**Result 2026-12-09 (Christoph, two phones, signet): all steps passed as
+written**, including step 6 (no unregister line) and step 8 (B offered no
+full wipe).
+
+Pass = 5, 6, 8, 9, 10 as written. The decisive ones are 6 (no unregister
+line) and 8 (B gets no full wipe). Cleanup afterwards is optional; a real
+full wipe of the throwaway wallet from A (argument unticked) after
+unlinking B is a fine end state.
