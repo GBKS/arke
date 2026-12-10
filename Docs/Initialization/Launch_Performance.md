@@ -78,3 +78,29 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   own esplora sync at open, Step 2's, and the two Step 3 history rounds.
   (The Tier 4 concurrency line "Daemon auto-start on `Wallet.open()` (bark
   0.7.0)" said the same thing and was merged here 2026-10-19.)
+
+## 3. Baseline after the launch init deferral (2026-12-10)
+
+Unattached cold launch from the icon, Console.app, iPhone 17 (device A of
+the 2026-12-09 deletion check), Debug build of the tree at `03a3e08`,
+signet wallet with a short history — so the total is not comparable to the
+mainnet numbers in §1, only the pre-network part is:
+
+```
+🏗️ App runtime built (reason: scene, prewarmed: false, appState: inactive, build 0.02s, 0.12s after launch anchor)
+⏱️ Wallet ready (success: true, prewarmed: false) 7.27s after launch anchor
+```
+
+The runtime (container, `WalletManager`, bark object) now costs 0.02 s and
+exists 0.12 s after the launch anchor, after scene connection
+(`Features/Launch_Init_Deferral.md` §2.2). On the attached run of
+2026-11-25 the same fields read 0.02 s and the known debugger gap. This is
+the number later launch changes compare against; the "half a second"
+rule in that plan's §7 applies to these two fields, not to the total,
+which the two esplora syncs in §1 dominate.
+
+One reading from the secondary (iPhone 11 Pro, device B) the same day:
+`build 0.19s`, but on a launch iOS had started itself for a BGTask
+(`reason: backgroundTask, appState: background`), recorded in
+`Features/Launch_Init_Deferral.md` §13; its 27.88 s `Wallet ready` is the
+read-only path after a background launch and is not a baseline.

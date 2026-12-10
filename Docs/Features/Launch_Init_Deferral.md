@@ -4,8 +4,12 @@
 2). Plan-stage claims audit the same day, ten findings folded in (§10).
 **BUILT 2026-11-25** (§11): step 0 showed the assumed SwiftUI claim false
 and the application-state guard built in for that case held; ownership
-suite green; adversarial pass in §12. Waits on the device check (§7) before
-it is recorded as done.
+suite green; adversarial pass in §12. Device checks: 1 passed on the phone
+2026-11-25, 2 passed on the phone 2026-12-10, 3 run on the simulator
+2026-12-10 (reading 3a; §13 — Xcode 26 has no background-fetch launch
+option, so the phone cold background launch is a soak item with check 4).
+**DONE 2026-12-10** (DECIDED, Christoph: "do it"); backlog entries moved
+to the Done log; the phone's cold background launch rides with check 4.
 
 The widest 0xdead10cc signature on record is `Arke_mobile.init` building
 the CloudKit `ModelContainer`, `WalletManager` and `BarkWalletFFI` on a
@@ -390,7 +394,10 @@ assertion is held (a system kill is only visible in Organizer).
    then a real BGTask wake) cannot be forced; its runtime line would read
    `reason: backgroundTask` and is a soak item.
 3. **Background-fetch launch** on the phone via the scheme option
-   ("Launch due to a background fetch event"), two readings:
+   ("Launch due to a background fetch event"), two readings
+   (**wrong premise, found 2026-12-10:** Xcode 26's Run → Options tab no
+   longer has that option although `fetch` is declared in
+   `UIBackgroundModes`; run on the simulator instead, §13):
    3a. no runtime line, and the `App root onAppear while in the background
    state` line instead; then bring the app to the foreground: the
    `reason: scene` line with `appState: active`, the `build …s` field (F3:
@@ -556,3 +563,117 @@ The audit did not verify: C3, C8 and the crash-report transcriptions; C9
 commit; the body of `mnemonicKeychainStatus()`; whether a
 `content-available` push launch or Xcode's background-fetch option
 connects a scene.
+
+## 13. Device check results (2026-12-10)
+
+**Check 2, phone (Christoph):** passed as written — `⏰ Woke via
+BGAppRefreshTask (cash.arke.refresh)`, `✅ BGAppRefreshTask relay auth pass
+complete`, no new `🏗️` line.
+
+**Check 3, simulator** (`iPhone 17e` wallet simulator, Debug build of
+`03a3e08`'s tree, run by the assistant with Christoph's OK). The phone has
+no way to force a cold background launch: Xcode 26 dropped the scheme
+option §7 relied on, the relay's wake push is scheduled by authorization
+expiry and its admin API is read-only, and the BGTask simulation needs a
+running process. `xcrun simctl push` with the wake payload from
+`SWIFT_AUTH_WAKE_SPEC.md` gives the cold launch itself:
+
+1. Foreground launch first, as a control: `🏗️ App runtime built (reason:
+   scene, prewarmed: false, appState: inactive, build 0.09s, 0.24s after
+   launch anchor)`, `⏱️ Wallet ready … 6.10s after launch anchor`.
+2. `simctl terminate`, then the push. `simctl` reports "Notification has no
+   user visible content" and launches the app anyway (the build-record
+   finding, §11); `didReceiveRemoteNotification` is **not** delivered, so
+   the `wakePush` reason cannot be exercised on the simulator. Log of the
+   new process (pid 13677): `✅ Registered BGTask handler`, then `App root
+   onAppear while in the background state - not building the runtime`, and
+   nothing else from the app — **reading 3a**, a launch nobody asked for
+   built nothing.
+3. `simctl launch` 54 s later (same pid): `🏗️ App runtime built (reason:
+   scene, prewarmed: false, appState: active, build 0.05s, 53.93s after
+   launch anchor)`, `✅ Wallet opened successfully`, refresh #1 complete,
+   `⏱️ Wallet ready (success: true)`; screenshot of the balance card and
+   history in `~/workspace/Arke-sessions/screenshots/2026-12-10/`.
+
+Verified by this run: the background-state guard on a real cold background
+launch, and the foreground build in the same process afterwards. **Not
+verified:** reading 3b (`reason: backgroundTask` / `wakePush` on a cold
+launch) anywhere, and the phone's own cold background launch; both are
+what the soak (check 4, next Organizer pull) and the `/insights/v1/summary`
+`refreshes_after_wake` counter answer. The unattached phone timing baseline
+is still owed; the simulator numbers above are not it.
+
+**Close-out DECIDED 2026-12-10** (Christoph: "do it"): the item is done on
+checks 1–3 as run; the phone cold background launch is folded into check
+4; the Tier 0 and Tier 4 entries moved to the Done log together. The
+alternative, "Wait for the executable to be launched" on the phone until
+iOS launches Arké in the background on its own, was not taken.
+
+### 13.1 Unattached phone readings (2026-12-10, Christoph, Console.app)
+
+**A, iPhone 17, primary, launched from the icon** — the timing baseline,
+recorded in `Initialization/Launch_Performance.md` §3:
+
+```
+🏗️ App runtime built (reason: scene, prewarmed: false, appState: inactive, build 0.02s, 0.12s after launch anchor)
+⏱️ Wallet ready (success: true, prewarmed: false) 7.27s after launch anchor
+```
+
+**B, iPhone 11 Pro, secondary** — not the launch Christoph made:
+
+```
+🏗️ App runtime built (reason: backgroundTask, prewarmed: false, appState: background, build 0.19s, 1.25s after launch anchor)
+⏱️ Wallet ready (success: true, prewarmed: false) 27.88s after launch anchor
+```
+
+Completed from B's log archive (`log collect`, read the same afternoon;
+device logs redact private fields, every line below is public):
+
+| Time | pid | Event |
+|---|---|---|
+| 13:45:22 | 1032 | old build terminated by `installcoordinationd` (the Xcode install) |
+| 13:45:42 | 1299 | Xcode run: `reason: scene`, `inactive`, build 0.07 s; wallet ready 18.3 s; ended 13:48:59 (Xcode stop) |
+| 13:49:12.30 | — | `SpringBoard: OpenApplication(sceneID:GBKS.Arke-…) ForRequester(dasd.87)`, `Scene activated` 13:49:12.32 |
+| 13:49:15.03 | 1305 | `⏰ Woke via BGAppRefreshTask (cash.arke.refresh)` |
+| 13:49:15.09 | 1305 | `App root onAppear while in the background state - not building the runtime` |
+| 13:49:15.31 | 1305 | `🏗️ App runtime built (reason: backgroundTask, … appState: background, build 0.19s, 1.25s after launch anchor)` |
+| 13:49:15.35 | 1305 | `✅ BGAppRefreshTask relay auth pass complete (outcome: nothingToDo, 0.27s)` |
+| 13:49:41.39 | 1305 | FrontBoard: visibility Foreground (Christoph's tap) |
+| 13:49:41.93 | 1305 | launch verdict `walletActiveElsewhere` → read-only; `⏱️ Wallet ready … 27.88s after launch anchor`; **no second `🏗️` line** |
+| 13:54:43 | 1305 | backgrounded; the app's own background tasks begin and end within ms; last app line 13:54:45 |
+| 13:55:11 | 1305 | RunningBoard: assertions expire soon; iOS defers CoreData's CloudKit export ("aborted because it was deferred by the system") |
+| 13:55:18.18 | 1305 | CoreData re-submits: assertion `com.apple.coredata.cloudkit.activity.import.…` plus "Shared Background Assertion 8" taken in the same instant |
+| 13:55:20.30 | 1305 | both assertions "did invalidate due to timeout" |
+| 13:55:20.48 | 1305 | **killed**: `Timed-out waiting for process … to invalidate assertion … 'Shared Background Assertion 8'` (and the import one), `reportType:None` |
+| 13:58:02 | 1319 | fresh scene launch, `inactive`, build 0.07 s, wallet ready 0.80 s |
+
+What this settles:
+- **Reading 3b on a phone, verified.** iOS launched Arké cold for the
+  BGTask (requester `dasd`), the root view appeared in the background and
+  built nothing, the handler built the runtime inside its window in 0.19 s
+  on an iPhone 11 Pro, the pass completed, and the same process served the
+  foreground tap 26 s later without a second build.
+- **A BGTask launch connects a scene** (`Scene activated` precedes the
+  app's first line) — the question the plan-stage audit (§10) left open;
+  the background-state guard is what keeps that scene from building.
+- **The kill at 13:55:20 is not this item's signature.** It came six
+  minutes later, after a foreground session, 37 s into a backgrounding,
+  from CoreData+CloudKit mirroring work re-submitted after the window had
+  closed (**derived**: task names are redacted; nothing of the app's was
+  active and the two assertions appeared together with the import). It is
+  the parent Tier 0 entry's "CloudKit mid-commit" shape, and it carries
+  `reportType:None`: **no crash report is written for it, so the Organizer
+  feed never sees this kind of kill.** The soak (check 4) therefore needs a
+  second source — the relay's `/insights/v1/summary` counters and device
+  log archives like this one — and the parent entry's "eleven reports" is
+  a floor. Recorded on the parent entry 2026-12-10.
+- `build 0.19s` on the slowest hardware in use: the placeholder flash after
+  a background-launched process is foregrounded stays under a fifth of a
+  second. The 27.88 s `Wallet ready` is the read-only startup on the tap,
+  0.5 s after foregrounding; the rest is the interval before the tap.
+
+**Not verified:** the `wakePush` reason on a cold launch (no on-demand
+push exists; the relay counter is the source); the unredacted name behind
+"Shared Background Assertion 8" (a Debug run attached to Xcode at the
+moment of a late CloudKit re-submission would show it).
+
