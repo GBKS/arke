@@ -84,12 +84,6 @@ committed exit cost estimate change (022606e): the same signet forced move
    DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. Committed
    022606e + d1f61d2 2026-11-24/25; **waits on the signet forced move
    device check**, then closes.
-2. **Defer the store, CloudKit and bark setup out of `Arke_mobile.init`** —
-   Tier 0, the widest 0xdead10cc signature (six of eleven kills). DECIDED,
-   committed dd3f56b 2026-11-29: `Features/Launch_Init_Deferral.md` (one
-   `AppRuntime.obtain` gate for the scene and both headless wakes). Phone
-   check 1 (cold launch) passed 2026-11-25; **checks 2 and 3 owed** (§7
-   there: simulated BGTask, background-fetch launch), then closes.
 
 Closed from the queue 2026-12-02: the paste-fallback / address-header
 item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
@@ -97,7 +91,9 @@ phone look passed 2026-12-04, Done log). Closed 2026-12-05: the device-ID
 keychain read item (`Features/Wallet_Deletion_Ghost_Hardening.md` §11,
 both rulings DECIDED, Done log). Closed 2026-12-09: the deletion
 abort-after-Step-1 item (same plan §12; built, reviewed, two-phone check
-passed the same day, Done log).
+passed the same day, Done log). Closed 2026-12-10: the launch init
+deferral (`Features/Launch_Init_Deferral.md` §13; phone check 2, simulator
+check 3, soak with the next Organizer pull; Done log, with its Tier 4 twin).
 
 Re-tiered 2026-12-09 (stale-entry check): the Production schema entry
 closed (deployed 2026-10-26; the TestFlight sync check went to Tier 2); the
@@ -209,18 +205,12 @@ needs a ruling or a sentence of reasoning before it can become work.
   `unregisterCurrentDevice`, `refreshTransactionsAfterWrite`,
   `TransactionService.processSingleMovement`. Evidence:
   `Features/Background_Execution.md` §4, 2026-11-02 and 2026-11-21/23 blocks.
-- [ ] **`Arke_mobile.init` does the full store, CloudKit and bark setup on
-  system-initiated launches** — six of the eleven 0xdead10cc kills came
-  0.8–2.2 s after a launch with role "unknown" (prewarm or push), thread 0
-  still in `SwiftDataHelper.createModelContainer` or `BarkWalletFFI.init`
-  while CoreData's CloudKit migrator held the store; the widest signature
-  (four devices, latest 2026-11-21) is this shape. PROPOSED fix direction:
-  defer the container and `WalletManager` construction to first scene
-  activation. Holding a task assertion across the init is ruled out: the
-  initializer runs before `UIApplicationMain`. Left in Tier 0 behind the
-  current picks (DECIDED 2026-11-23). Evidence: `Features/Background_Execution.md` §4.
-  **Built, reviewed and simulator-checked 2026-11-25** (`AppRuntime.obtain`;
-  `Features/Launch_Init_Deferral.md` §11–§12); waits on the phone check §7.
+  2026-12-10, secondary iPhone 11 Pro log archive: a kill 37 s into a
+  backgrounding for CoreData's re-submitted CloudKit import/export
+  assertions, `reportType:None` — **these kills write no crash report, so
+  the Organizer count is a floor**; relay counters and `log collect`
+  archives are the other sources (`Features/Launch_Init_Deferral.md` §13.1).
+
 
 
 ## Tier 1 — What users hit every day
@@ -1533,10 +1523,13 @@ v0.26.0 / bark 0.8.0 since 2026-10-25). Migration guides in `Migrations/`.
 - [ ] **~600 lines of `CoreData: error` on first launch after reinstall**: the
   App Group `Library/Application Support` directory doesn't exist yet; create
   it before building the container (that launch took 13.8s).
-- [ ] **A background launch still builds the whole app**: `App.init()`
-  constructs `WalletManager` → `BarkWalletFFI` and the CloudKit container
-  before anything knows whether the launch is UI or a wake. Direction: lazy
-  wallet/FFI construction; revisit with Background Execution Phase 2.
+- [ ] **No debug log export on a secondary device** (found 2026-12-10 while
+  collecting B's background-launch lines): `WalletView_iOS` hides the whole
+  Data screen behind `!manager.isReadOnlyMode`, and `DebugLogExportButton_iOS`
+  lives only there. A secondary is the device whose background launches
+  and read-only startup most need diagnosing, and it cannot hand over its
+  logs. Direction: show the export (and only it) in read-only mode, or move
+  it to Settings. Tier 4 pending re-tier.
 - [ ] **Background Execution Phase 2**: mailbox push wake → full background
   pass. Relay stays dumb except the auth-expiry wake. Also carries
   "notifications on onchain deposits" from Reminders ("payment notification

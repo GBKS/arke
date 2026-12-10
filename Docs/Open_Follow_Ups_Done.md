@@ -10,6 +10,31 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-10
+- [x] **`Arke_mobile.init` does the full store, CloudKit and bark setup on
+  system-initiated launches** — six of the eleven 0xdead10cc kills came
+  0.8–2.2 s after a launch with role "unknown" (prewarm or push), thread 0
+  still in `SwiftDataHelper.createModelContainer` or `BarkWalletFFI.init`
+  while CoreData's CloudKit migrator held the store; the widest signature
+  (four devices, latest 2026-11-21) is this shape. PROPOSED fix direction:
+  defer the container and `WalletManager` construction to first scene
+  activation. Holding a task assertion across the init is ruled out: the
+  initializer runs before `UIApplicationMain`. Left in Tier 0 behind the
+  current picks (DECIDED 2026-11-23). Evidence: `Features/Background_Execution.md` §4.
+  **Built, reviewed and simulator-checked 2026-11-25** (`AppRuntime.obtain`;
+  `Features/Launch_Init_Deferral.md` §11–§12); waits on the phone check §7.
+  Closed 2026-12-10 (DECIDED, Christoph: "do it"): check 1 on the phone
+  2026-11-25, check 2 on the phone 2026-12-10, check 3 on the simulator
+  2026-12-10 (reading 3a; Xcode 26 has no background-fetch launch option);
+  the phone's own cold background launch is the soak item with the next
+  Organizer pull. `Features/Launch_Init_Deferral.md` §13.
+- [x] **A background launch still builds the whole app**: `App.init()`
+  constructs `WalletManager` → `BarkWalletFFI` and the CloudKit container
+  before anything knows whether the launch is UI or a wake. Direction: lazy
+  wallet/FFI construction; revisit with Background Execution Phase 2.
+  Closed 2026-12-10 with the Tier 0 entry above: `AppRuntime.obtain` is
+  the lazy construction (`Features/Launch_Init_Deferral.md`).
+
 ## Moved from the open list 2026-12-09
 - [x] **Deletion abort after Step 1 strips this device's own blocker
   evidence** (found 2026-10-16, pre-existing): `performDeleteWalletData`
