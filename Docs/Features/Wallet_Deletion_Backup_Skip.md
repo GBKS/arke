@@ -201,8 +201,9 @@ the import-time check in run 1 is the equivalent evidence for the slot.
   emptied — the case is a promoted former secondary doing the full wipe.
   iCloud Drive semantics unverified (does `removeItem` on a placeholder
   delete the ubiquitous item? can the writing device evict its own file?).
-  Belongs to the Tier 0 "Backup restore is newest-wins with no wallet
-  binding" design pass, which already owns the backup file format; the
+  Belongs to the "Backup restore is newest-wins with no wallet binding"
+  item (Tier 1 since 2026-12-10; the file-format half it needs is the
+  deferred sidecar in `Backup_Restore.md` §2.7 and §2.10 W8); the
   two-device run is: A backs up, B (never restored) wipes, a fresh install
   checks `hasBackupAvailable()`.
 
