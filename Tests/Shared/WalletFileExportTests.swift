@@ -83,6 +83,45 @@ struct WalletFileExportTests {
         #expect(WalletBackupService.newerFile(preferred: local, other: slot) == local, "tie keeps the local file")
     }
 
+    // The slot can be placed through the backup-directory seam, so the
+    // tenure rule in front of the date rule (contract rule 29) is tested end
+    // to end: an open primary's own database is exported whatever the slot's
+    // date says; without a tenure, or with a database frozen before it, the
+    // date rule applies as before.
+
+    @Test("A primary's own database is exported even when the slot is stamped newer")
+    func tenureBeatsSlotDate() throws {
+        let directory = try makeWalletDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let slotDirectory = directory.appendingPathComponent("slot", isDirectory: true)
+        try FileManager.default.createDirectory(at: slotDirectory, withIntermediateDirectories: true)
+        let localBytes = Data("local, written this tenure".utf8)
+        let slotBytes = Data("slot, a lost primary's late copy".utf8)
+        let local = directory.appendingPathComponent(WalletBackupService.currentDatabaseFileName)
+        let slot = slotDirectory.appendingPathComponent(WalletBackupService.currentDatabaseFileName)
+        try localBytes.write(to: local)
+        try slotBytes.write(to: slot)
+
+        let tenureStart = Date(timeIntervalSinceNow: -7200)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: local.path)
+        try FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: slot.path)
+        let service = WalletBackupService(walletDirectory: directory, backupDirectory: slotDirectory)
+
+        let asPrimary = try #require(service.getShareableWalletFileURL(primaryTenureStart: tenureStart))
+        defer { try? FileManager.default.removeItem(at: asPrimary) }
+        #expect(try Data(contentsOf: asPrimary) == localBytes, "written during the tenure: the slot's newer date does not matter")
+
+        let withoutTenure = try #require(service.getShareableWalletFileURL(primaryTenureStart: nil))
+        defer { try? FileManager.default.removeItem(at: withoutTenure) }
+        #expect(try Data(contentsOf: withoutTenure) == slotBytes, "no tenure: the date rule picks the newer slot, as before")
+
+        // A database frozen before this tenure (the demoted device being
+        // promoted again) also falls to the date rule
+        let frozen = try #require(service.getShareableWalletFileURL(primaryTenureStart: Date(timeIntervalSinceNow: -60)))
+        defer { try? FileManager.default.removeItem(at: frozen) }
+        #expect(try Data(contentsOf: frozen) == slotBytes)
+    }
+
     @Test("A missing candidate on either side yields the other, none yields nil")
     func missingCandidates() throws {
         let directory = try makeWalletDirectory()

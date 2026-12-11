@@ -667,9 +667,20 @@ class WalletBackupService {
     /// Same plain file copy as the automatic backup, with the same caveat
     /// that a copy taken mid-write is not consistent
     /// (`Features/Backup_Restore.md`).
+    /// Since 2026-12-10 the date rule runs only when the local file does not
+    /// belong to this device's current primary tenure (contract rule 29): an
+    /// open primary's own database is exported whatever the slot's date says,
+    /// so a lost primary's late slot copy never replaces it in the export.
+    /// - Parameter primaryTenureStart: this device's `becamePrimaryAt` when
+    ///   its row is primary, nil otherwise (then the date rule alone applies,
+    ///   as before)
     /// - Returns: URL of the temporary copy, or nil if no database exists anywhere
-    func getShareableWalletFileURL() -> URL? {
+    func getShareableWalletFileURL(primaryTenureStart: Date? = nil) -> URL? {
         let localFile = Self.existingDatabaseURL(in: walletDirectory)
+        if let localFile,
+           case .localIsAuthoritative = slotRestoreDecision(primaryTenureStart: primaryTenureStart) {
+            return shareableCopy(of: localFile)
+        }
         guard let source = Self.newerFile(preferred: localFile, other: existingBackupFile) else {
             Self.logger.info("No wallet database to export, locally or in the iCloud backup slot")
             return nil
@@ -691,14 +702,22 @@ class WalletBackupService {
         return otherDate > preferredDate ? other : preferred
     }
 
+    /// Whether the slot may supersede the local database at all (contract
+    /// rule 29): the local file's date against this device's primary tenure
+    /// start, both on this device's clock.
+    func slotRestoreDecision(primaryTenureStart: Date?) -> SlotRestoreDecision {
+        let localModified = Self.existingDatabaseURL(in: walletDirectory).flatMap { Self.modificationDate(of: $0) }
+        return SlotRestoreDecision.decide(localModified: localModified, primaryTenureStart: primaryTenureStart)
+    }
+
     private static func modificationDate(of file: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
 
     /// `getShareableWalletFileURL()` for callers without a wallet handle
     /// (the delete flow on a read-only secondary).
-    static func shareableWalletFileURL() -> URL? {
-        WalletBackupService(walletDirectory: getWalletDirectory()).getShareableWalletFileURL()
+    static func shareableWalletFileURL(primaryTenureStart: Date? = nil) -> URL? {
+        WalletBackupService(walletDirectory: getWalletDirectory()).getShareableWalletFileURL(primaryTenureStart: primaryTenureStart)
     }
 
     /// Copies a database file into the temp directory under a timestamped

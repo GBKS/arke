@@ -1778,7 +1778,10 @@ class WalletManager {
 
     /// Restores wallet from iCloud backup if needed
     /// Called when device becomes primary and needs to sync with latest wallet state
-    /// CRITICAL: Compares timestamps to ensure we always use the newest data
+    /// Order of decision when both a local database and a slot exist: tenure
+    /// first (contract rule 29: a local database written during this device's
+    /// current primary tenure is never replaced), then the date rule with its
+    /// identical-bytes guard for a database frozen from an earlier tenure.
     /// - Returns: whether a local database was parked and the slot copy put
     ///   in its place; `initializePrimaryMode` then keeps whichever opens.
     private func restoreWalletIfNeeded() async -> Bool {
@@ -1821,10 +1824,30 @@ class WalletManager {
             }
             return false  // nothing local to park
         } else if hasBackup {
-            // Both local file and backup exist - compare timestamps to use the newest
             let localDate = WalletBackupService.getLocalWalletFileModificationDate()
             let backupInfo = await ffiWallet.getBackupInfo()
-            
+
+            // Both local file and backup exist. Tenure first: the slot's date
+            // is the writer's clock at backup time, so a lost primary that is
+            // still alive after a takeover, or a clock that was ahead when a
+            // backup was stamped, makes an older copy read "newer"; bark
+            // opens it and the D2 discard then drops this device's newer
+            // database. A local database written after this device became
+            // primary was written by this device as the current primary and
+            // is never replaced; one frozen from an earlier tenure (this
+            // device being promoted again) goes on to the date rule
+            // (contract rule 29, Backup_Restore.md §2.14).
+            let tenureStart = await ServiceContainer.shared.deviceRegistrationService.currentPrimaryTenureStart()
+            switch ffiWallet.slotRestoreDecision(primaryTenureStart: tenureStart) {
+            case .localIsAuthoritative(let localModified, let tenure):
+                Self.logger.notice("⏭️ [WalletManager] Local database written during this device's primary tenure (local \(localModified.description, privacy: .public), primary since \(tenure.description, privacy: .public); slot date \(backupInfo?.lastBackupDate?.description ?? "unknown", privacy: .public)) — keeping the local file")
+                return false
+            case .localPredatesTenure(let localModified, let tenure):
+                Self.logger.info("ℹ️ [WalletManager] Local database predates this device's primary tenure (local \(localModified.description, privacy: .public), primary since \(tenure.description, privacy: .public)) — the date rule decides")
+            case .undetermined(let reason):
+                Self.logger.warning("⚠️ [WalletManager] Could not judge the local database against this device's primary tenure (\(reason, privacy: .public)) — falling back to the date rule")
+            }
+
             if let localDate = localDate,
                let backupDate = backupInfo?.lastBackupDate {
                 

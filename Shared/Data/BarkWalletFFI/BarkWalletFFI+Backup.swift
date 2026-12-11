@@ -55,6 +55,13 @@ extension BarkWalletFFI {
         return await WalletBackupService(walletDirectory: walletDir).backupMatchesLocal()
     }
 
+    /// Whether the iCloud slot may supersede the local database at all
+    /// (contract rule 29; `Features/Backup_Restore.md` §2.14)
+    func slotRestoreDecision(primaryTenureStart: Date?) -> SlotRestoreDecision {
+        guard !isPreview else { return .undetermined(reason: "preview") }
+        return WalletBackupService(walletDirectory: walletDir).slotRestoreDecision(primaryTenureStart: primaryTenureStart)
+    }
+
     // MARK: - Restore Operations
     
     /// Checks if an iCloud backup is available for restoration

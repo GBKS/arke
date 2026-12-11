@@ -1128,6 +1128,20 @@ class DeviceRegistrationService {
     }
     
     /// Gets the current device registration
+    /// When this device's current primary tenure began: the own row's
+    /// `becamePrimaryAt` while the row says primary, nil otherwise (no row,
+    /// secondary, or a registry that cannot be asked). Set fresh by every
+    /// primary claim (create/import, promote, takeover), so a device promoted
+    /// again gets a new start. A primary row from before the field existed
+    /// (2026-05-12, the same commit that added promotion) can only have been
+    /// primary since its registration, so `registeredAt` stands in, as in
+    /// the conflict winner rule (rule 15). Read by the launch restore and
+    /// the export step (contract rule 29).
+    func currentPrimaryTenureStart() async -> Date? {
+        guard let row = try? await getCurrentDevice(), row.isPrimaryDevice else { return nil }
+        return row.becamePrimaryAt ?? row.registeredAt
+    }
+
     func getCurrentDevice() async throws -> DeviceRegistration? {
         guard let modelContext = modelContext else {
             throw DeviceRegistrationError.noModelContext

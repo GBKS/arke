@@ -45,6 +45,7 @@ struct DeleteExportStepView: View {
     }
 
     @State private var walletFileOutcome: ExportOutcome?
+    @State private var walletFileExportInFlight = false
     @State private var metadataOutcome: ExportOutcome?
     /// The metadata row only when the user added something to export
     /// (DECIDED 2026-11-12); an empty export is a non-choice on a screen
@@ -187,15 +188,25 @@ struct DeleteExportStepView: View {
 
     // MARK: - Exports
 
-    /// The newer of the live `db.sqlite` and the iCloud backup file, through
-    /// the static entry so a read-only secondary with no handle is covered
-    /// (`WalletBackupService.getShareableWalletFileURL()` for the rule).
+    /// The live `db.sqlite` on a primary that wrote it this tenure, else the
+    /// newer of the live file and the iCloud backup file, through the static
+    /// entry so a read-only secondary with no handle is covered
+    /// (`WalletBackupService.getShareableWalletFileURL(primaryTenureStart:)`
+    /// for the rule, contract rule 29).
     private func exportWalletFile() {
-        guard let url = WalletBackupService.shareableWalletFileURL() else {
-            walletFileOutcome = .failed(String(localized: "settings_delete_export_wallet_file_missing", defaultValue: "No wallet backup file is available on this device."))
-            return
+        // One export at a time: the tenure read is an await, and a second tap
+        // in that window would present the share sheet twice
+        guard !walletFileExportInFlight else { return }
+        walletFileExportInFlight = true
+        Task { @MainActor in
+            defer { walletFileExportInFlight = false }
+            let tenureStart = await ServiceContainer.shared.deviceRegistrationService.currentPrimaryTenureStart()
+            guard let url = WalletBackupService.shareableWalletFileURL(primaryTenureStart: tenureStart) else {
+                walletFileOutcome = .failed(String(localized: "settings_delete_export_wallet_file_missing", defaultValue: "No wallet backup file is available on this device."))
+                return
+            }
+            deliver(url) { walletFileOutcome = $0 }
         }
-        deliver(url) { walletFileOutcome = $0 }
     }
 
     /// Same export as the Contacts & Metadata page.
