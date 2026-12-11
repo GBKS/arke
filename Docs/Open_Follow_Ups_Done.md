@@ -10,6 +10,36 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-11
+- [x] **Backup restore is newest-wins with no wallet binding** (moved from
+  Tier 0 and downscoped, DECIDED 2026-12-10): `restoreWalletIfNeeded` can
+  replace a newer local database with an older same-wallet slot copy, which
+  bark opens and the D2 park then discards. Scope now: a local database
+  written during this device's primary tenure (`becamePrimaryAt`) is never
+  replaced; the date rule runs only for a database frozen from an earlier
+  tenure. Built 2026-12-10, device run owed; the hash sidecar and the rest
+  stay deferred. Closes with the lost-primary item below on one device run.
+  Evidence §1, plan §2, rulings §2.14, build record §2.15: `Features/Backup_Restore.md`.
+  Closed 2026-12-11: two-phone signet run passed as reported (Christoph;
+  run 1 lost-primary refusal with the tenure line and the receive intact,
+  run 2 hand-back restore, no "Could not judge" line on either phone);
+  full mobile suite 873/873 after the second adversarial pass; contract
+  rule 29; ledger row 2026-12-10 for the withdrawn change-counter rule.
+  Deferred parts parked (`Open_Follow_Ups.md` Parked, "Backup slot binding").
+- [x] **A live lost primary refills the slot until its row deletion
+  arrives** (PROPOSED 2026-11-17, H2's second shape): after a takeover the
+  old primary keeps backing up on backgrounding until it sees its row gone;
+  that copy is the same wallet's and opens, so the fix-4 restore guard does
+  not help and the new primary's next relaunch restores the older state
+  over its own. Candidates: ignore slot copies stamped before this
+  device's own `becamePrimaryAt`; or the backup hook checks the mirror
+  first. `Features/Device_Linking.md` §17.2 H2.
+  Closed 2026-12-11 with the entry above: the tenure rule (local database
+  written after this device's own `becamePrimaryAt` is never replaced,
+  contract rule 29) is the first candidate inverted onto the local file;
+  run 1 of the two-phone check was this scenario and passed as reported.
+  `Features/Backup_Restore.md` §2.15.
+
 ## Moved from the open list 2026-12-10
 - [x] **`Arke_mobile.init` does the full store, CloudKit and bark setup on
   system-initiated launches** — six of the eleven 0xdead10cc kills came

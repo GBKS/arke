@@ -712,6 +712,57 @@ opening closes bark without a backup, so its database is never written to
 another account's iCloud Drive (`closeOpenWalletOnMismatch` in both main
 views). Test: `LaunchCheckCaseTests`.
 
+**29. A local database written during this device's current primary tenure is never replaced by the backup slot; the date rule decides only for a database frozen from an earlier tenure.**
+The slot's modification date is the writing device's clock at the end of
+a backup pass (stamped on every pass since 2026-11-14), so it orders
+backup *passes*, not wallet *content*. Two field-reachable shapes make an
+older copy read newer: a lost primary that is still alive and backs up on
+backgrounding after a takeover, and a device whose clock was ahead when a
+backup was stamped. bark opens a same-wallet older copy without complaint
+and the D2 discard then drops this device's newer database, with the
+offchain state written since the backup (spends, a joined round, exit
+progress). The principle: while a device is primary it is the wallet's
+only writer, so a database it wrote as primary cannot be behind anything;
+only a database frozen when the device stopped being primary (demoted,
+unlinked, conflict-lost) can be superseded, by the device that was
+primary in between. Since 2026-12-10 the restore compares the local file's
+modification date (bark's last write; right after a slot restore it is the
+other device's backup stamp carried over by `copyItem`, which reads as
+predating the tenure and resolves to the slot's own bytes) with this
+device's own row's `becamePrimaryAt` (set fresh by every primary claim:
+create/import, promote, takeover; `registeredAt` for a primary row older
+than the field, as in rule 15): written after the tenure start keeps the
+local file with a notice-level line; written before falls through to the
+date rule and the identical-bytes guard; an unreadable date or an
+unreadable registry is "undetermined" and falls through too, so a
+registry hiccup can never regress the handover. No inter-device skew
+enters the comparison. The clock shape is covered only when the tenure
+start itself was stamped by a sane clock: a clock ahead at the primary
+claim and corrected later leaves a window equal to the skew in which
+writes read as predating the tenure (review 2026-12-10, finding 3,
+accepted). A promotion whose slot restore fails or is skipped lets bark
+open the frozen database, after which it counts as this tenure's; that is
+the same lock-in the date rule produced (the first write makes the local
+file newer than the slot's stamp) and the guided flow's download gates
+exist for it (finding 2, filed Tier 4). The export step applies the same
+gate before its newer-file rule. Ordering by content (the SQLite change counter) was built
+and withdrawn the same day: it orders one lineage, and every target
+scenario is a fork, so it compared write volume and would have refused the
+hand-back to a relinked ex-primary (`Features/Backup_Restore.md` §2.15).
+Not covered, by ruling (§2.14): the no-local-file restore (the only copy
+is restored), a foreign wallet in the slot (bark refuses it on open),
+divergence surfacing and the hash sidecar (deferred).
+Enforced: `WalletManager.swift` (`restoreWalletIfNeeded`),
+`WalletBackupService.swift` (`slotRestoreDecision`,
+`getShareableWalletFileURL(primaryTenureStart:)`),
+`DeviceRegistrationService.swift` (`currentPrimaryTenureStart`),
+`SlotRestoreDecision.swift`, `DeleteExportStepView.swift`. Tests:
+`SlotRestoreDecisionTests` (the decision), `WalletFileExportTests`
+(`tenureBeatsSlotDate`, through the backup-directory seam). The
+call-before-date ordering inside `restoreWalletIfNeeded` and the freshness
+of `becamePrimaryAt` on promotion are traced by hand and proven on device,
+not by a test.
+
 ## Test gaps
 
 Rules with no pinning test, roughly by risk: 1, 3, 4, 14 (layer 2 covered,

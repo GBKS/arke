@@ -140,13 +140,6 @@ needs a ruling or a sentence of reasoning before it can become work.
 
 ## Tier 0 — Funds or security at risk
 
-- [ ] **Backup restore is newest-wins with no wallet binding**: one
-  `Backups/db.sqlite` slot per iCloud account; `restoreWalletIfNeeded`
-  (primary only) replaces the local database whenever the backup is newer,
-  with nothing tying it to a wallet hash or sequence number. Fix: bind each
-  backup to the wallet hash and a monotonic counter and refuse mismatches.
-  Possible field case (2026-10-10, unconfirmed): the divergence incident
-  below. Evidence and the closed journal question: `Features/Backup_Restore.md`.
 - [ ] **Claimed exit funds invisible after seed import** (network-verified
   2026-08-13: 8,839 sats at the claim address, absent from the balance).
   `ExitClaimSequence.run` reveals a fresh address first on every claim
@@ -406,14 +399,6 @@ check). The security-check matrix is still its own Tier 0 item.
   restarts it, so live unlink, duplicate-primary reconcile and new-device
   notices are silent until relaunch. Desktop does not stop it.
   `Features/Device_Linking.md` §17.1.
-- [ ] **A live lost primary refills the slot until its row deletion
-  arrives** (PROPOSED 2026-11-17, H2's second shape): after a takeover the
-  old primary keeps backing up on backgrounding until it sees its row gone;
-  that copy is the same wallet's and opens, so the fix-4 restore guard does
-  not help and the new primary's next relaunch restores the older state
-  over its own. Candidates: ignore slot copies stamped before this
-  device's own `becamePrimaryAt`; or the backup hook checks the mirror
-  first. `Features/Device_Linking.md` §17.2 H2.
 - [ ] **Linked Devices is silently empty while this device's own ID is
   unreadable** (review 2026-12-04, class 2): the registry list filters with
   `getOrCreateDeviceId()` inside a `try`, and the mirror-only rows are hidden
@@ -1282,6 +1267,16 @@ survivors.)
 
 ### Device registry cleanup
 
+- [ ] **A promotion whose slot restore fails or is skipped locks the frozen
+  database in after bark's first write** (review 2026-12-10 on the tenure
+  rule, finding 2, PLAUSIBLE, class 2; pre-existing): an undownloaded
+  placeholder, an unreadable slot date, a park refusal or a copy that does
+  not open all let `initializePrimaryMode` open the stale database, and the
+  next launch counts it as this tenure's. The date rule locked in the same
+  way (the first write outdates the slot's stamp); the guided flow's
+  download gates are the mitigation. A retry would need a signal that the
+  slot was never applied. `Features/Backup_Restore.md` §2.15.
+
 - [ ] **Deletion clears the fiat currency preference, keeps the rates
   cache** (DECIDED 2026-10-10): add `UserDefaults.fiatCurrencyKey` to the
   preference wipe in `WalletDataCleanupService` and both keys to
@@ -1662,6 +1657,16 @@ they are the infrastructure `Development/Release_Process.md` assumes.
   infrastructure stay out of this doc until fixed.
 
 ## Parked (deliberate)
+
+### Backup slot binding (`Features/Backup_Restore.md` §2.7–§2.9)
+
+- [ ] **Hash sidecar, divergence surfacing and the rest of the slot plan**
+  (deferred by ruling 2026-12-10, not rejected): identity binding of the
+  slot to the wallet hash, the semantic axes and a divergence notice, the
+  write-only timestamped copies, a post-restore server reconcile, the
+  backup-file import confirmation. The tenure rule (contract rule 29)
+  closed the funds hazard; bark's own open refuses a foreign database.
+  Comes back only with a field case or when the sidecar is scheduled.
 
 ### Desktop parity (`Features/Desktop_Parity.md`)
 

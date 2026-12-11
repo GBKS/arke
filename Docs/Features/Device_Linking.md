@@ -1643,7 +1643,10 @@ device-checked; the PLAUSIBLE set stays as recorded per finding.
   live lost primary backing up on backgrounding until its row deletion
   arrives, which neither ruling covers: that slot copy is the same wallet's
   and opens, so the D2 restore guard does not help (filed Tier 1
-  Multi-device, PROPOSED). Test: `PrimaryDeviceReconciliationTests`
+  Multi-device, PROPOSED; closed 2026-12-11 by the tenure rule, contract
+  rule 29: a local database written after this device's own
+  `becamePrimaryAt` is never replaced by the slot; two-phone run passed,
+  `Backup_Restore.md` §2.15). Test: `PrimaryDeviceReconciliationTests`
   (reason decode: conflict loser no backup and stays; bare post is the
   hand-over). **Device-checked 2026-11-18** (Christoph,
   `Development/Device_Day_2026-11-17.md` §12, passed as reported, one phone
