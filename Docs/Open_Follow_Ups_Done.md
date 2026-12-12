@@ -10,6 +10,24 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-12
+- [x] **bark 0.9.1 / bindings v0.29.0 bump, step 1** — Tier 1, funds path,
+  DECIDED 2026-12-11 (pre-empts: upstream release with two delegated-round
+  and Lightning-receive vulnerability fixes and the mailbox reconnection
+  fix). Plan `Migrations/Bark-0.28.0-to-0.29.0/README.md`: `delegated`
+  strategy from the start, `reconnectServer` + `wakeDaemon`, threshold
+  fallback 216. Built, adversarial pass returned (eight findings, three
+  fixed), full suite 873 green, signet simulator cycle passed the same
+  evening (plus a pre-existing scene-phase bug fixed: the foreground
+  hook never ran). Closed 2026-12-12: phone launch export read (mainnet,
+  five coins, threshold 216 live, all five app-placed participations kept
+  with no churn, foreground daemon restart in about 340 ms on a live
+  network); dust under 330 sats unexercised on both runs, carried into
+  step 2's soak. Side findings: the open-time `[OPEN] Server connection
+  FAILED` line is bark-ffi reading a cold lazy cell (feedback ask 29);
+  ledger row 2026-12-11 for the scene-phase hook. Step 2 (retire the app's
+  scheduling pass) is the Tier 1 Exits entry.
+
 ## Moved from the open list 2026-12-11
 - [x] **Backup restore is newest-wins with no wallet binding** (moved from
   Tier 0 and downscoped, DECIDED 2026-12-10): `restoreWalletIfNeeded` can

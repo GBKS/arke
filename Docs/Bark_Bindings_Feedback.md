@@ -650,6 +650,73 @@ bark's own drive happens to run with the flag set, which nothing can set.
 lock holder on `Vtxo` (`locked(holder:)` with the action kind and, for a
 Lightning send, its payment hash).
 
+### 2.11 The refresh planner has no dust floor, so sub-330-sat coins fail every flush
+
+Read 2026-12-11 at `bark-0.9.1` (`bark/src/refresh/planner.rs`,
+`bark/src/refresh/mod.rs`). The new scheduled-refresh planner clusters
+every spendable VTXO by expiry and submits one participation per cluster
+on every `sync`. It applies the server's input and amount caps
+(`fill_within_caps`) but nothing enforces the 330-sat minimum a refresh
+participation's inputs must sum to. A cluster of unexpired small coins
+(a wallet fed 1 to 3 sat payouts hourly, see ask 25) is submitted on its
+own, fails at the participation build with "vtxo amount must be at least
+0.00000330 BTC", and "a refused or failed participation waits for the
+next flush": the same failure and warning on every sync, for every such
+cluster, until the coins expire and become riders. Expired coins are
+handled well: `place_riders` puts must-refresh VTXOs into the soonest
+scheduled participation with room, whatever its expiry spread.
+
+**Ask:** give the planner a floor: a cluster under the dust minimum joins
+the soonest scheduled participation that keeps it under the caps (the
+rider rule, applied before expiry), or is held back without a submission
+when no participation can take it. That makes the app-side fold-in in
+`RefreshSchedule.plan` (ask 25) unnecessary.
+
+Related, seen on the signet simulator on 2026-12-11 with bindings
+v0.29.0: an input the server rejects as unusable (`excluded` in
+`flush_refresh_schedule_with`) is excluded for that flush only, so a
+long-expired coin the server has swept is resubmitted and rejected on
+every `sync` ("Server rejected 1 unusable input(s) of a scheduled
+refresh … scheduling the rest", twice within 200 ms at wallet open). The
+app holds such ids back for 24 h (`RefreshRejectionBackoff`); the planner
+could remember a rejection for a while, or for as long as the tip has not
+moved.
+
+### 2.12 The flush report does not cross the FFI
+
+Read 2026-12-11 at `bark-0.9.1`. `flush_refresh_schedule_with` builds a
+`FlushReport` with the classes an app must act on: `stale` ("past their
+height and the grace period without the server running them; exit their
+VTXOs"), `unrefreshable` ("worth more than the server lets one refresh
+hold; exit them"), `rounds_disabled`, `excluded` (inputs the server called
+unusable), and `failed`. `RefreshManager::reports` publishes it to a
+`watch` channel. bark-ffi exposes none of it; the Swift surface sees
+`sync()` return and nothing else. An app can only grep its own log for the
+warnings, and the two "exit these" classes are exactly the ones a wallet
+UI has to surface, because the remedy is a user action.
+
+**Ask:** expose the last `FlushReport` (or at least `stale` and
+`unrefreshable` as VTXO id lists) on the FFI wallet, or emit a
+notification on the existing stream when either set becomes non-empty.
+
+### 2.13 The open-time connection check reports a failure on practically every open
+
+Read 2026-12-12 at bark `712053a` (the rev bindings v0.29.0 pin).
+`ffi/src/core/wallet.rs` `open` starts the daemon when asked to, then
+calls `Wallet::ark_info()` and logs `[OPEN] Server connection FAILED -
+Lightning and Ark operations will not work!` when it returns `None`. But
+`ark_info()` only reads the lazy connection cell (`bark/src/lib.rs`,
+`ark_info` as opposed to `require_ark_info`), and nothing has dialled
+yet: the daemon's connection-check process starts asynchronously one line
+earlier. The warning fired on a simulator and on a phone with a live
+network, both on 2026-12-11/12, and in both cases the next call connected
+fine. Any app that greps its log for this line, or any user reading a
+debug export, is told the server is unreachable when it is not.
+
+**Ask:** either call `require_ark_info()` for the probe (one real dial,
+with the key check) or drop the line and leave connectivity to the
+daemon's own check process, which already logs its result.
+
 ## Priority 3 — ergonomics and polish
 
 **Server info**
@@ -823,12 +890,15 @@ pattern we're asking you to extend everywhere:
 | 15 | Recovery scan: run whenever never-completed, explicit outcome, retried connect, public re-scan | Wipe-and-reopen retry loop in wallet import |
 | 16 | Expired-VTXO semantics: exit viability, re-issue policy, explicit state | Users seeing "spendable" balance they can't move |
 | 17 | Spent-reason on recovery/VTXO state (`sweptAtExpiry` etc., §1.9) — partly: v0.26.0 adds `ExitState.vtxoSwept(spentInputs:)` and `ExitError::VtxoSwept` for exits; the recovery-mailbox spent reason is still open | Silent, inexplicable balance shrinkage after seed import |
-| 18 | Delegated refresh: selection excludes live participations; cancel for `NonInteractivePending`; re-delegation self-heal (§2.7) | Guard C exclusion + near-expiry safety valve in `RefreshExclusion` |
+| 18 | Delegated refresh: selection excludes live participations; cancel for `NonInteractivePending`; re-delegation self-heal (§2.7) — (a) partly and (c) shipped in bark 0.9.1 (#2885: the planner leaves out only the inputs of *frozen* participations, within 12 blocks of their height or already next-round, and pulls the rest of the must and should set into any next-round refresh; it re-plans a lost input on the next flush); (b) still open, `try_cancel` bails for `NonInteractivePending` at `bark-0.9.1` | Guard C exclusion + near-expiry safety valve in `RefreshExclusion` |
 | 19 | ~~`ExitClaimTransaction.vtxoIds` / `skippedVtxoIds` — which ids the claim PSBT actually contains (§1.3 addendum)~~ ✅ shipped in v0.26.0, one release after the ask; adoption is our Track B | Claim links recorded for VTXOs bark skipped |
 | 20 | Mailbox checkpoint time on received movements (`received_at`, §1.10) | Activity rows dated by when the phone synced, not when the payment arrived |
 | 21 | Check already-known before validating a received arkoor VTXO (§2.8) | Minutes of per-message chain fetches on the first sync after recovery |
 | 22 | First sync after recovery skips the arkoor messages recovery already stored (§2.8) | The full-history replay after every seed import |
 | 23 | Single-flight `sync_mailbox` (§2.8) | Doubled mailbox work and the "Checkpoint not advanced" error storm |
 | 24 | Payment hash on `LightningSendStatus.unknown` for address, LNURL and offer sends (§2.9) | A "could not confirm this payment" message for a payment that settled during bark-ffi's own state read |
-| 25 | Dust consolidation (added 2026-11-30): when the must-refresh set is under `VTXO_DUST`, pad it with another spendable VTXO instead of failing every round ("vtxo amount must be at least 0.00000330 BTC"); and a scheduled-refresh helper that picks the latest safe height and folds sub-dust coins in. A wallet fed 1–3 sat VTXOs hourly (Bitaxe via Arkpool) accumulates ~720 unspendable inputs a month otherwise. | `RefreshSchedule.plan` in the app: dust rides along with a real VTXO's scheduled refresh; expired dust pulls the smallest real VTXO into the next round (`Features/Scheduled_Refresh.md` §3.11) |
+| 25 | Dust consolidation (added 2026-11-30): when the must-refresh set is under `VTXO_DUST`, pad it with another spendable VTXO instead of failing every round ("vtxo amount must be at least 0.00000330 BTC"); and a scheduled-refresh helper that picks the latest safe height and folds sub-dust coins in. A wallet fed 1–3 sat VTXOs hourly (Bitaxe via Arkpool) accumulates ~720 unspendable inputs a month otherwise. Half shipped in bark 0.9.1 (#2885): the latest-safe-height helper exists (the planner in `bark/src/refresh/`) and expired dust rides along as must-refresh riders; unexpired dust still fails every flush, see ask 27. | `RefreshSchedule.plan` in the app: dust rides along with a real VTXO's scheduled refresh; expired dust pulls the smallest real VTXO into the next round (`Features/Scheduled_Refresh.md` §3.11) |
 | 26 | `allowLightningSendToExit(paymentHash:)` and the lock holder on `Vtxo` (§2.10, added 2026-12-09) | Locked VTXOs excluded from the forced move with no way to say what holds them or to exit a stuck Lightning send's HTLCs |
+| 27 | A dust floor in the scheduled-refresh planner (§2.11, added 2026-12-11 at `bark-0.9.1`): sub-330-sat clusters ride along or are held back instead of failing every flush | The app-side dust fold-in in `RefreshSchedule.plan` (ask 25's second half) |
+| 28 | The `FlushReport` across the FFI, at least `stale` and `unrefreshable` (§2.12, added 2026-12-11) | Nothing yet: the two "exit these VTXOs" classes are invisible to the app |
+| 29 | A real open-time probe or no `[OPEN] Server connection FAILED` line (§2.13, added 2026-12-12): `ark_info()` reads a cold lazy cell, so the warning fires on nearly every open | The app's launch Step 1 `reconnectServer` right after open; the line is ignored |

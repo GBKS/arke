@@ -78,9 +78,12 @@ Owed on the current build: one cold-start exit check-in tap on the phone
 committed exit cost estimate change (022606e): the same signet forced move
 (`Features/Exit_Cost_Estimate.md` §6); one exit covers both.
 
-### Queue (rewritten 2026-12-02)
+### Queue (rewritten 2026-12-12)
 
-1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
+1. **Retire the app's scheduling pass (bark 0.9.1 bump, step 2)** — Tier
+   1 Exits entry below, DECIDED 2026-12-11, unblocked by step 1's
+   simulator and phone runs; uncommitted step 1 goes in first.
+2. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
    DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. Committed
    022606e + d1f61d2 2026-11-24/25; **waits on the signet forced move
    device check**, then closes.
@@ -94,6 +97,9 @@ abort-after-Step-1 item (same plan §12; built, reviewed, two-phone check
 passed the same day, Done log). Closed 2026-12-10: the launch init
 deferral (`Features/Launch_Init_Deferral.md` §13; phone check 2, simulator
 check 3, soak with the next Organizer pull; Done log, with its Tier 4 twin).
+Closed 2026-12-12: the bark 0.9.1 / bindings v0.29.0 bump, step 1
+(`Migrations/Bark-0.28.0-to-0.29.0/README.md`; built, reviewed, suite
+green, simulator and phone runs passed; Done log).
 
 Re-tiered 2026-12-09 (stale-entry check): the Production schema entry
 closed (deployed 2026-10-26; the TestFlight sync check went to Tier 2); the
@@ -249,6 +255,20 @@ needs a ruling or a sentence of reasoning before it can become work.
   message** (Reminders).
 
 ### Exits
+
+- [ ] **Retire the app's scheduling pass (bark 0.9.1 bump, step 2)** —
+  DECIDED 2026-12-11 as the second half of the bump. bark 0.9.1 plans
+  and submits a delegated refresh for every spendable VTXO at the end of
+  every `sync` (`bark/src/refresh/planner.rs`), so `RefreshSchedule`'s
+  height rule and the `refreshVtxosScheduled` calls in
+  `VTXORefreshService` duplicate it. Keep the card and X-Ray reading
+  round states, the reminders, and the dust fold-in: neither step 1 run
+  (simulator 2026-12-11, phone 2026-12-12) held unexpired dust, so
+  whether bark fails it every flush (feedback ask 27) is still only read
+  from the planner source. Re-base `Features/Scheduled_Refresh.md` §2 on
+  0.9.1 and revisit `Background_Execution.md` Phase 2. Plan and the
+  two-planner analysis: `Migrations/Bark-0.28.0-to-0.29.0/README.md`
+  §B2 and "Step 2". Unblocked 2026-12-12 (step 1 done).
 
 - [ ] **Replace the hand-rolled exit cost estimate with
   `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").

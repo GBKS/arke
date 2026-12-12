@@ -13,6 +13,15 @@ signet simulator by 2026-11-30**, every ruling in §8 made; uncommitted,
 commit plan proposed. Prompted by Neil (Second) asking why Arké needs a
 manual refresh tap and whether it needs a push server.
 
+**bark 0.9.1 (2026-12-11):** bark now plans and submits a delegated
+refresh for every spendable VTXO itself, at the end of every `sync`, which
+overtakes §3.1 to §3.3 and parts of §3.11; C7, C8, C11 and C12 below are
+read at `bark-0.9.0` and move. The bump and its two-planner analysis are
+in `Migrations/Bark-0.28.0-to-0.29.0/README.md` (§B1, §B2); the follow-up
+that retires this plan's scheduling half is the Tier 1 → Exits entry
+"Retire the app's scheduling pass". Everything below this line describes
+the code as built against bark 0.9.0 and is left as written.
+
 Backlog entry: `Open_Follow_Ups.md`, Tier 1 → Exits, "Scheduled refresh".
 Companion docs: `Refresh_Deduplication.md` (the current scheduling model and
 Guard C), `Exit_Refresh_Coordination.md` (Guard B),
