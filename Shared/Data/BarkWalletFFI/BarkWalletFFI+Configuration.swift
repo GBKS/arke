@@ -233,14 +233,24 @@ extension BarkWalletFFI {
     static func makeConfig(from networkConfig: NetworkConfig, serverAddressOverride: String? = nil) -> Config {
         Config(
             serverAddress: serverAddressOverride ?? networkConfig.arkServerBaseURL,
-            serverAccessToken: networkConfig.arkServerAccessToken,
+            // `serverAccessToken` left the Config in bark 0.9.1 (the server
+            // stopped enforcing tokens); `NetworkConfig.arkServerAccessToken`
+            // stays on the stored struct and is passed nowhere.
             esploraAddress: networkConfig.esploraBaseURL,
             bitcoindAddress: nil,  // Optional - not needed for basic wallet operations
             bitcoindCookiefile: nil,
             bitcoindUser: nil,
             bitcoindPass: nil,
-            vtxoRefreshExpiryThreshold: nil,  // Use defaults
+            vtxoRefreshExpiryThreshold: nil,  // Use defaults (bark 0.9.1: 216 mainnet, 36 signet)
             vtxoExitMargin: nil,
+            // How the daemon and `maintenance` refresh the VTXOs that must be
+            // refreshed (bark 0.9.1). `.delegated`: submit a delegated refresh
+            // for the next round and return; the default self-signed joins
+            // the round and needs the app open until it ends, which a phone
+            // rarely is. bark's own schedule of one delegated refresh per
+            // VTXO runs under every strategy (DECIDED 2026-12-11,
+            // Docs/Migrations/Bark-0.28.0-to-0.29.0/README.md §B4).
+            autoRefreshStrategy: .delegated,
             // bark 0.9.0 defaults a mainnet board's lifetime to 432 blocks
             // (3 days), down from the server's full VTXO lifetime. bark caps
             // this value at the server's lifetime, so UInt16.max keeps the

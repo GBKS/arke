@@ -80,7 +80,7 @@ nonisolated enum RefreshSchedule {
     ///     fewer than this many blocks from expiry; `.max` when always
     ///     free; `nil` when never free.
     ///   - expiryThresholdBlocks: bark's `vtxo_refresh_expiry_threshold`
-    ///     (144 on mainnet, 12 on signet). With no free window the refresh
+    ///     (216 on mainnet, 36 on signet from bark 0.9.1). With no free window the refresh
     ///     lands here and pays the fee the daemon would have paid (DECIDED
     ///     2026-11-29).
     ///

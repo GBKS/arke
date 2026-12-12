@@ -350,7 +350,28 @@ extension BarkWalletFFI {
             throw error
         }
     }
-    
+
+    /// Restart the daemon on a new server connection, or start it if it is
+    /// not running (bark 0.9.1 `wake_daemon`). Returns at once. Called on
+    /// the return to the foreground; the `wallet` guard keeps it off a
+    /// closed handle, so teardown never sees a start it did not make.
+    func wakeDaemon() async throws {
+        guard let wallet = wallet else {
+            throw BarkWalletFFIError.walletNotInitialized
+        }
+
+        do {
+            try await wallet.wakeDaemon()
+            Self.logger.info("🤖 Wallet daemon woken on a fresh server connection")
+        } catch let error as Bark.Error {
+            Self.logger.error("FFI Error waking daemon: \(error)")
+            throw BarkWalletFFIError.configurationError("Failed to wake daemon: \(error.localizedDescription)")
+        } catch {
+            Self.logger.error("Unexpected error waking daemon: \(error)")
+            throw error
+        }
+    }
+
     /// Stop the wallet daemon
     ///
     /// Explicitly stops any running background daemon, releasing all resources and file locks.

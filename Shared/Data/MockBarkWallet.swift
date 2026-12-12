@@ -608,10 +608,6 @@ class MockBarkWallet: BarkWalletProtocol {
     
     // MARK: - Delegated / Non-interactive Operations
 
-    func maintenanceDelegated() async throws {
-        print("🔧 Mock: Scheduling delegated maintenance (non-blocking)")
-    }
-
     func refreshVtxosDelegated(vtxoIds: [String]) async throws -> RoundState? {
         print("🔄 Mock: Scheduling delegated VTXO refresh for \(vtxoIds.count) VTXOs (non-blocking)")
         // Return nil to indicate no refresh was needed
@@ -625,9 +621,9 @@ class MockBarkWallet: BarkWalletProtocol {
     
     // MARK: - Server Connection (New in FFI)
     
-    func refreshServer() async throws {
+    func reconnectServer() async throws {
         try await Task.sleep(nanoseconds: 500_000_000)
-        print("🔌 Mock: Refreshing server connection")
+        print("🔌 Mock: Reconnecting to the server")
     }
     
     // MARK: - Round Management (New in FFI)
@@ -891,7 +887,11 @@ class MockBarkWallet: BarkWalletProtocol {
     func runDaemon() async throws {
         print("🤖 Mock: Starting wallet daemon")
     }
-    
+
+    func wakeDaemon() async throws {
+        print("🤖 Mock: Waking wallet daemon")
+    }
+
     func stopDaemon() async throws {
         print("🛑 Mock: Stopping wallet daemon")
     }

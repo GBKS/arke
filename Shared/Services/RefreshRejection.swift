@@ -142,16 +142,24 @@ struct RefreshRejectionBackoff: Codable, Equatable {
     ///
     /// - A precise entry (the server named this id) always holds.
     /// - A batch entry yields inside the Guard C expiry valve
-    ///   (0 < blocks-to-expiry ≤ `RefreshExclusion.hardExpiryThresholdBlocks`):
-    ///   the server may have named a sibling, and a near-expiry renewal must
-    ///   not wait a day on a guess. Past expiry the valve does not apply —
-    ///   retrying a VTXO the server already refuses gains nothing.
-    func shouldSkip(_ vtxo: Vtxo, currentBlockHeight: Int?, now: Date) -> Bool {
+    ///   (0 < blocks-to-expiry ≤ `thresholdBlocks`, bark's live must-refresh
+    ///   threshold for this network; the mainnet constant only as a default
+    ///   for callers without the config, review 2026-12-11 F6): the server
+    ///   may have named a sibling, and a near-expiry renewal must not wait a
+    ///   day on a guess. Past expiry the valve does not apply — retrying a
+    ///   VTXO the server already refuses gains nothing.
+    func shouldSkip(
+        _ vtxo: Vtxo,
+        currentBlockHeight: Int?,
+        now: Date,
+        thresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks
+    ) -> Bool {
         shouldSkip(
             id: vtxo.id,
             expiryHeight: Int(vtxo.expiryHeight),
             currentBlockHeight: currentBlockHeight,
-            now: now
+            now: now,
+            thresholdBlocks: thresholdBlocks
         )
     }
 
@@ -160,7 +168,13 @@ struct RefreshRejectionBackoff: Codable, Equatable {
     /// rule the service applies. The former valve-blind `activeIds(now:)`
     /// over-reported held-back VTXOs and was removed
     /// (Refresh_Deduplication.md §10, D4).
-    func shouldSkip(id: String, expiryHeight: Int, currentBlockHeight: Int?, now: Date) -> Bool {
+    func shouldSkip(
+        id: String,
+        expiryHeight: Int,
+        currentBlockHeight: Int?,
+        now: Date,
+        thresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks
+    ) -> Bool {
         guard let entry = entries.first(where: { $0.id == id }),
               !isExpired(entry, now: now) else {
             return false
@@ -170,7 +184,7 @@ struct RefreshRejectionBackoff: Codable, Equatable {
         }
         let blocksUntilExpiry = expiryHeight - height
         let insideValve = blocksUntilExpiry > 0
-            && blocksUntilExpiry <= RefreshExclusion.hardExpiryThresholdBlocks
+            && blocksUntilExpiry <= thresholdBlocks
         return !insideValve
     }
 
@@ -178,12 +192,13 @@ struct RefreshRejectionBackoff: Codable, Equatable {
     func filter(
         _ vtxos: [Vtxo],
         currentBlockHeight: Int?,
-        now: Date
+        now: Date,
+        thresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks
     ) -> (kept: [Vtxo], skipped: [Vtxo]) {
         var kept: [Vtxo] = []
         var skipped: [Vtxo] = []
         for vtxo in vtxos {
-            if shouldSkip(vtxo, currentBlockHeight: currentBlockHeight, now: now) {
+            if shouldSkip(vtxo, currentBlockHeight: currentBlockHeight, now: now, thresholdBlocks: thresholdBlocks) {
                 skipped.append(vtxo)
             } else {
                 kept.append(vtxo)

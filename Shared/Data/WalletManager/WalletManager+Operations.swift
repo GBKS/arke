@@ -371,14 +371,6 @@ extension WalletManager {
         return try await walletOperationsService.refreshVtxosDelegated(vtxo_ids: vtxo_ids)
     }
     
-    /// Perform maintenance refresh in delegated mode (non-interactive, automatic)
-    func maintenanceDelegated() async throws {
-        guard let wallet = wallet else {
-            throw BarkErrorArke.commandFailed("Wallet not initialized")
-        }
-        try await wallet.maintenanceDelegated()
-    }
-    
     /// Refresh specific VTXOs (delegated/non-interactive)
     /// - Parameter vtxoIds: Array of VTXO IDs to refresh
     /// - Returns: The round state if a refresh round was created, nil otherwise
@@ -435,8 +427,8 @@ extension WalletManager {
     /// server rejected them as unusable within the last 24 h
     /// (Refresh_Deduplication.md §9, §10). Height-aware, so the balance card
     /// applies exactly the rule the service applies, valve included.
-    func heldBackVtxoIds(among vtxos: [VTXOModel], currentBlockHeight: Int?) -> Set<String> {
-        vtxoRefreshService?.heldBackVtxoIds(among: vtxos, currentBlockHeight: currentBlockHeight) ?? []
+    func heldBackVtxoIds(among vtxos: [VTXOModel], currentBlockHeight: Int?, thresholdBlocks: Int) -> Set<String> {
+        vtxoRefreshService?.heldBackVtxoIds(among: vtxos, currentBlockHeight: currentBlockHeight, thresholdBlocks: thresholdBlocks) ?? []
     }
 
     /// Smallest input total a refresh can be built for (bark's dust floor).

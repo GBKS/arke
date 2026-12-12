@@ -22,16 +22,21 @@ enum RefreshExclusion {
     /// is a benign duplicate the server resolves by replacement; the
     /// alternative is losing the VTXO to expiry.
     ///
-    /// This mirrors bark's own `vtxo_refresh_expiry_threshold`, which we do
-    /// **not** pin — `BarkWalletFFI+Configuration.swift` passes `nil` ("use
-    /// defaults"), so the live value is bark's default and could move on a
-    /// bindings bump. The authoritative runtime accessor is
-    /// `ArkConfigModel.vtxoRefreshThresholdBlocks` (same 144 fallback), read
-    /// back via `getConfig()`; `RefreshExclusionTests` pins the two together
-    /// so a drift in either fails a test rather than silently narrowing the
-    /// valve. Threading the live config value in here is the better fix and
-    /// is listed in Open_Follow_Ups.
-    static let hardExpiryThresholdBlocks = 144
+    /// This mirrors bark's own `vtxo_refresh_expiry_threshold` **mainnet
+    /// default**, which we do not pin — `BarkWalletFFI+Configuration.swift`
+    /// passes `nil` ("use defaults"), so the live value is bark's default and
+    /// moves on a bindings bump: 144 up to bark 0.9.0, **216** from bark 0.9.1
+    /// (36 on other networks, was 12). The live value is read back through
+    /// `getConfig().vtxoRefreshThresholdBlocks` wherever the policy runs
+    /// (`VTXORefreshService.liveExpiryThresholdBlocks`,
+    /// `BalanceRefreshStatusViewModel`, both of which pass it on to the
+    /// rejection back-off's valve); this constant is the fallback when that
+    /// read throws and the default of the `thresholdBlocks:` parameters for
+    /// callers without the config (tests), and
+    /// `ArkConfigModel.vtxoRefreshThresholdBlocks` encodes the same fallback.
+    /// `RefreshExclusionTests` pins the two together so a drift in either
+    /// fails a test rather than silently narrowing the valve.
+    static let hardExpiryThresholdBlocks = 216
 
     /// Smallest input total bark will build a refresh for: its `VTXO_DUST`
     /// (= `P2TR_DUST`, 330 sats), checked in `inner_build_refresh_participation`

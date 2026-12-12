@@ -139,14 +139,15 @@ class VTXORefreshService {
     /// call right now — the same per-id rule (`shouldSkip`, valve included)
     /// the two service paths apply, so the balance card's refused state
     /// and the service's behaviour cannot disagree (§10, D4).
-    func heldBackVtxoIds(among vtxos: [VTXOModel], currentBlockHeight: Int?) -> Set<String> {
+    func heldBackVtxoIds(among vtxos: [VTXOModel], currentBlockHeight: Int?, thresholdBlocks: Int) -> Set<String> {
         let at = now()
         return Set(vtxos.filter {
             rejectionBackoff.shouldSkip(
                 id: $0.id,
                 expiryHeight: $0.expiryHeight,
                 currentBlockHeight: currentBlockHeight,
-                now: at
+                now: at,
+                thresholdBlocks: thresholdBlocks
             )
         }.map(\.id))
     }
@@ -357,12 +358,13 @@ class VTXORefreshService {
         /// The round list could not be read: the valve stays shut and the
         /// renewal reminder is left as it was (review 2026-11-30, F12).
         let pendingRoundsReadFailed: Bool
-        /// bark's live `vtxo_refresh_expiry_threshold` (144 on mainnet, 12
-        /// on signet), read back from the wallet config. The scheduled refresh height
-        /// is derived from it, so the mainnet constant must not be used
-        /// here: Second's signet VTXOs live 144 blocks, and `expiry − 144`
-        /// would send every one of them to the next round on every launch
-        /// (simulator run 2026-11-29).
+        /// bark's live `vtxo_refresh_expiry_threshold` (216 on mainnet, 36
+        /// on signet from bark 0.9.1; 144 / 12 before), read back from the
+        /// wallet config. The scheduled refresh height is derived from it, so
+        /// the mainnet constant must not be used here: Second's signet VTXOs
+        /// live 144 blocks, and `expiry − 216` would send every one of them
+        /// to the next round on every launch (simulator run 2026-11-29, with
+        /// the then constant of 144).
         let expiryThresholdBlocks: Int
     }
 
@@ -445,7 +447,8 @@ class VTXORefreshService {
         let (candidates, heldBack) = rejectionBackoff.filter(
             guarded,
             currentBlockHeight: currentBlockHeight,
-            now: now()
+            now: now(),
+            thresholdBlocks: expiryThresholdBlocks
         )
         if !heldBack.isEmpty {
             Self.logger.info("Holding back \(heldBack.count) VTXO(s) the server rejected as unusable within the last 24h")
@@ -473,7 +476,7 @@ class VTXORefreshService {
                     && !candidateIds.contains(vtxo.id)
                     && !lockedIds.contains(vtxo.id)
                     && !exitingIds.contains(vtxo.id)
-                    && !rejectionBackoff.shouldSkip(vtxo, currentBlockHeight: currentBlockHeight, now: now())
+                    && !rejectionBackoff.shouldSkip(vtxo, currentBlockHeight: currentBlockHeight, now: now(), thresholdBlocks: expiryThresholdBlocks)
             }
         } catch {
             Self.logger.warning("Could not read locked round inputs; no scheduled coin will be used to carry dust this pass: \(error.localizedDescription)")

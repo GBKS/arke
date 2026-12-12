@@ -229,7 +229,8 @@ class BalanceRefreshStatusViewModel {
             }
             let heldBackIds = walletManager.heldBackVtxoIds(
                 among: guarded,
-                currentBlockHeight: latestBlockHeight
+                currentBlockHeight: latestBlockHeight,
+                thresholdBlocks: threshold
             )
             heldBackVtxos = guarded.filter { heldBackIds.contains($0.id) }
             let unscheduled = guarded.filter { !heldBackIds.contains($0.id) }
@@ -267,7 +268,8 @@ class BalanceRefreshStatusViewModel {
             } ?? []
             let heldBackHostIds = walletManager.heldBackVtxoIds(
                 among: hostCandidates,
-                currentBlockHeight: latestBlockHeight
+                currentBlockHeight: latestBlockHeight,
+                thresholdBlocks: threshold
             )
             let hosts = hostCandidates.filter { !heldBackHostIds.contains($0.id) }
             let toCandidate: (VTXOModel) -> RefreshSchedule.Candidate = {

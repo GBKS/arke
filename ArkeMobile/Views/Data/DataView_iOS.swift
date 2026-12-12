@@ -63,43 +63,6 @@ struct DataView_iOS: View {
                 BackgroundActivitySectionView_iOS(reloadTrigger: reloadTrigger)
 
                 DebugLogExportButton_iOS()
-
-                /*
-                VStack {
-                    Button(action: {
-                        Task {
-                            try? await manager.maintenanceDelegated()
-                        }
-                    }) {
-                        Text("Run maintenance")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.Arke.gold4)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.regular)
-                    .tint(Color.Arke.gold)
-                    .padding(.bottom, 20)
-                    
-                    Button(action: {
-                        Task {
-                            try? await manager.sync()
-                        }
-                    }) {
-                        Text("Sync")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Color.Arke.gold4)
-                            .frame(maxWidth: .infinity)
-                            .padding(.horizontal, 20)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.regular)
-                    .tint(Color.Arke.gold)
-                    .padding(.bottom, 20)
-                }
-                .padding(.horizontal)
-                 */
             }
         }
         .navigationTitle(L10n.dataXrayTitle)

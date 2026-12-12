@@ -17,7 +17,9 @@ struct VTXOHealth: Sendable {
     init(
         expiredVTXOs: [VTXOModel] = [],
         vtxosExpiringSoon: [VTXOModel] = [],
-        thresholdBlocks: Int = 144 // ~1 day
+        // bark's mainnet must-refresh window (216 from bark 0.9.1); the live
+        // value is per network and is not threaded in here yet
+        thresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks
     ) {
         self.expiredVTXOs = expiredVTXOs
         self.vtxosExpiringSoon = vtxosExpiringSoon
@@ -105,7 +107,7 @@ struct VTXOHealth: Sendable {
     static func calculate(
         from vtxos: [VTXOModel],
         currentBlockHeight: Int,
-        expiryThresholdBlocks: Int = 144
+        expiryThresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks
     ) -> VTXOHealth {
         let expired = vtxos.filter { vtxo in
             vtxo.expiryHeight <= currentBlockHeight && !vtxo.isSpent

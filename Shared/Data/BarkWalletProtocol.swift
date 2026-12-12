@@ -132,11 +132,13 @@ protocol BarkWalletProtocol: ExitClaimWallet {
     func syncArk() async throws
     /// Onchain BDK sync alone (one FFI call on the onchain wallet).
     func syncOnchain() async throws
+    /// Refreshes bark's due set as `Config.autoRefreshStrategy` says (bark
+    /// 0.9.1; the app runs `.delegated`): submits a delegated next-round
+    /// refresh and returns its round state id, or nil when nothing was due.
     func maintenanceRefresh() async throws -> String?
 
     // MARK: - Delegated / Non-interactive Operations
 
-    func maintenanceDelegated() async throws
     func refreshVtxosDelegated(vtxoIds: [String]) async throws -> RoundState?
     /// Delegated refresh the server runs once the chain tip reaches
     /// `scheduledHeight` instead of in the next round. The fee is priced at
@@ -145,9 +147,13 @@ protocol BarkWalletProtocol: ExitClaimWallet {
     func refreshVtxosScheduled(vtxoIds: [String], scheduledHeight: UInt32) async throws -> RoundState?
     
     // MARK: - Server Connection
-    
-    func refreshServer() async throws
-    
+
+    /// Open a new connection to the Ark server and run bark's server check
+    /// on it (fee schedule, safety limits, pinned server key). The old
+    /// connection is kept if the new one fails (bark `reconnect_server`,
+    /// 0.9.1; replaces `refresh_server`).
+    func reconnectServer() async throws
+
     // MARK: - Round Management
     
     func cancelAllPendingRounds() async throws
@@ -249,7 +255,17 @@ protocol BarkWalletProtocol: ExitClaimWallet {
      * Calling this multiple times stops the previous daemon and starts a new one.
      */
     func runDaemon() async throws
-    
+
+    /**
+     * Wake the daemon: restart it on a new server connection, or start it
+     * when it is not running. For the return to the foreground, where the
+     * connection may have died while the app was suspended without the
+     * daemon noticing for over a minute. Returns at once; the previous
+     * daemon gets a few seconds to finish and is then aborted (bark
+     * `wake_daemon`, 0.9.1).
+     */
+    func wakeDaemon() async throws
+
     /**
      * Stop the wallet daemon.
      *

@@ -194,9 +194,11 @@ extension BarkWalletFFI {
             let ffiBalance = try await onchainWallet.balance()
             
             Self.logger.notice("Onchain balance retrieved - Total: \(ffiBalance.totalSats) sats")
-            Self.logger.debug("Confirmed: \(ffiBalance.confirmedSats) sats, Pending: \(ffiBalance.pendingSats) sats")
-            
-            // Convert FFI OnchainBalance to OnchainBalanceResponse (direct 1:1 mapping)
+            // `immatureSats` (bark 0.9.1): unspendable coinbase outputs, part
+            // of `totalSats`; a user wallet never holds any, so it is logged only
+            Self.logger.debug("Confirmed: \(ffiBalance.confirmedSats) sats, Pending: \(ffiBalance.pendingSats) sats, Immature: \(ffiBalance.immatureSats) sats")
+
+            // Convert FFI OnchainBalance to OnchainBalanceResponse (immature stays inside total)
             let response = OnchainBalanceResponse(
                 totalSat: Int(ffiBalance.totalSats),
                 confirmedSat: Int(ffiBalance.confirmedSats),

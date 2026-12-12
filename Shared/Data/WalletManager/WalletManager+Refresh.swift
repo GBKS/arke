@@ -15,7 +15,8 @@ extension WalletManager {
     
     // MARK: - Server Connection
     
-    /// Refresh connection to the ASP server
+    /// Refresh connection to the Ark server (bark `reconnect_server`: a new
+    /// connection plus the server check; the old one stays on failure).
     /// - Returns: whether the server round-trip succeeded. Callers must use
     ///   this rather than `error == nil`: a failure sets `error`, but success
     ///   leaves a stale error from an earlier step in place.
@@ -27,12 +28,35 @@ extension WalletManager {
         }
 
         do {
-            try await wallet.refreshServer()
+            try await wallet.reconnectServer()
             return true
         } catch {
             Self.logger.error("Failed to refresh server: \(error)")
             self.error = "Failed to refresh server connection: \(error.localizedDescription)"
             return false
+        }
+    }
+
+    /// Restart bark's daemon on a fresh server connection after the app
+    /// returns to the foreground (bark 0.9.1 `wake_daemon`): the mailbox and
+    /// round streams may have died while the app was suspended, and the
+    /// daemon's own keepalive takes over a minute to notice. Non-fatal; the
+    /// launch path starts the daemon with `runDaemon` and does not call this.
+    func wakeDaemonAfterForeground() async {
+        // Same gate as `performRefresh`: a read-only device has no bark
+        // handle, and a wallet still opening gets its daemon from the launch
+        // path (review 2026-12-11, F4). Teardown resets `isInitialized`
+        // before it stops the daemon, so no wake lands during a stop.
+        guard !isReadOnlyMode else { return }
+        guard let wallet = wallet, isInitialized,
+              (wallet as? BarkWalletFFI)?.isWalletOpen ?? true else {
+            Self.logger.notice("⏭️ [Daemon] Foreground wake skipped — wallet not open")
+            return
+        }
+        do {
+            try await wallet.wakeDaemon()
+        } catch {
+            Self.logger.warning("⚠️ Could not wake the wallet daemon on foreground: \(error.localizedDescription)")
         }
     }
     

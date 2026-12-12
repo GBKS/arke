@@ -5,13 +5,16 @@ adopted by the app, with the feature implications of each item. Serves as
 roadmap inspiration: when looking for the next feature, check here first —
 some features are one protocol method away.
 
-**Baseline:** bark-ffi-bindings **v0.28.0** (bark **v0.9.0**), tag
-`v0.28.0+bark-0.9.0` (tag object `c93f778`, commit `1c65cc1`), pinned as
-an exact revision in the project since 2026-11-20. The bump rebuilds the
-binary (`bark-ffi` crate `ca8f174` → `773b171`, uniffi 0.31.2 unchanged);
-the Swift surface change is mostly additive, with one required `Config`
-field and a re-shaped `BoardFundingInfo`, see "New in v0.28.0". The
-v0.27.0 bump (2026-11-18) was additive. The v0.26.0 comparison against
+**Baseline:** bark-ffi-bindings **v0.29.0** (bark **v0.9.1**), tag
+`v0.29.0+bark-0.9.1` (tag object `97f19ca`, commit `f7df465`), pinned as
+an exact revision in the project from the 2026-12-11 bump
+(`Migrations/Bark-0.28.0-to-0.29.0/`). `bark-ffi` now lives in the bark
+repository (`ffi/`), pinned by bark tag commit `712053a`; uniffi 0.31.2
+unchanged. The Swift surface change: one `Config` field removed and one
+added, two `WalletProtocol` methods removed and two added, one new
+`OnchainBalance` field, see "New in v0.29.0". The v0.28.0 bump
+(2026-11-20) rebuilt the binary with one required `Config` field and a
+re-shaped `BoardFundingInfo`; the v0.27.0 bump (2026-11-18) was additive. The v0.26.0 comparison against
 `Shared/Data/BarkWalletProtocol.swift` and actual `BarkWalletFFI` usage
 (2026-10-25) remains the basis for everything below it; v0.26.1
 (2026-10-27) had changed nothing in the generated Swift.
@@ -25,6 +28,47 @@ it to the Adopted-since list at the bottom with the date. Sibling doc:
 *we* haven't used yet).
 
 ---
+
+## New in v0.29.0 (bark v0.9.1)
+
+Theme: bark schedules its own refreshes; the daemon reconnects. Diffed
+between the two tags' generated `Bark.swift` on 2026-12-11
+(`Migrations/Bark-0.28.0-to-0.29.0/`). Adopted in the same bump:
+`Config.autoRefreshStrategy` (set to `.delegated`, DECIDED 2026-12-11),
+`reconnectServer()` (replaces the removed `refreshServer()`),
+`wakeDaemon()` (foreground return). Removed upstream: `maintenanceDelegated()`
+(the strategy decides), `Config.serverAccessToken` (the server stopped
+enforcing tokens).
+
+### `AutoRefreshStrategy.disabled`
+
+The third strategy: nothing refreshes early, the scheduled delegated
+refresh runs at its height. Feature implication: none for Arké; the app
+runs `.delegated`. Not adopted.
+
+### `maintenanceRefresh()` under `.delegated`
+
+Still `String?`, now the round state id of the submitted delegated
+refresh instead of a round status. Feature implication: a debug action
+that could show which round state a maintenance pass created. On the
+protocol since before; no caller on the policy path.
+
+### Not exposed by the FFI, exists in bark 0.9.1
+
+- The three schedule knobs `vtxo_refresh_schedule_margin` (72 / 12),
+  `vtxo_refresh_participation_delta` (144 / 6) and
+  `vtxo_refresh_schedule_grace` (24 / 12), mainnet / other; defaults apply.
+- `FlushReport` (`stale`, `unrefreshable`, `rounds_disabled`, `excluded`,
+  `failed`) and `RefreshManager::reports`: feedback ask 28.
+- `ArkInfo.max_round_participation_inputs`, `max_round_amount`,
+  `max_board_amount`: the planner caps come from these; the Swift
+  `ArkInfo` is unchanged.
+- `metadata.destination_vtxos` on arkoor send movements (#2907): the ids a
+  send creates for the receiver, which would let a sender name the
+  payment to a receiver-side service. Not in `Movement`.
+- `Wallet::run_refresh_manager` / `flush_refresh_schedule` /
+  `shutdown_refresh_manager`: the daemon drives these; a host without the
+  daemon would need them.
 
 ## New in v0.28.0 (bark v0.9.0)
 
@@ -510,6 +554,15 @@ the FFI, policy lives in `WalletManager`).
   rule shared with `progressExits` / `drainExits`
   (`ExitProgressionLogic.exitFeeRateOverride`). Pinned by
   `ExitCostEstimateTests`.
+- **`Config.autoRefreshStrategy = .delegated`**, **`reconnectServer()`**,
+  **`wakeDaemon()`** — 2026-12-11, v0.29.0 bump. The strategy makes bark's
+  `maintenance` and the daemon submit delegated next-round refreshes for
+  the due set instead of joining rounds interactively (DECIDED 2026-12-11).
+  `reconnectServer` replaces the removed `refreshServer` behind the
+  unchanged `WalletManager.refreshServer()` (launch Step 1, backup-import
+  server check). `wakeDaemon` runs on the scene's background → active
+  transition through `WalletManager.wakeDaemonAfterForeground`
+  (`Migrations/Bark-0.28.0-to-0.29.0/`).
 - **`refreshVtxosScheduled(vtxoIds:scheduledHeight:)`** — 2026-11-29, on
   the protocol, called by `VTXORefreshService` to schedule each unscheduled
   spendable VTXO at the latest safe height — bark's must-refresh threshold, or the first block where its refresh fee is zero if that is later (bark's

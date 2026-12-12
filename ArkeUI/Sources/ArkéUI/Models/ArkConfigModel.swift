@@ -113,9 +113,11 @@ public struct ArkConfigModel: Codable, Sendable {
         fallbackFeeRate ?? 10  // Default to 10 sat/vB if not set
     }
 
-    // Formatted VTXO refresh threshold with default
+    // VTXO refresh threshold, falling back to bark's mainnet default when the
+    // config did not report one (216 blocks from bark 0.9.1; was 144). The
+    // app pins this against `RefreshExclusion.hardExpiryThresholdBlocks`.
     public var vtxoRefreshThresholdBlocks: UInt32 {
-        vtxoRefreshExpiryThreshold ?? 144  // Default to 144 blocks if not set
+        vtxoRefreshExpiryThreshold ?? 216
     }
 
     // The chain this config runs on, as bark reports it ("bitcoin", "signet", …).

@@ -179,29 +179,29 @@ extension BarkWalletFFI {
         try await syncArk()
     }
     
-    // MARK: - Server Connection (New in FFI)
-    
-    func refreshServer() async throws {
-        // Refresh the Ark server connection
-        
+    // MARK: - Server Connection
+
+    /// New connection plus bark's server check; the old connection stays if
+    /// this fails (bark 0.9.1 `reconnect_server`, the renamed `refresh_server`).
+    func reconnectServer() async throws {
         if isPreview {
             return
         }
-        
+
         guard let wallet = wallet else {
             throw BarkWalletFFIError.walletNotInitialized
         }
-        
-        Self.logger.debug("Refreshing server connection via FFI...")
-        
+
+        Self.logger.debug("Reconnecting to the server via FFI...")
+
         do {
-            try await wallet.refreshServer()
+            try await wallet.reconnectServer()
             Self.logger.info("Server connection refreshed")
         } catch let error as Bark.Error {
-            Self.logger.error("FFI Error refreshing server: \(error)")
+            Self.logger.error("FFI Error reconnecting to the server: \(error)")
             throw BarkWalletFFIError.configurationError("Failed to refresh server: \(error.localizedDescription)")
         } catch {
-            Self.logger.error("Error refreshing server: \(error)")
+            Self.logger.error("Error reconnecting to the server: \(error)")
             throw error
         }
     }

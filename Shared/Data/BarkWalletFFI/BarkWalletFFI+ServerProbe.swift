@@ -184,7 +184,6 @@ extension BarkWalletFFI {
 
         let config = Config(
             serverAddress: serverURL,
-            serverAccessToken: nil,
             esploraAddress: nil,          // create() never touches the chain source
             bitcoindAddress: nil,
             bitcoindCookiefile: nil,
@@ -192,6 +191,7 @@ extension BarkWalletFFI {
             bitcoindPass: nil,
             vtxoRefreshExpiryThreshold: nil,
             vtxoExitMargin: nil,
+            autoRefreshStrategy: nil,     // scratch wallet never refreshes; see makeConfig for the real value
             boardLifetime: nil,           // scratch wallet never boards; see makeConfig for the real value
             htlcRecvClaimDelta: nil,
             fallbackFeeRate: defaultFallbackFeeRateSatPerVb,

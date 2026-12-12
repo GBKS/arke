@@ -88,7 +88,7 @@ final class ProcessStateService {
     }
     
     /// Refresh VTXO health status
-    func refreshVTXOHealth(vtxos: [VTXOModel], blockHeight: Int, thresholdBlocks: Int = 144) {
+    func refreshVTXOHealth(vtxos: [VTXOModel], blockHeight: Int, thresholdBlocks: Int = RefreshExclusion.hardExpiryThresholdBlocks) {
         self.currentBlockHeight = blockHeight
         self.vtxoHealth = VTXOHealth.calculate(
             from: vtxos,

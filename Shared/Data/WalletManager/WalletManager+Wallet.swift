@@ -170,7 +170,7 @@ extension WalletManager {
             // server is not a mismatch: the import stands and the next launch
             // connects.
             do {
-                try await wallet.refreshServer()
+                try await wallet.reconnectServer()
             } catch {
                 if Self.isServerKeyMismatch(error) {
                     Self.logger.error("❌ Restored backup belongs to another Ark server than \(config.arkServerBaseURL): \(error.localizedDescription)")
