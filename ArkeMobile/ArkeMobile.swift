@@ -19,6 +19,13 @@ struct Arke_mobile: App {
     /// Scene phase for detecting app lifecycle events
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Set when the scene reaches `.background`, consumed when it becomes
+    /// `.active` again. SwiftUI reports the return as background → inactive
+    /// → active, so `oldPhase == .background` never holds on the `.active`
+    /// step; the foreground tasks below were unreachable through this hook
+    /// until the 2026-12-11 simulator check (bark 0.9.1 bump).
+    @State private var resumedFromBackground = false
+
     /// Shared service container for tag and contact management
     let serviceContainer = ServiceContainer.shared
 
@@ -76,6 +83,8 @@ struct Arke_mobile: App {
             let walletManager = AppRuntime.current?.walletManager
 
             if newPhase == .background {
+                resumedFromBackground = true
+
                 // Safety-net BGTask submit: guarantees a pending refresh
                 // request exists even if no foreground path scheduled one
                 // (Docs/Archive/Implementations/RELAY_AUTH_BACKGROUND_REFRESH_PLAN.md, design item 4).
@@ -101,7 +110,20 @@ struct Arke_mobile: App {
                 // (Background_Activity_Journal.md)
                 Task { await BackgroundEventJournal.shared.compactIfNeeded() }
 
-                if oldPhase == .background, let walletManager {
+                // A plain active ↔ inactive flicker (Control Center, a system
+                // alert) never set the flag and runs none of this
+                if resumedFromBackground, let walletManager {
+                    resumedFromBackground = false
+                    Self.logger.info("📲 Scene returned to the foreground from the background")
+
+                    // Restart bark's daemon on a fresh server connection: its
+                    // mailbox and round streams may have died while suspended,
+                    // and its own keepalive takes over a minute to notice
+                    // (bark 0.9.1 `wake_daemon`; Migrations/Bark-0.28.0-to-0.29.0)
+                    Task {
+                        await walletManager.wakeDaemonAfterForeground()
+                    }
+
                     // User brought app to foreground - check if we have active exits
                     Task {
                         if let service = walletManager.exitProgressionService,
