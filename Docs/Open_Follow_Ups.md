@@ -80,10 +80,7 @@ committed exit cost estimate change (022606e): the same signet forced move
 
 ### Queue (rewritten 2026-12-12)
 
-1. **Retire the app's scheduling pass (bark 0.9.1 bump, step 2)** — Tier
-   1 Exits entry below, DECIDED 2026-12-11, unblocked by step 1's
-   simulator and phone runs; uncommitted step 1 goes in first.
-2. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
+1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
    DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. Committed
    022606e + d1f61d2 2026-11-24/25; **waits on the signet forced move
    device check**, then closes.
@@ -99,7 +96,11 @@ deferral (`Features/Launch_Init_Deferral.md` §13; phone check 2, simulator
 check 3, soak with the next Organizer pull; Done log, with its Tier 4 twin).
 Closed 2026-12-12: the bark 0.9.1 / bindings v0.29.0 bump, step 1
 (`Migrations/Bark-0.28.0-to-0.29.0/README.md`; built, reviewed, suite
-green, simulator and phone runs passed; Done log).
+green, simulator and phone runs passed; Done log). Closed 2026-12-12,
+same day: step 2, the app's scheduling pass retired
+(`Features/Refresh_Pass_Retirement.md`; built, reviewed, suite green,
+simulator faucet run and phone export passed; Done log; the dust fold-in
+drop and the `scheduling` copy both DECIDED 2026-12-16).
 
 Re-tiered 2026-12-09 (stale-entry check): the Production schema entry
 closed (deployed 2026-10-26; the TestFlight sync check went to Tier 2); the
@@ -255,20 +256,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   message** (Reminders).
 
 ### Exits
-
-- [ ] **Retire the app's scheduling pass (bark 0.9.1 bump, step 2)** —
-  DECIDED 2026-12-11 as the second half of the bump. bark 0.9.1 plans
-  and submits a delegated refresh for every spendable VTXO at the end of
-  every `sync` (`bark/src/refresh/planner.rs`), so `RefreshSchedule`'s
-  height rule and the `refreshVtxosScheduled` calls in
-  `VTXORefreshService` duplicate it. Keep the card and X-Ray reading
-  round states, the reminders, and the dust fold-in: neither step 1 run
-  (simulator 2026-12-11, phone 2026-12-12) held unexpired dust, so
-  whether bark fails it every flush (feedback ask 27) is still only read
-  from the planner source. Re-base `Features/Scheduled_Refresh.md` §2 on
-  0.9.1 and revisit `Background_Execution.md` Phase 2. Plan and the
-  two-planner analysis: `Migrations/Bark-0.28.0-to-0.29.0/README.md`
-  §B2 and "Step 2". Unblocked 2026-12-12 (step 1 done).
 
 - [ ] **Replace the hand-rolled exit cost estimate with
   `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").
@@ -659,6 +646,21 @@ names the fix it verifies; the write-ups are in the Done log.
   moved from row to list), check a tag-filtered and a contact-filtered list.
 ### Exits and refresh
 
+- [ ] **Airplane-mode launch after the scheduling-pass retirement** (review
+  P1, 2026-12-12): the reconcile and the card's load now read bark's due
+  set, which needs the server (`require_server` inside `refresh_snapshot`).
+  Offline both land safe (no CTA, previous reminder kept) but each reconcile
+  logs an error and the card awaits the call; confirm the row does not sit
+  blank and the launch does not stall. `Features/Refresh_Pass_Retirement.md`
+  §8 P1.
+- [ ] **Dust watch lines in phone exports** (DECIDED 2026-12-16 with the
+  fold-in drop): no run has yet held a coin under 330 sats. In each export
+  look for bark's `VTXO … is dust, should be refreshed on next opportunity`
+  and any `Refreshing N VTXOs` whose total is under 330 sats followed by
+  the floor error. If they recur for a coin bark never places, the no-host
+  pad returns as one next-round call behind the fee bound (code at
+  24c5875). `Features/Refresh_Pass_Retirement.md` §3.
+
 - [ ] **CPFP child linking after a fast exit confirmation (bark 0.9.0)**
   (filed 2026-11-20, review of the v0.28.0 bump): a confirmed exit tx no
   longer names its CPFP child, so `extractUserFundedTransactionIds` finds
@@ -951,6 +953,11 @@ log).
   offboard takes a long time. (The "minimum only after X-Ray" half closed
   2026-10-19, Done log; its device check is owed with the image line below.)
 - [ ] **Fee summary — move to savings showed up as a send**.
+- [ ] **Hidden "Refresh now" pill stays in the accessibility tree** (seen
+  2026-12-12 in the step 2 simulator run): `BalanceRefreshTag` hides with
+  `opacity(0)` only, so VoiceOver can still land on "Refresh now" while the
+  card state is `.refused` or `.scheduled`. Add `accessibilityHidden` on
+  the same condition. `Features/Refresh_Pass_Retirement.md` §8.
 - [ ] **Full bitcoin format — add satcomma spacing** (nothing in
   `BitcoinFormatter` does it).
 

@@ -113,6 +113,20 @@ Our pass (`VTXORefreshService.checkAndRefreshVTXOs`) runs after a sync or
 a movement event, so bark has already scheduled any new VTXO by then and
 Guard C reports it covered. What remains of our pass:
 
+> **Corrected 2026-12-12 (step 2 review, F1):** "Guard C reports it
+> covered" is false. A planner-placed scheduled refresh writes no pending
+> movement until the server runs it and locks no input
+> (`bark/src/refresh/mod.rs` `submit_planned_participation`,
+> `round/mod.rs` `join_delegated_round` doc), and the binding's
+> `RoundState` has no input list, so the app cannot see per coin what
+> bark scheduled. Under this step's code the pass would therefore have
+> re-submitted every bark-scheduled coin at its own earlier height, one
+> superseded participation per coin per lifetime (not a loop: the app's
+> participation does carry a movement). Neither run below showed it
+> because both wallets held only app-placed participations from 0.9.0.
+> Step 2 (`Features/Refresh_Pass_Retirement.md`, R8/R9) removes the pass
+> and bases the card on bark's due set instead.
+
 | Our rule | After the bump |
 |---|---|
 | §3.2 height, `expiry − threshold` | read live, so it becomes `expiry − 216` on mainnet: 72 blocks **earlier** than bark's auto height, still inside Second's 288-block free window (fee 0 either way). bark keeps the earlier schedule, so no height fight. **But (review F2):** with the app open, the daemon's maintain under `delegated` submits a next-round refresh for every must-refresh VTXO whose participation is not frozen, as soon as the must window opens (216 blocks out). bark's own auto-height participation (144 out) is not frozen then and is pulled forward; the app's participation at 216 out is at or below the tip by then, hence frozen and kept. bark's planner height only matters for a wallet closed through the must window. Step 2's premise "bark's height rule equals ours" therefore holds only for a closed wallet; on a fee-charging server the daemon's next-round pull is what an open wallet pays. |

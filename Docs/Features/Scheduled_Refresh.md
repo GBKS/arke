@@ -17,10 +17,12 @@ manual refresh tap and whether it needs a push server.
 refresh for every spendable VTXO itself, at the end of every `sync`, which
 overtakes §3.1 to §3.3 and parts of §3.11; C7, C8, C11 and C12 below are
 read at `bark-0.9.0` and move. The bump and its two-planner analysis are
-in `Migrations/Bark-0.28.0-to-0.29.0/README.md` (§B1, §B2); the follow-up
-that retires this plan's scheduling half is the Tier 1 → Exits entry
-"Retire the app's scheduling pass". Everything below this line describes
-the code as built against bark 0.9.0 and is left as written.
+in `Migrations/Bark-0.28.0-to-0.29.0/README.md` (§B1, §B2). **The
+scheduling half of this plan was retired on 2026-12-12**
+(`Features/Refresh_Pass_Retirement.md`: §3.1–§3.3 and §3.11 are bark's
+planner now; the reconcile pass, "Refresh now", the card and the reminder
+of §3.5–§3.7 stay, re-based there in §2). Everything below this line
+describes the code as built against bark 0.9.0 and is left as written.
 
 Backlog entry: `Open_Follow_Ups.md`, Tier 1 → Exits, "Scheduled refresh".
 Companion docs: `Refresh_Deduplication.md` (the current scheduling model and
@@ -91,7 +93,7 @@ visible from here; the server claims hold for the tag our bindings wrap.
 | C3 | `RoundState` carries `state: RoundFlowKind` (`delegatedPending` / `pending` / `ongoing`) and `scheduledHeight: UInt32?`, "only set while state is delegatedPending". `pendingRoundStates()` is on the protocol, the FFI and `WalletManager+Operations`. | verified | `Bark.swift:9722-9736`, `:11929`; `BarkWalletProtocol.swift:150`; `WalletManager+Operations.swift:241` |
 | C4 | bark prices a scheduled refresh at the scheduled height: `build_scheduled_refresh_participation(vtxos, height)` → `inner_build_refresh_participation(vtxos, Some(height))`, "with the refresh fee calculated at `height`". | verified | `bark/src/lib.rs:2388-2402`, `:2515-2531` |
 | C5 | A delegated scheduled refresh does **not** lock its inputs on the client. Inputs are locked only when an interactive attempt starts. Spending a scheduled VTXO works as normal. | verified | `bark/src/round/mod.rs:2101-2114` ("The inputs are only locked once an attempt starts"), `:749-751` |
-| C6 | bark writes the `Pending` refresh movement before the server call and marks it Failed if the call throws (`new_guarded_movement_with_update`, `OnDropStatus::Failed`). Same as the non-scheduled delegated path, so Guard C sees a scheduled refresh from the moment it is made. | verified | `bark/src/round/mod.rs:2116-2141` |
+| C6 | bark writes the `Pending` refresh movement before the server call and marks it Failed if the call throws (`new_guarded_movement_with_update`, `OnDropStatus::Failed`). Same as the non-scheduled delegated path, so Guard C sees a scheduled refresh from the moment it is made. **False at bark 0.9.1 for scheduled heights** (2026-12-12): a scheduled participation gets its movement only once the server has run it, and `refresh_vtxos_scheduled` now goes through the same path; next-round participations still write it. `Refresh_Pass_Retirement.md` R8. | verified at 0.9.0; superseded | `bark/src/round/mod.rs:2116-2141` |
 | C7 | On sync, a `NonInteractivePending` state whose server record is gone gets `RoundNotFound`: inputs unlocked, movement finished as `Failed`, flow `Failed`. | verified for the branch; the mapping of the gRPC not-found status to `HarkProgressResult::RoundNotFound` is **derived** from the branch comment, not traced through `progress_delegated` | `bark/src/round/mod.rs:772-800` |
 | C8 | If a scheduled refresh loses some but not all inputs (one spent elsewhere), bark 0.9.0 enters `Redelegating` and resubmits the rest at the same scheduled height on the next sync. Losing all inputs goes through C7. | verified | `bark/src/round/mod.rs:464-520`, `:752-768` |
 | C9 | A scheduled refresh cannot be cancelled from the client: `try_cancel` bails for `NonInteractivePending` and `Redelegating` ("not yet possible to cancel pending delegated rounds"). | verified | `bark/src/round/mod.rs:331-336` |

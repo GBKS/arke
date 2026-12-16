@@ -509,6 +509,11 @@ sure `refreshAfterVTXOChange()` has run before the exclusion is computed.
 `refreshManually()` doesn't require `isRunning`, so it is safe to call while
 the service is stopped.
 
+*2026-12-12:* since bark 0.9.1 schedules every refresh itself at the end of
+`sync` (`Features/Refresh_Pass_Retirement.md`), a background pass needs no
+refresh writer of its own; the constraint above still holds for anything
+that would call `refreshVtxosDelegated` directly.
+
 ## 8. Corrections owed to Exit_Refresh_Coordination.md
 
 1. **`cancelPendingRound` is not a remedy for pending delegated rounds**

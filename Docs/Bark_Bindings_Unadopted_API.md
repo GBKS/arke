@@ -569,4 +569,8 @@ the FFI, policy lives in `WalletManager`).
   due set still goes through `refreshVtxosDelegated`). Height rule in
   `RefreshSchedule`, pinned by `RefreshScheduleTests`; `RoundState.state` /
   `scheduledHeight` drive the card's scheduled state
-  (`Features/Scheduled_Refresh.md`).
+  (`Features/Scheduled_Refresh.md`). **Unused since 2026-12-12:** bark
+  0.9.1's planner schedules every VTXO itself, so the app's height rule and
+  its calls were retired (`Features/Refresh_Pass_Retirement.md`); the
+  method stays on the protocol as an FFI mirror. The card still reads
+  `RoundState`.

@@ -731,6 +731,13 @@ message plumbing already exists; it just doesn't wake anything yet.
 Schedule against `getNextRequiredRefreshBlockheight()`. Reuse
 `VTXORefreshService`'s existing pass. Small, high value.
 
+**Moot since bark 0.9.1 (2026-12-12, `Features/Refresh_Pass_Retirement.md`
+§2.4):** bark plans and submits every scheduled refresh at the end of
+every `sync`, so a background `sync` is the pass; `VTXORefreshService` no
+longer schedules anything, and Phase 2's refresh half is covered by the
+same fact (the mailbox wake already runs `refresh()`, whose Step 2a is the
+sync).
+
 ### Phase 4 — Exit progression via `BGProcessingTask`
 
 Progress + claim from the processing task, adaptively rescheduled against

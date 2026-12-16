@@ -10,6 +10,24 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-16
+- [x] **DECIDE — Dust fold-in: stay dropped, or restore the no-host pad?**
+  (PROPOSED 2026-12-12 as "drop", built that way with step 2 of the 0.9.1
+  bump). bark's planner rides dust along with a host coin itself; what it
+  lacks is the pad for dust already in its must window with no host, which
+  the app's rule 2 used to fill with the smallest real coin. Without it a
+  wallet whose only due coin is dust shows "Too small to refresh" and loses
+  it at expiry. **DECIDED 2026-12-16: stay dropped** (Christoph: "I agree
+  with your recommendation"). The watch lines became the Tier 2 look "Dust
+  watch lines in phone exports". `Features/Refresh_Pass_Retirement.md` §3.
+- [x] **DECIDE — Refresh sheet copy for the `scheduling` state** (step 2
+  of the 0.9.1 bump, 2026-12-12): "Your coins are being scheduled for a
+  refresh right now." and the "Already scheduling" result "These coins
+  are being scheduled right now. Nothing new was scheduled." replaced two
+  sentences that began "Arké is scheduling…". **DECIDED 2026-12-16: keep**
+  (Christoph: "The scheduling copy is fine").
+  `Features/Refresh_Pass_Retirement.md` §7.2.
+
 ## Moved from the open list 2026-12-12
 - [x] **bark 0.9.1 / bindings v0.29.0 bump, step 1** — Tier 1, funds path,
   DECIDED 2026-12-11 (pre-empts: upstream release with two delegated-round
@@ -27,6 +45,23 @@ section; the open file never holds ticked lines.
   FAILED` line is bark-ffi reading a cold lazy cell (feedback ask 29);
   ledger row 2026-12-11 for the scene-phase hook. Step 2 (retire the app's
   scheduling pass) is the Tier 1 Exits entry.
+- [x] **Retire the app's scheduling pass (bark 0.9.1 bump, step 2)** —
+  DECIDED 2026-12-11 as the second half of the bump. bark 0.9.1 plans
+  and submits a delegated refresh for every spendable VTXO at the end of
+  every `sync` (`bark/src/refresh/planner.rs`), so `RefreshSchedule`'s
+  height rule and the `refreshVtxosScheduled` calls in
+  `VTXORefreshService` duplicate it. Keep the card and X-Ray reading
+  round states and the reminders. Plan, build, review and simulator run
+  2026-12-12: `Features/Refresh_Pass_Retirement.md` (claims R1–R9, the
+  reconcile pass, review F1 fixed: the actionable set is bark's due set;
+  the dust call PROPOSED as "drop", built that way; suite 854 green;
+  signet faucet coin went to bark's planner, never to the card). Closed
+  2026-12-12: phone export read (mainnet, five coins, five pending round
+  states, `0 due per bark`, `0 actionable`, no app submission, no dust
+  lines, threshold 216 live, reminder renewed 4430 blocks out; plan §8).
+  The F1 lesson is a ledger row (class 5): Guard C cannot see a
+  planner-placed scheduled refresh, so step 1's "Guard C reports it
+  covered" and the parent plan's C6 were wrong at 0.9.1.
 
 ## Moved from the open list 2026-12-11
 - [x] **Backup restore is newest-wins with no wallet binding** (moved from
