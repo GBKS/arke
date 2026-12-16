@@ -211,7 +211,7 @@ keys, English only; translations follow the usual batch.
   race on a device, the origin of `prefilledSendAddress`.
 
 **Simulator 2026-12-02** (iPhone 17e signet wallet, screenshots in
-`~/workspace/Arke-sessions/screenshots/2026-12-02/`, 165352 / 165604 /
+`~/workspace/arke/data/sessions/screenshots/2026-12-02/`, 165352 / 165604 /
 165648): `chri@sto.ph` stays on the input screen with "Couldn't resolve
 this address. BIP-353: No payment instructions are published for this
 address. Lightning: Network error: A server with the specified hostname
@@ -340,7 +340,7 @@ three things. Rulings DECIDED 2026-12-03:
 
 ### 8.4 Simulator re-check (iPhone 17e signet wallet, 2026-12-03)
 
-Screenshots and notes: `~/workspace/Arke-sessions/screenshots/2026-12-03/`.
+Screenshots and notes: `~/workspace/arke/data/sessions/screenshots/2026-12-03/`.
 
 - `chri@sto.ph` pasted: the input form shows `chri@sto.ph` in "Send to",
   badge "Invalid", under the field "Couldn't resolve this address. BIP-353:

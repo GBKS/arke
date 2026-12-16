@@ -39,7 +39,7 @@ This is a UX fault, Tier 1.
 | # | Claim | Label |
 |---|---|---|
 | C1 | `Wallet.validateArkoorAddress(address:) async throws -> Bool` exists in the pinned bindings (rev 4670c1a, `Package.resolved`); doc: "same network and server, a supported VTXO policy, and only delivery mechanisms this bark supports … Errors only when the address does not parse." | verified, read in DerivedData `Arke-gknak…` (the other DerivedData checkout is the stale 0.25 line) |
-| C2 | bark-ffi at the pinned rev 4a1c1c0 implements it as `self.inner.validate_arkoor_address(&addr).await.is_ok()`: every `ArkoorAddressError`, including `Other` (no server connection), becomes `false`. | verified, `git show 4a1c1c0:src/core/wallet.rs` after fetching `~/workspace/bark-ffi` |
+| C2 | bark-ffi at the pinned rev 4a1c1c0 implements it as `self.inner.validate_arkoor_address(&addr).await.is_ok()`: every `ArkoorAddressError`, including `Other` (no server connection), becomes `false`. | verified, `git show 4a1c1c0:src/core/wallet.rs` after fetching `~/workspace/arke/upstream/bark-ffi` |
 | C3 | bark 0.8.0 checks network, then `ark_id().is_for_server(server_pubkey)`, then VTXO policy, then delivery; `require_server` connects lazily, so a cold offline wallet fails with `Other`. | verified, `git show bark-0.8.0:bark/src/arkoor.rs`, `bark/src/lib.rs` |
 | C4 | `parsePaymentRequest(payment:)` exists too and reports `invalidArkAddress(reason:)` per option. Not adopted here: it replaces the app parser (Tier 4 Track B). | verified, same bindings file |
 | C5 | Every ranking path funnels through `PaymentDestinationSelector.rankDestination(_:amount:context:exactFee:source:)`: `rankDestinations(from:)` → `rankDestinations(_:)` → it; `selectOptimalDestination`, `viableDestinations`, `isViable`, `viabilityReport` and the pre-send fresh ranking in `SendViewModel.executeSend` call it directly. Only `rerankDestinations` (sync, typed-amount re-rank) bypasses it. | verified by reading the file and grepping callers |
@@ -159,7 +159,7 @@ the reachability path. bark's check is a local comparison of the
 address's Ark id against the wallet's server key, so an address minted
 for a server that does not exist exercises it exactly. Recipe, for the
 next device day: a scratch crate depending on `ark-lib` from a worktree
-of `~/workspace/bark` at tag `lib-0.8.0`, calling
+of `~/workspace/arke/upstream/bark` at tag `lib-0.8.0`, calling
 `ark::Address::new(true, serverPubkey, VtxoPolicy::new_pubkey(userPubkey), vec![])`
 with fixed throwaway keys (`[0x11; 32]`, `[0x22; 32]`); the builder
 refuses an empty delivery list, `Address::new` does not, and the FFI doc
@@ -168,7 +168,7 @@ calls such an address valid. Output used:
 Nothing about it is secret or spendable.
 
 **Results** (screenshots and notes in
-`~/workspace/Arke-sessions/screenshots/2026-11-04/index.md`):
+`~/workspace/arke/data/sessions/screenshots/2026-11-04/index.md`):
 
 1. Quick flow via Paste: "Pay from Payments" row with the address and
    the orange reason, no amount field, no fee row, italic caption in the

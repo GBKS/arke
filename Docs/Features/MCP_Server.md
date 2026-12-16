@@ -60,7 +60,7 @@ tools, token handling, the shim) are reviewed when the doc is unparked.
 - Mobile has `remote-notification` background mode and receives CloudKit
   pushes for the SwiftData mirror; `CloudKitObserver` posts
   `.cloudKitDataDidChange` on import. The relay
-  (`~/workspace/arke-apns-relay-node`) holds APNs tokens per mailbox and
+  (`~/workspace/arke/services/relay`) holds APNs tokens per mailbox and
   already sends auth wake pushes.
 
 ## Track 1 — Desktop parity

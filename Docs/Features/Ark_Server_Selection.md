@@ -80,7 +80,7 @@ one field today. That is the root modelling problem.
 - `NetworkConfigReconciliationTests` is the only suite; it already asserts
   that `custom_ABC123` yields `.noUsableConfig`.
 
-### 2.4 bark at tag `bark-0.8.0` (verified in `~/workspace/bark`)
+### 2.4 bark at tag `bark-0.8.0` (verified in `~/workspace/arke/upstream/bark`)
 
 - `Wallet::create` connects to the server and **pins `server_pubkey` and
   `server_mailbox_pubkey` in `bark_properties`**. When
@@ -126,7 +126,7 @@ another server on the same chain fails with bark's pubkey refusal.
 `WalletManager.importWallet` deletes the directory on mismatch and retries;
 `importWalletWithBackup` deliberately does not.
 
-### 2.7 The push relay (verified in `~/workspace/arke-apns-relay-node`)
+### 2.7 The push relay (verified in `~/workspace/arke/services/relay`)
 
 `ARK_ADDR_ALLOWLIST` defaults to Second's two servers; any other `ark_addr`
 is rejected with `ark_addr_not_allowed`. The app sends
@@ -440,7 +440,7 @@ server read-only.
 - Relay registration: with a custom server the relay answers
   `ark_addr_not_allowed`. **Where this lives:** the allowlist is an
   environment variable (`ARK_ADDR_ALLOWLIST`) of the relay node in
-  `~/workspace/arke-apns-relay-node`, which Christoph operates. It is not
+  `~/workspace/arke/services/relay`, which Christoph operates. It is not
   app code and not the Ark server. Its purpose (README): the relay API
   token ships in the app and is effectively public, so without the list
   anyone could point the relay at a server they control. The relay
@@ -830,7 +830,7 @@ adversarial pass over the whole range and the device list.
   **Executed:** build green; the 30 tests of the four scoped suites pass
   (live probe included). Simulator walkthrough 2026-10-29 by the
   device-interaction agent, all ten steps passed (screenshots
-  `~/workspace/Arke-sessions/screenshots/2026-10-29/202531–203158.png`):
+  `~/workspace/arke/data/sessions/screenshots/2026-10-29/202531–203158.png`):
   default cover without label; sheet rows and checkmarks; Signet label and
   notice and video swap; empty address disables Check; typed
   `HTTPS://Ark.Zappin.Online/` → "Ark server found", Bitcoin, Esplora
@@ -920,7 +920,7 @@ adversarial pass over the whole range and the device list.
   footnote, then "Other options" with the three cards), no cover pill,
   "Connects to <host>." on the Create screen's creating and finished states
   and on the Import screen. Simulator walk, eight steps, all passed
-  (`~/workspace/Arke-sessions/screenshots/2026-10-30/104402–104720.png`):
+  (`~/workspace/arke/data/sessions/screenshots/2026-10-30/104402–104720.png`):
   default page, Other options, Development auto-pops back, signet notice
   without pill, custom save pops back with host card, checkmark moves to
   the custom card, Import caption. Fix from that look: a taller opening
@@ -936,7 +936,7 @@ adversarial pass over the whole range and the device list.
   look of the sheet copy the same morning: title "Server", terms link opens
   Safari and the sheet survives the round trip, operator footnote in the
   custom form, accessibility label "Server and network"
-  (`~/workspace/Arke-sessions/screenshots/2026-10-30/065155–065425.png`).
+  (`~/workspace/arke/data/sessions/screenshots/2026-10-30/065155–065425.png`).
 - **Device.** Fresh install on the phone, custom server Zappin on mainnet
   with a small boarding amount (min board is 20,000 sat there); a wrong
   URL failing at Check; a Second signet wallet end to end including faucet

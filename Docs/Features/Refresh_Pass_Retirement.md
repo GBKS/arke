@@ -342,7 +342,7 @@ bark and still rejected by the server as unusable.
   restart and the reconcile interleaved without a trip.
 - **Not seen:** any app-side submission, any `⚠️ … due for a refresh and
   not in flight` notice (the one due coin is held back), any error from
-  the reconcile. Screenshots: `~/workspace/Arke-sessions/screenshots/
+  the reconcile. Screenshots: `~/workspace/arke/data/sessions/screenshots/
   2026-12-12/` (152708 before, 153255 receipt, 154050 after).
 - **Side findings.** (1) bark's `bark::vtxo::selection` logs `VTXO … must
   be refreshed` at error level four times per card cycle, once per

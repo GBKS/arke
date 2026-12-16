@@ -837,7 +837,7 @@ the last line, no in-app "background updates are off" plumbing for now).
   heights adaptive exit scheduling reads
 - `ArkeMobile/AppDelegate_iOS.swift` — push entry points
 - `Shared/Data/WalletManager/WalletManager+Notifications.swift` — relay registration + mailbox observer
-- `~/workspace/arke-apns-relay-node` — relay source; `src/apns-sender.js`
+- `~/workspace/arke/services/relay` — relay source; `src/apns-sender.js`
   (push types per mailbox message), `protos/mailbox_server.proto`
   (mailbox message types)
 - `Docs/Initialization/` — startup wallet detection hardening (same

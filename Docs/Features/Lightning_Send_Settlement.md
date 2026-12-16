@@ -49,7 +49,7 @@ knowledge by 0.3 to 2.0 s before, 0.02 to 0.06 s after.
 
 ## 3. bark facts relied on
 
-Read at `~/workspace/bark` tag `bark-0.8.1` and `~/workspace/bark-ffi`
+Read at `~/workspace/arke/upstream/bark` tag `bark-0.8.1` and `~/workspace/arke/upstream/bark-ffi`
 revision `ca8f174` (the crate the v0.27.0 bindings pin). The 0.26→0.27
 migration README repeats the ones that count as bark facts.
 

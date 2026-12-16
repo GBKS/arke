@@ -14,7 +14,7 @@ blocks the exit.
 
 Read in the DerivedData checkout (`SourcePackages/checkouts/bark-ffi-bindings`,
 commit `1c65cc1`, the one `Package.resolved` pins) and at `bark-0.9.0` in
-`~/workspace/bark` (`git show bark-0.9.0:bark/src/exit/estimate.rs`).
+`~/workspace/arke/upstream/bark` (`git show bark-0.9.0:bark/src/exit/estimate.rs`).
 
 - **verified** Signature on `WalletProtocol` and `Wallet`:
   `estimateEmergencyExitFee(vtxoIds: [String], feeRateSatPerVb: UInt64?,
@@ -348,6 +348,56 @@ hourly check-in notification, tap it, confirm the log order
 Also worth one look: the "could not be estimated" card, reachable in the
 simulator by pulling to refresh with the server unreachable on mainnet
 config, or by passing an unknown id.
+
+**Done 2026-12-16 (Christoph, signet phone, build 28, four screenshots and
+the `arke-debug-20261216-165737.log` export).** One forced move of a single
+211,000-sat VTXO, started about 14:09 local.
+
+| | Card before Start | Actual |
+|---|---|---|
+| Exit transactions | 2, 765 sats ("Paid from your Savings as each one goes out") | 2: tx 1 confirmed at block 335391; tx 2 (CPFP child, 41,297 sats) fee 317 sats, 21 confirmations at 17:31 |
+| Final transaction (claim) | 1, 129 sats ("Taken from the moved amount") | `Drain PSBT created (fee: 129 sats)`, claim `a1425…87a71`, confirmed at block 335408, 6 confirmations at 17:32 |
+| Total | 894 sats | Activity row "Force moved 211.000 ₿ · −798 ₿" |
+
+**Verdicts.** The transaction count matched (2 + 1). The claim leg was
+exact (129 = 129). The exit leg, **derived** from the activity row (798 −
+129 = 669 sats actual against 765 estimated), was 14 % over, consistent
+with bark's `feeMargin`. The "Refresh scheduled" warning showed above the
+card (a refresh due in about 19h 40m) and the move finished well inside
+it: claim confirmed about 2 h 50 m after Start, signet at 1 sat/vB. The
+card's two legs are the right split; nothing to change.
+
+**What the log covers and does not.** The export's scope is "current
+session": it starts at the 16:56 local cold launch (31.9 s to wallet
+ready), whose exit check found the exit spendable, auto-progressed it
+and auto-claimed it in one pass (`Found 1 claimable exit(s) -
+auto-claiming…`, 7.72 s check). The `Exit cost estimate for 1 VTXO(s)`
+and `Unilateral exit started for 1 VTXOs` lines from 14:09 fell outside
+the export, so the card-versus-log comparison above rests on the
+screenshots. Christoph did tap a check-in notification before exporting,
+but the export holds no `Notification tap routed` line (a notice-level
+line, so it would have persisted). He may have force-quit and relaunched
+after the tap, and `DebugLogExporter` reads `OSLogStore` with
+`.currentProcessIdentifier` scope, so the tapped process's lines are not
+in the file; the background journal shows a 14:41 launch that could have
+been the process still alive at the tap. The owed cold-start check-in tap
+(`Features/Notification_Tap_Routing.md` §9) is therefore **not evidenced**
+and stays open; the next time, export before relaunching, or collect the
+phone's unified log over USB (`log collect --device`, not yet a Setup.md
+recipe). Not verified either:
+that the five check-in reminders re-armed at 16:57:30, after the claim
+broadcast but before its confirmation, were cancelled when the exit
+completed (`ExitProgressionService+LiveActivity` cancels them on activity
+end; no later log).
+
+**One display finding, filed Tier 3 Exits.** The Force Move Status header
+read "Network Fees 446 ₿" (317 + 129) while the activity row read −798 ₿.
+Transaction 1's step showed only txid, status and block, no amount or fee,
+so its fee (352 sats, **derived**) is missing from the header's sum.
+**Assumed** cause: `ExitStatusDetailView_iOS.loadLinkedTransactions`
+matches a wallet-origin CPFP child or the exit txid itself, and a
+confirmed `ExitTxStatus` no longer carries the child, so no wallet record
+is found for it. Not a money-path defect; the row's figure is right.
 
 Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, relocation only; the open entry is now a stub pointing here).
 

@@ -49,7 +49,7 @@ error for the phrase/file mismatch.
 | Word list | `EnglishWordListProvider().wordList` (BIP39 package) | computed property, rebuilds the 2048-element literal on every access; three callers, none cached |
 | Dead validators | `BarkWalletFFI.validateMnemonic(_:)` (private, no callers), `BIP39Usage.validate` | both carry a checksum TODO |
 | Backup restore | `WalletBackupService.restoreFromUserBackup` | checks the SQLite header only, then replaces the local database |
-| Mismatch at open | bark `Wallet::open`, tag `bark-0.8.0` (`~/workspace/bark`, `git show bark-0.8.0:bark/src/lib.rs`) | `if properties.fingerprint != fingerprint { bail!("incorrect mnemonic") }` before any chain or server call; the app's `importWalletWithBackup` catch block rolls back the seed, the KVS hash and the handle |
+| Mismatch at open | bark `Wallet::open`, tag `bark-0.8.0` (`~/workspace/arke/upstream/bark`, `git show bark-0.8.0:bark/src/lib.rs`) | `if properties.fingerprint != fingerprint { bail!("incorrect mnemonic") }` before any chain or server call; the app's `importWalletWithBackup` catch block rolls back the seed, the KVS hash and the handle |
 | Error classification precedent | `WalletManager.isServerKeyMismatch` | text match on the bark error, mapped to `BarkErrorArke.backupBelongsToAnotherServer` |
 | Clipboard precedent | `SendViewModel+Clipboard`, `ClipboardService.hasStrings()` | the paste affordance shows when the pasteboard has strings; content is read only on tap |
 | Suggestion API | `textInputSuggestions` | macOS only (`Phrase_Entry_Autocomplete.md` §2); on iOS the strip is custom |
@@ -326,7 +326,7 @@ into the grid only, never pasted from a tracked file.
   mobile suite: see the session note in `Open_Follow_Ups.md` / the commit
   message once it has run.
 - Simulator (iPhone 17 layout simulator, screenshots in
-  `~/workspace/Arke-sessions/screenshots/2026-11-12/`): empty grid with
+  `~/workspace/arke/data/sessions/screenshots/2026-11-12/`): empty grid with
   keyboard and Done bar; chips `cabbage cabin cable…` after "ca"; "cabi␣" →
   "cabin" and focus to pill 2; chip tap fills "cable"; twelve typed words →
   no status line, Continue enabled; 12 × "abandon" → red checksum line,

@@ -77,7 +77,7 @@ a closed app and the server's expiry sweep.
 
 ## 2. Claims
 
-Read 2026-11-29 at tag `bark-0.9.0` in `~/workspace/bark` (both `bark/`
+Read 2026-11-29 at tag `bark-0.9.0` in `~/workspace/arke/upstream/bark` (both `bark/`
 and `server/`; the checkout HEAD is `e9a46aa` on master, every line below
 was read with `git show bark-0.9.0:<path>`) and in the DerivedData
 bindings checkout (`bark-ffi-bindings`, commit `1c65cc1`,

@@ -449,7 +449,7 @@ post-restore server reconcile, the backup-file import confirmation, and W5's
 
 **Change-counter premise, verified 2026-12-10** on the `iPhone 17e`
 simulator wallet (header bytes read with a 100-byte Python read, no SQLite
-API; screenshots `Arke-sessions/screenshots/2026-12-10/` 151258–151738):
+API; screenshots `~/workspace/arke/data/sessions/screenshots/2026-12-10/` 151258–151738):
 
 | Reading | Bytes 18/19 | Counter (24–27) | Version-valid-for (92–95) | After |
 |---|---|---|---|---|

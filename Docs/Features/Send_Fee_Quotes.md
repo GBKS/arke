@@ -124,7 +124,7 @@ own `OnchainWallet.send` builds the same shape as the shadow wallet.
 
 ## 6. Simulator walkthrough (iPhone 17e, signet test wallet, 2026-10-27)
 
-Screenshots in `~/workspace/Arke-sessions/screenshots/2026-10-27/`.
+Screenshots in `~/workspace/arke/data/sessions/screenshots/2026-10-27/`.
 
 ### 6.1 States seen
 

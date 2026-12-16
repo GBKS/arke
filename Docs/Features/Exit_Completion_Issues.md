@@ -4,7 +4,7 @@
 **Origin:** Field test — unilateral exit of 4 VTXOs concurrent with a delegated
 refresh. 2 exits self-cancelled (`VtxoAlreadySpent`), 2 completed. Three
 symptoms observed afterwards.
-**Bark version verified against:** local checkout `~/workspace/bark`
+**Bark version verified against:** local checkout `~/workspace/arke/upstream/bark`
 (bark-0.3.0 / bindings 0.11.3). Rust line refs below are from that checkout —
 re-verify on every bark bump.
 

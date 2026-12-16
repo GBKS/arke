@@ -1,6 +1,6 @@
 # Relay Registration API
 
-**Status:** Reference for the contract the app implements in `Shared/Services/RelayRegistrationService.swift`. Originally the implementation spec (`APNS_MAILBOX_SPEC.md`, root); reframed as a reference and moved here 2026-09-27. The relay's own source is the authority: `~/workspace/arke-apns-relay-node` (`src/`), see also `Features/Background_Execution.md` for how registration fits the background-execution design and the auth wake push.
+**Status:** Reference for the contract the app implements in `Shared/Services/RelayRegistrationService.swift`. Originally the implementation spec (`APNS_MAILBOX_SPEC.md`, root); reframed as a reference and moved here 2026-09-27. The relay's own source is the authority: `~/workspace/arke/services/relay` (`src/`), see also `Features/Background_Execution.md` for how registration fits the background-execution design and the auth wake push.
 
 The relay (`relay.arke.cash`) subscribes to the Ark mailbox for registered wallets and forwards mailbox messages as APNs pushes. The app registers one (mailbox, device token) pair per wallet per device.
 

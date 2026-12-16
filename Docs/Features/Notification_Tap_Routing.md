@@ -39,7 +39,7 @@ the tap did nothing useful on a cold start.
 | "Time to Refresh" | local category `VTXO_REFRESH` | `BalanceView_iOS` (hosts the refresh status card) |
 | "New device linked" | local category `DEVICE_LINKED` | Settings › Linked Devices (`[.settings, .linkedDevices]` so Back lands on Settings) |
 
-Relay payload fields **verified** in `~/workspace/arke-apns-relay-node/src/apns-sender.js`
+Relay payload fields **verified** in `~/workspace/arke/services/relay/src/apns-sender.js`
 (`_buildMailboxNotification`). The payloads carry no txid, VTXO id or
 payment hash; matching is therefore by recency after a refresh
 (`TransactionService.transactions` is fetched `date` descending,
@@ -145,7 +145,7 @@ exit check-in → `ExitView_iOS`; device linked → Devices with Back to
 Settings; cold-start exit tap → `ExitView_iOS` after the wallet opened,
 log order `Notification tap routed` → `Wallet opened successfully` →
 `User checked in`. Screenshots indexed under
-`~/workspace/Arke-sessions/screenshots/2026-11-23/`. Run before the
+`~/workspace/arke/data/sessions/screenshots/2026-11-23/`. Run before the
 review fixes; the fixes change the cold-start check-in (now skipped in
 favour of the launch pass) and add the freshness window, so the
 cold-start and received-payment cases are owed a re-run on the device.
@@ -162,6 +162,11 @@ cold-start and received-payment cases are owed a re-run on the device.
   debug log.
 - 2026-11-23, incoming Ark payment: tap opened the payment's detail
   (Christoph on the phone; no log export for this one).
+- 2026-12-16, signet forced move: Christoph tapped a check-in
+  notification, but the debug export came from a process started after a
+  relaunch (`DebugLogExporter` is current-process scoped), so the
+  `Notification tap routed` line is not on record. Still owed; export
+  before relaunching next time. `Features/Exit_Cost_Estimate.md` §6.
 - Owed: cold-start exit check-in tap.
 
 ## 5. Sweep

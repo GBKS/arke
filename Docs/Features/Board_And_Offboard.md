@@ -33,5 +33,5 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   and refuse client-side; disable boarding while the server is unreachable
   (also on the Tier 1 offline feature's disable list). Real fix: the
   bindings bump that carries `f85ca92ac` (Tier 4 "Bindings adoption"). Both
-  upstream commits are only on `origin/master`; the local `~/workspace/bark`
+  upstream commits are only on `origin/master`; the local `~/workspace/arke/upstream/bark`
   checkout is at `8adc8e7` (2026-09-30), so `git fetch` before quoting more.

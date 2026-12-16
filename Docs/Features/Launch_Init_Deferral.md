@@ -593,7 +593,7 @@ running process. `xcrun simctl push` with the wake payload from
    scene, prewarmed: false, appState: active, build 0.05s, 53.93s after
    launch anchor)`, `✅ Wallet opened successfully`, refresh #1 complete,
    `⏱️ Wallet ready (success: true)`; screenshot of the balance card and
-   history in `~/workspace/Arke-sessions/screenshots/2026-12-10/`.
+   history in `~/workspace/arke/data/sessions/screenshots/2026-12-10/`.
 
 Verified by this run: the background-state guard on a real cold background
 launch, and the foreground build in the same process afterwards. **Not

@@ -23,7 +23,7 @@ numbers are those of the two files at that commit.
   every symbol, test and string named in B and C was re-read then; none was
   contradicted. Still nothing executed.
 - **Not covered:** bark-side claims (only `Wallet::sync` was read in
-  `~/workspace/bark`), runtime timing, anything needing a device, desktop
+  `~/workspace/arke/upstream/bark`), runtime timing, anything needing a device, desktop
   beyond grep hits, and most test bodies beyond their titles.
 - Findings about behaviour are derived from reading. None was executed.
 

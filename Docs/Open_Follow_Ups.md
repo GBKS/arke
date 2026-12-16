@@ -74,17 +74,21 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 | 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc |
 
 Owed on the current build: one cold-start exit check-in tap on the phone
-(Tier 1 Exits, deferred to the next exit Christoph runs). Owed on the
-committed exit cost estimate change (022606e): the same signet forced move
-(`Features/Exit_Cost_Estimate.md` §6); one exit covers both.
+(Tier 1 Exits, deferred to the next exit Christoph runs; the 2026-12-16
+tap's process was not the one exported). The exit cost estimate's owed forced move
+was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6).
 
-### Queue (rewritten 2026-12-12)
+### Queue (rewritten 2026-12-16)
 
-1. **Exit cost estimate via `estimateEmergencyExitFee`** — Tier 1 Exits,
-   DECIDED 2026-10-19, plan `Features/Exit_Cost_Estimate.md`. Committed
-   022606e + d1f61d2 2026-11-24/25; **waits on the signet forced move
-   device check**, then closes.
+The queue is empty. The next item is picked from Tier 0 at the start of
+the next session (candidates discussed 2026-12-16: the denied-permission
+expiry reminder banner, the 0xdead10cc writer audit, the claimed-exit
+funds gap).
 
+Closed from the queue 2026-12-16: the exit cost estimate via
+`estimateEmergencyExitFee` (`Features/Exit_Cost_Estimate.md` §6; signet
+forced move on the phone, both legs and the transaction count checked
+against the card, claim leg exact; Done log).
 Closed from the queue 2026-12-02: the paste-fallback / address-header
 item (`Features/Send_Input_Resolution.md`; two rounds built and reviewed,
 phone look passed 2026-12-04, Done log). Closed 2026-12-05: the device-ID
@@ -257,19 +261,6 @@ needs a ruling or a sentence of reasoning before it can become work.
 
 ### Exits
 
-- [ ] **Replace the hand-rolled exit cost estimate with
-  `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").
-  **Built and reviewed 2026-11-23**, premises re-verified at v0.28.0:
-  `WalletManager.estimateExitCost` → the two legs on the card,
-  `canAfford` compares `exitBroadcastFeeSats` against bark's confirmed
-  onchain balance, a thrown estimate shows "could not be estimated" and
-  never blocks Start; `ExitCostEstimateTests`, adversarial pass (one
-  CONFIRMED premise, fixed), full suite after it. Dust partition and
-  tappable summary card added on Christoph's device findings (§8, §9),
-  card checked on the phone 2026-11-24. **Owed: the forced move itself**
-  (`Features/Exit_Cost_Estimate.md` §6: one signet exit, card vs the `Exit
-  cost estimate` and `Exit started for n VTXO(s)` log lines, which also
-  covers the cold-start check-in tap below). Closes to the Done log after it.
 - [ ] **DECIDE — should a forced move take locked VTXOs?** Since
   2026-11-23 the start always passes explicit ids from the app's
   `.spendable` set; bark's entire-wallet start, used before when no exit
@@ -294,9 +285,10 @@ needs a ruling or a sentence of reasoning before it can become work.
   Device 2026-11-23: incoming-Lightning tap opened the claimed receive
   (route line → `transaction(movement_478)`, hash matched the claim);
   incoming Ark payment tap opened its detail (Christoph, same day).
-  Owed: one cold-start exit check-in tap on the phone (deferred by
-  Christoph 2026-11-23 to the next exit he runs). Log evidence: `Notification tap routed:` (delegate), `Check-in
-  before start` (cold start). Relay `payment_hash` for exact matching is
+  Owed: one cold-start exit check-in tap on the phone (deferred 2026-11-23;
+  tapped 2026-12-16 but the export came from a later process, so still
+  owed; export before relaunching). Log evidence:
+  `Notification tap routed:` (delegate), `Check-in before start` (cold start). Relay `payment_hash` for exact matching is
   Christoph's, separate. `Features/Notification_Tap_Routing.md`.
 
 ### Data safety
@@ -826,7 +818,7 @@ log).
   simulator with `hello@getalby.com` (DNSSEC message, Lightning won).
   Decide whether a BIP-353 validation failure should block or warn.
 - [ ] **Send error card sits under the tab bar** (simulator 2026-12-02,
-  `~/workspace/Arke-sessions/screenshots/2026-12-02/165352.png`): the
+  `~/workspace/arke/data/sessions/screenshots/2026-12-02/165352.png`): the
   card's last line and its Copy Error button are covered by the tab bar.
   Since 2026-12-03 resolution failures show under the address field
   instead, so the box carries only NFC and contact-setup messages, but the
@@ -1011,6 +1003,13 @@ log).
 (The `estimateEmergencyExitFee` pre-flight line moved to Tier 1 "Exits" on
 2026-10-19 as a replacement of the app-side cost estimate, DECIDED.)
 
+- [ ] **Force Move Status "Network Fees" undercounts a confirmed exit
+  transaction** (phone 2026-12-16): the header read 446 sats (tx 2's 317 +
+  the claim's 129) while the activity row read −798; tx 1's step showed
+  txid, status and block but no amount or fee. Likely
+  `ExitStatusDetailView_iOS.loadLinkedTransactions` finds no wallet record
+  once a confirmed `ExitTxStatus` drops its CPFP child (assumed, not
+  traced). Evidence: `Features/Exit_Cost_Estimate.md` §6, 2026-12-16 block.
 - [ ] **Demotion keeps the exit check-in reminders**: `makeSecondary` (the
   `isReadOnlyMode = true` path in `WalletManager+Wallet`) cancels the VTXO
   refresh reminder only; `ExitProgressionNotifications.cancelAllCheckInReminders`

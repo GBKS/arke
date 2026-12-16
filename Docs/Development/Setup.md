@@ -149,9 +149,9 @@ Rules for strings are in `../Localization/Localization_Guidelines.md`.
 
 ## Related source checkouts
 
-- `~/workspace/bark` — Ark server and library source; confirm the tag
+- `~/workspace/arke/upstream/bark` — Ark server and library source; confirm the tag
   matches the deployed version before relying on it.
-- `~/workspace/arke-apns-relay-node` — the push relay.
-- `~/workspace/bark-ffi-bindings` — stale checkout; do not read signatures
+- `~/workspace/arke/services/relay` — the push relay.
+- `~/workspace/arke/upstream/bark-ffi-bindings` — stale checkout; do not read signatures
   from it.
 - `~/workspace/noah` — a different project's server.

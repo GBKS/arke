@@ -11,6 +11,28 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-16
+- [x] **Replace the hand-rolled exit cost estimate with
+  `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").
+  **Built and reviewed 2026-11-23**, premises re-verified at v0.28.0:
+  `WalletManager.estimateExitCost` → the two legs on the card,
+  `canAfford` compares `exitBroadcastFeeSats` against bark's confirmed
+  onchain balance, a thrown estimate shows "could not be estimated" and
+  never blocks Start; `ExitCostEstimateTests`, adversarial pass (one
+  CONFIRMED premise, fixed), full suite after it. Dust partition and
+  tappable summary card added on Christoph's device findings (§8, §9),
+  card checked on the phone 2026-11-24. **Owed: the forced move itself**
+  (`Features/Exit_Cost_Estimate.md` §6: one signet exit, card vs the `Exit
+  cost estimate` and `Exit started for n VTXO(s)` log lines, which also
+  covers the cold-start check-in tap below). Closes to the Done log after it.
+  **Closed 2026-12-16:** signet forced move on the phone (build 28), one
+  211,000-sat VTXO. Card: 2 exit transactions 765 sats, claim 129 sats.
+  Actual: 2 exit transactions, claim fee 129 sats (exact), activity row
+  −798 sats total, so the exit leg ran 14 % under the estimate. The
+  export covered only the auto-claiming cold launch (the exporter is
+  current-process scoped and the app was relaunched after the tap), so the
+  start-time log lines and the check-in tap are not in it; the tap stays
+  owed under the notification-taps entry. One Tier 3 display finding
+  filed (status header fee sum). Record: `Features/Exit_Cost_Estimate.md` §6.
 - [x] **DECIDE — Dust fold-in: stay dropped, or restore the no-host pad?**
   (PROPOSED 2026-12-12 as "drop", built that way with step 2 of the 0.9.1
   bump). bark's planner rides dust along with a host coin itself; what it

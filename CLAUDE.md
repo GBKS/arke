@@ -133,7 +133,7 @@ is history and loses to a living doc.
   interaction session uses and, after every `DeviceInteractionSynthesize`
   call, re-capture that simulator at native pixel resolution via `simctl`
   (the tool's own PNG is 1× point-sized) into
-  `~/workspace/Arke-sessions/screenshots/<date>/`, appending a row with the
+  `~/workspace/arke/data/sessions/screenshots/<date>/`, appending a row with the
   pixel size to that day's `index.md`. At the end of any session that drove
   the simulator, fill the empty `Note` column with what each screenshot
   shows and which change it belonged to; the index is what gets searched
@@ -193,10 +193,10 @@ is history and loses to a living doc.
 
 - **Read binding signatures from DerivedData**, under
   `SourcePackages/checkouts/bark-ffi-bindings/`, never from the stale
-  checkout at `~/workspace/bark-ffi-bindings`. Server and library source is
-  at `~/workspace/bark` (check `git log -1` matches the deployed tag);
+  checkout at `~/workspace/arke/upstream/bark-ffi-bindings`. Server and library source is
+  at `~/workspace/arke/upstream/bark` (check `git log -1` matches the deployed tag);
   `~/workspace/noah` is a different project. The push relay is at
-  `~/workspace/arke-apns-relay-node`.
+  `~/workspace/arke/services/relay`.
 - In any file that imports Bark, the package's error type is literally
   `Error`. Write `Swift.Error` for the protocol and `Bark.Error` for the
   package type.

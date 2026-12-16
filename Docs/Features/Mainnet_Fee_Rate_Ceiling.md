@@ -56,7 +56,7 @@ estimator. That is exactly the case a sanity ceiling is for.
   DerivedData), so the two BDK estimate paths fail soft.
 - **verified** bark-ffi's `OnchainWallet::send` builds the rate with
   `bitcoin::FeeRate::from_sat_per_vb(..).context("Invalid fee rate")?`, an
-  error and not a panic. The line is identical at `~/workspace/bark-ffi`
+  error and not a panic. The line is identical at `~/workspace/arke/upstream/bark-ffi`
   tags `v0.25.0+bark-0.6.2`, `v0.27.0+bark-0.7.0`, `v0.28.0+bark-0.7.1`
   (`src/core/onchain.rs:127`) and `v0.29.0+bark-0.7.1` (`:128`). The Swift
   package the app builds against is a different repo, `bark-ffi-bindings`

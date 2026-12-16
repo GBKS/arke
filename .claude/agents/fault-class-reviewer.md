@@ -45,7 +45,7 @@ change to be safe, then go check in the source whether it is. Cite
 | 1 | Scope | For every write and delete in the diff: which store, and is it per device or per account (keychain synchronizable item, iCloud KVS, CloudKit-mirrored SwiftData, local SwiftData, bark db, UserDefaults)? Who else reads that store? Does a local-only action touch account state, or the reverse? |
 | 2 | Path asymmetry | Trace writer → store → reader. Is each store live or cached, and who invalidates it? If a read path changed, did the write path? Enumerate every entry point that reaches the changed code, not just the one in the diff. Is cleanup inside an optional binding with no else? |
 | 3 | Ownership | For each task, key, cancellation, notification or timer the change touches: who creates it, who removes it, what happens when two callers overlap or the second arrives early? Does anything here run before the bark handle is open? |
-| 4 | Boundary assumptions | Which bark, CloudKit, keychain or iOS behaviours does the change rely on? For each: verified at the bindings tag in DerivedData (`SourcePackages/checkouts/bark-ffi-bindings/`), in `~/workspace/bark`, or by a log line? Or assumed from the API name? |
+| 4 | Boundary assumptions | Which bark, CloudKit, keychain or iOS behaviours does the change rely on? For each: verified at the bindings tag in DerivedData (`SourcePackages/checkouts/bark-ffi-bindings/`), in `~/workspace/arke/upstream/bark`, or by a log line? Or assumed from the API name? |
 | 5 | Trusted claims | List every doc line, code comment, log message or tool result the change relies on. Verify each against the source. Flag any it got from a doc that you could not confirm. |
 
 Then **sweep sibling sites**: for every pattern the change touches (a method

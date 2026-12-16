@@ -153,7 +153,7 @@ real behavior deltas live.
 
 Verified in the pinned FFI + bark sources
 (`bark-ffi` tag `v0.21.0+bark-0.6.1.uniffi-0.31.1` → `bark` rev `bark-0.6.1`;
-fetched into `~/workspace/bark{,-ffi}`, read via `git show` at the tag — the
+fetched into `~/workspace/arke/upstream/bark{,-ffi}`, read via `git show` at the tag — the
 working copies there are stale):
 
 - `transactions()` = `bark::onchain::OnchainWallet::list_transaction_infos()`,
