@@ -11,6 +11,25 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-16
+- [x] **Faucet 429 against the deployed route** (app side built 2026-12-16,
+  pinned by stubbed responses only; the rate-limited route in `sites/web`
+  was not yet deployed): on the wallet simulator, claim four times within
+  an hour and look for the server's "Try again in …" line without a
+  "Server Error:" prefix, the disabled button, and the `⏱️ Faucet rate
+  limited for Ns` log line; reopen the contact and check the countdown row.
+  `Features/Signet_Faucet.md` "API Documentation".
+  **Closed 2026-12-16**, Debug run on the iPhone 17e wallet simulator
+  after the route deploy (no build number; Debug, not TestFlight). Three
+  claims: two succeeded (10,000 sats each, payment arrival dismissed the
+  contact sheet to Activity), the third answered 429 because a claim from
+  this network earlier in the hour counted. Status row read "Too many
+  faucet requests from your network. Try again in 56 minutes." with no
+  prefix, button `Disabled` in the hierarchy; console `⏱️ Faucet rate
+  limited for 3316s: …`. Reopening the contact showed the app-side
+  "Rate Limited: Please wait 54 minutes before trying again" row with the
+  button still disabled. The 56 → 54 gap was floor vs the route's ceil
+  rounding; the app now rounds minutes up too. Screenshots
+  `data/sessions/screenshots/2026-12-16/` 220850, 220907, 220939.
 - [x] **Replace the hand-rolled exit cost estimate with
   `estimateEmergencyExitFee`** (DECIDED 2026-10-19, Christoph: "do it").
   **Built and reviewed 2026-11-23**, premises re-verified at v0.28.0:

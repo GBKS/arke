@@ -1136,6 +1136,14 @@ log).
 
 ### Contacts
 
+- [ ] **Faucetto Signetto card shows "Received 0 ₿ / 0 transactions"**
+  (seen 2026-12-16 on the wallet simulator during the faucet 429 check,
+  right after three faucet payments landed): the received rows are not
+  attributed to the faucet contact, so the card's summary stays at zero.
+  Pre-existing; check how the summary matches incoming payments to the
+  contact's Ark address (`ContactModel.receivedAmount`,
+  `transactionCount`) before deciding whether it is a matching or a
+  seeding gap.
 - [ ] **Native-contact linking, remaining pieces**: link an existing contact;
   display the link and offer to remove it; test unlinking and deleting a
   linked native contact; explore saving BIP-21s to native contacts. (Import,

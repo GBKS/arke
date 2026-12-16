@@ -21,20 +21,38 @@ January 23, 2026
 **API Endpoint**: 
 - `https://arke.cash/api/faucet` (Arké's own faucet; see `services/faucet/README.md`)
 
-**Response Model**:
+**Response Model** (2026-12-16):
 ```swift
-struct SignetFaucetResponse {
-    let status: String          // success, rate_limited, invalid_address, etc.
-    let message: String?        // Human-readable message
-    let txid: String?           // Transaction ID on success
-    let amount: Int?            // Amount in satoshis
-    let retryAfter: Int?        // Seconds until next allowed request
+struct SignetFaucetResponse {        // 2xx body
+    let success: Bool
+    let amount: Int?                 // Satoshis sent (10,000)
+    let data: FaucetData?            // barkd's send response, not read
+    let message: String?
+}
+
+struct SignetFaucetErrorBody {       // every non-2xx body (Nitro createError shape)
+    let message: String?             // written to be shown as-is
+    let data: RetryData?             // { retry_after: Int } on 429 only
 }
 ```
 
+One HTTP answer is mapped by the pure `SignetFaucetService.decodeResponse(statusCode:retryAfterHeader:data:)`, which is what the tests pin (`Tests/Mobile/SignetFaucetServiceTests.swift`):
+
+| Status | Result |
+|---|---|
+| 2xx, `success: true` | the response |
+| 2xx, `success: false` | `FaucetError.serverError(message)` |
+| 400 | `FaucetError.invalidAddress(message)` |
+| 429 | `FaucetError.rateLimited(message:retryAfterSeconds:)`; wait from `data.retry_after`, else the `Retry-After` header, else `defaultRetryAfterSeconds` (60, DECIDED 2026-12-16: the route always sends a wait, so this only guards a stripped body) |
+| 503 | `FaucetError.unavailable(message)`; nothing was sent, no cooldown |
+| other | `FaucetError.serverError(message)` or `httpError(statusCode:)` without a body |
+
+**Cooldown**: a 429 sets `rateLimitedUntil` on the service (which outlives the contact view model). Until it passes, `requestFaucet` throws `rateLimited(message: nil, …)` locally without a request, `remainingCooldownTime` and `canMakeRequest` report it, and `ContactDetailView_iOS` keeps the button disabled through a `.task(id:)` that sleeps until the end (a passing clock alone never re-renders a view). A success clears it. The service takes an injected `now` clock for tests.
+
 **States Handled**:
 - ✅ Success - Returns transaction ID
-- ⏱️ Rate Limited - Returns retry time
+- ⏱️ Rate Limited - Server message shown as-is, cooldown armed from its wait
+- 🟠 Unavailable - HTTP 503, server message shown as-is, no cooldown
 - ❌ Invalid Address - Address format error
 - 💧 Insufficient Funds - Faucet is empty
 - 🔴 Error - Generic server/network errors
@@ -59,10 +77,11 @@ struct SignetFaucetResponse {
 **Alert Types**:
 ```swift
 enum FaucetAlertType {
-    case success(txid: String)
+    case success
     case error
-    case rateLimited
+    case rateLimited        // orange clock
     case insufficientFunds
+    case unavailable        // orange exclamation, HTTP 503
 }
 ```
 
@@ -121,9 +140,10 @@ private var isSignetNetwork: Bool {
 
 **FaucetError Enum**:
 - `invalidAddress(String)` - Address format issues
-- `rateLimited(remainingSeconds: Int)` - Too many requests
-- `insufficientFunds(String)` - Faucet empty
-- `serverError(String)` - API errors
+- `rateLimited(message: String?, retryAfterSeconds: Int)` - HTTP 429; the server's message when present, else the localized countdown (`FaucetError.cooldownDescription(seconds:)`)
+- `insufficientFunds(String)` - Faucet empty (nothing maps to it today)
+- `serverError(String)` - API errors, shown with a "Server Error:" prefix
+- `unavailable(String)` - HTTP 503, server message as-is
 - `networkError(Error)` - Network connectivity
 - `invalidResponse` - JSON parsing failures
 - `invalidURL` - Configuration error
@@ -207,7 +227,25 @@ Only Ark addresses (`ark1` / `tark1`) are accepted. The amount is fixed at 10,00
 
 `data` is barkd's response to `/api/v1/wallet/send`.
 
-**Error Responses**: HTTP 400 with message `Invalid Ark address`, or HTTP 500 with message `Failed to send funds` (barkd unreachable, wallet empty, or any other failure). There is no rate limiting yet, so no `rate_limited` response.
+**Error Responses**: every non-2xx body has Nitro's `createError` shape: `{ statusCode, statusMessage, message, data? }`. `message` is written to be shown to the user as-is.
+
+- HTTP 400, `Invalid Ark address`.
+- HTTP 429, rate limited (route change 2026-12-16, see `services/faucet/README.md`). Two limits, checked before anything is sent: 3 claims per client IP in any rolling hour, and 50 claims per UTC day across the whole faucet. There is deliberately no per-address limit. The answer carries a `Retry-After` header in seconds and `data.retry_after` with the same value:
+
+  ```json
+  {
+    "statusCode": 429,
+    "statusMessage": "Too Many Requests",
+    "message": "Too many faucet requests from your network. Try again in 40 minutes.",
+    "data": { "retry_after": 2400 }
+  }
+  ```
+
+  The daily cap's message reads `The faucet has given out all its signet sats for today. Try again in 9 hours.`
+- HTTP 500, `Failed to send funds` (barkd unreachable, wallet empty, or any other send failure).
+- HTTP 503, `The faucet is unavailable right now. Try again later.`, when the route cannot read its limit store. Nothing was sent.
+
+The app's mapping is pinned by stubbed responses. It was also checked once against the deployed route on the wallet simulator (2026-12-16, third claim within the hour answered 429 with a 3,316-second wait; write-up in `Open_Follow_Ups_Done.md`).
 
 ## Files Modified
 
