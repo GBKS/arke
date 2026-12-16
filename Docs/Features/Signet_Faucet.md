@@ -19,8 +19,7 @@ January 23, 2026
 - Error handling for network, validation, and server issues
 
 **API Endpoint**: 
-- Primary: `https://signetfaucet.com/api/claim`
-- Alternatives documented for future fallback
+- `https://arke.cash/api/faucet` (Arké's own faucet; see `services/faucet/README.md`)
 
 **Response Model**:
 ```swift
@@ -183,42 +182,32 @@ private var isSignetNetwork: Bool {
 
 ## API Documentation
 
+The app calls Arké's own faucet. The route lives in `sites/web/server/api/faucet.post.ts` and forwards to barkd on the Hetzner box; see `services/faucet/README.md`.
+
 **Request Format**:
 ```json
-POST https://signetfaucet.com/api/claim
+POST https://arke.cash/api/faucet
 Content-Type: application/json
 
 {
-  "address": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
+  "address": "tark1..."
 }
 ```
+
+Only Ark addresses (`ark1` / `tark1`) are accepted. The amount is fixed at 10,000 sats by the route.
 
 **Success Response**:
 ```json
 {
-  "status": "success",
-  "txid": "abc123...",
+  "success": true,
   "amount": 10000,
-  "message": "Successfully sent 10,000 sats"
+  "data": { }
 }
 ```
 
-**Rate Limited Response**:
-```json
-{
-  "status": "rate_limited",
-  "retry_after": 3600,
-  "message": "Please wait 1 hour before requesting again"
-}
-```
+`data` is barkd's response to `/api/v1/wallet/send`.
 
-**Error Response**:
-```json
-{
-  "status": "invalid_address",
-  "message": "Invalid address format for Signet network"
-}
-```
+**Error Responses**: HTTP 400 with message `Invalid Ark address`, or HTTP 500 with message `Failed to send funds` (barkd unreachable, wallet empty, or any other failure). There is no rate limiting yet, so no `rate_limited` response.
 
 ## Files Modified
 
