@@ -24,6 +24,9 @@ struct ContactDetailView_iOS: View {
     
     @State private var viewModel: ContactDetailViewModel?
     @State private var showDeleteConfirmation = false
+    /// True while the faucet's server-sent wait is running; flipped back by the
+    /// sleeping task below, since a passing clock alone never re-renders the view.
+    @State private var faucetCooldownActive = false
     
     var body: some View {
         contentView
@@ -215,16 +218,30 @@ struct ContactDetailView_iOS: View {
     
     private var signetFaucetSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 12) {                
+            VStack(alignment: .leading, spacing: 12) {
                 // Request button
                 faucetRequestButton
-                
-                // Status message
+
+                // Status message: the last response, or the running cooldown
+                // when the view reopened after a 429
                 if let viewModel, viewModel.showingFaucetAlert {
                     faucetStatusMessage
+                } else if faucetCooldownActive, let message = viewModel?.faucetCooldownMessage {
+                    faucetStatusRow(type: .rateLimited, message: message)
                 }
             }
             .padding(.vertical, 8)
+            .task(id: viewModel?.faucetCooldownEndsAt) {
+                guard let endsAt = viewModel?.faucetCooldownEndsAt, endsAt > .now else {
+                    faucetCooldownActive = false
+                    return
+                }
+                faucetCooldownActive = true
+                try? await Task.sleep(for: .seconds(endsAt.timeIntervalSinceNow))
+                if !Task.isCancelled {
+                    faucetCooldownActive = false
+                }
+            }
         }
         .listSectionSpacing(15)
         .listRowInsets(EdgeInsets())
@@ -254,27 +271,31 @@ struct ContactDetailView_iOS: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .disabled(viewModel?.isRequestingFaucet == true || walletManager.arkAddress.isEmpty)
+        .disabled(viewModel?.isRequestingFaucet == true || walletManager.arkAddress.isEmpty || faucetCooldownActive)
     }
-    
+
     private var faucetStatusMessage: some View {
         Group {
             if let alertType = viewModel?.faucetAlertType {
-                HStack(spacing: 8) {
-                    Image(systemName: statusIcon(for: alertType))
-                        .foregroundStyle(statusColor(for: alertType))
-                    
-                    Text(viewModel?.faucetAlertMessage ?? "")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                    
-                    Spacer()
-                }
-                .padding(15)
-                .background(statusColor(for: alertType).opacity(0.1))
-                .cornerRadius(15)
+                faucetStatusRow(type: alertType, message: viewModel?.faucetAlertMessage ?? "")
             }
         }
+    }
+
+    private func faucetStatusRow(type: FaucetAlertType, message: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: statusIcon(for: type))
+                .foregroundStyle(statusColor(for: type))
+
+            Text(message)
+                .font(.body)
+                .foregroundStyle(.secondary)
+
+            Spacer()
+        }
+        .padding(15)
+        .background(statusColor(for: type).opacity(0.1))
+        .cornerRadius(15)
     }
     
     private func statusIcon(for type: FaucetAlertType) -> String {
@@ -287,6 +308,8 @@ struct ContactDetailView_iOS: View {
             return "clock.fill"
         case .insufficientFunds:
             return "drop.slash.fill"
+        case .unavailable:
+            return "exclamationmark.circle.fill"
         }
     }
     
@@ -300,6 +323,8 @@ struct ContactDetailView_iOS: View {
             return .Arke.orange
         case .insufficientFunds:
             return .Arke.yellow
+        case .unavailable:
+            return .Arke.orange
         }
     }
     

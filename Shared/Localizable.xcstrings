@@ -15085,6 +15085,17 @@
         }
       }
     },
+    "error_faucet_unavailable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The faucet is unavailable right now. Try again later."
+          }
+        }
+      }
+    },
     "error_file_picker" : {
       "localizations" : {
         "de" : {

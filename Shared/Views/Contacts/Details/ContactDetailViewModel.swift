@@ -114,6 +114,8 @@ enum FaucetAlertType {
     case error
     case rateLimited
     case insufficientFunds
+    /// The faucet answered 503: nothing was sent, try again later.
+    case unavailable
 }
 
 // MARK: - Notification Prompt Action
@@ -236,11 +238,29 @@ extension ContactDetailViewModel {
         case .insufficientFunds:
             faucetAlertMessage = error.localizedDescription
             faucetAlertType = .insufficientFunds
+        case .unavailable:
+            faucetAlertMessage = error.localizedDescription
+            faucetAlertType = .unavailable
         default:
             faucetAlertMessage = error.localizedDescription
             faucetAlertType = .error
         }
         showingFaucetAlert = true
+    }
+
+    // MARK: Cooldown
+
+    /// When the server's last 429 wait ends, or nil when requests are allowed.
+    /// Lives on the service, so it survives this view model being recreated.
+    var faucetCooldownEndsAt: Date? {
+        serviceContainer.signetFaucetService.rateLimitedUntil
+    }
+
+    /// Localized "wait N minutes" line for a cooldown that is still running,
+    /// shown when the view reopens after the server's own message is gone.
+    var faucetCooldownMessage: String? {
+        guard let remaining = serviceContainer.signetFaucetService.remainingCooldownTime else { return nil }
+        return FaucetError.cooldownDescription(seconds: Int(remaining.rounded(.up)))
     }
 }
 
