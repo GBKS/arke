@@ -413,11 +413,13 @@ extension WalletManager {
 
                     // A round-completed message usually means a scheduled
                     // refresh the server ran while the app was away produced
-                    // a new VTXO. Schedule it now, inside this wake, instead
-                    // of after the 20 s coalescing delay the foreground event
-                    // path uses — on a background wake that delay would
-                    // outlast the window (Scheduled_Refresh.md §3.12).
-                    await self.vtxoRefreshService?.scheduleNowAfterPushWake()
+                    // a new VTXO. bark scheduled it at the end of the sync
+                    // above; reconcile and move the renewal reminder now,
+                    // inside this wake, instead of after the 20 s coalescing
+                    // delay the foreground event path uses — on a background
+                    // wake that delay would outlast the window
+                    // (Scheduled_Refresh.md §3.12, Refresh_Pass_Retirement.md §2.2).
+                    await self.vtxoRefreshService?.reconcileNowAfterPushWake()
                 }
             }
         }

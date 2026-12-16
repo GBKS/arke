@@ -52,7 +52,6 @@ struct RefreshModalView: View {
                     isLoading: isLoading,
                     amountToRefresh: viewModel?.totalAmountToRefresh,
                     vtxoIdsToRefresh: viewModel?.vtxosNeedingRefresh.map { $0.id } ?? [],
-                    foldInNote: viewModel?.foldInNote,
                     statusNote: viewModel?.modalStatusNote,
                     minimumAmountSats: viewModel?.minimumRefreshAmountSats,
                     onConfirm: {
@@ -176,7 +175,7 @@ struct RefreshModalView: View {
             case .alreadyInProgress:
                 state = .noChange(
                     title: String(localized: "status_refresh_already_scheduling", defaultValue: "Already scheduling"),
-                    message: String(localized: "balance_refresh_already_underway", defaultValue: "Arké is scheduling these coins right now. Nothing new was scheduled.")
+                    message: String(localized: "balance_refresh_already_underway", defaultValue: "These coins are being scheduled right now. Nothing new was scheduled.")
                 )
             case .alreadyIssuedByServer:
                 // The server rejected the request because the refresh is

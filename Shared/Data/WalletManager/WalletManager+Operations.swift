@@ -407,21 +407,6 @@ extension WalletManager {
     }
     
     // MARK: - VTXO Refresh Service
-    
-    /// Manually trigger VTXO auto-refresh check (in addition to automatic checks)
-    func triggerVTXORefreshCheck() {
-        vtxoRefreshService?.triggerImmediateCheck()
-    }
-    
-    /// Check if VTXO auto-refresh service is running
-    var isVTXORefreshServiceRunning: Bool {
-        vtxoRefreshService?.isRunning ?? false
-    }
-    
-    /// Number of VTXOs auto-refreshed in current session
-    var vtxoAutoRefreshCount: Int {
-        vtxoRefreshService?.autoRefreshCount ?? 0
-    }
 
     /// Among `vtxos`, the ids the refresh service would hold back because the
     /// server rejected them as unusable within the last 24 h

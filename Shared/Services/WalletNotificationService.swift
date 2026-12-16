@@ -271,9 +271,10 @@ class WalletNotificationService {
         await walletManager?.refreshBalances()
 
         // A new movement can mean new VTXOs (a received payment, a finished
-        // refresh or round); schedule their refresh with the server now rather
-        // than at the next launch (Features/Scheduled_Refresh.md §3.1).
-        await walletManager?.vtxoRefreshService?.scheduleAfterWalletEvent()
+        // refresh or round); bark scheduled their refresh in the sync that
+        // produced the event, so reconcile and move the reminder
+        // (Features/Refresh_Pass_Retirement.md §2.2).
+        await walletManager?.vtxoRefreshService?.reconcileAfterWalletEvent()
 
         // Notify all subscribers of the new movement
         await MainActor.run {
@@ -292,8 +293,9 @@ class WalletNotificationService {
         // Refresh balances to update UI (deduplication prevents redundant API calls)
         await walletManager?.refreshBalances()
 
-        // A completed refresh or round replaces VTXO ids; schedule the new ones.
-        await walletManager?.vtxoRefreshService?.scheduleAfterWalletEvent()
+        // A completed refresh or round replaces VTXO ids; reconcile against
+        // bark's schedule for the new ones.
+        await walletManager?.vtxoRefreshService?.reconcileAfterWalletEvent()
     }
 
     /// Handle channel lagging notification (fallback to full refresh)

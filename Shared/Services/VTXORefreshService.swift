@@ -40,37 +40,36 @@ enum ManualRefreshOutcome {
     /// 24 h back-off. Honest failure, not "already refreshing"
     /// (Refresh_Deduplication.md §9).
     case rejectedByServer
-    /// The submittable candidates total less than bark's dust floor
+    /// The unscheduled candidates total less than bark's dust floor
     /// (`RefreshExclusion.minimumRefreshAmountSats`); bark would refuse to
     /// build the refresh before writing anything, so the app says so
     /// instead of showing that error as "Refresh Failed" (§10).
     case belowMinimum(totalSats: UInt64)
 }
 
-/// Schedules every spendable VTXO's refresh with the server.
+/// Watches bark's refresh schedule and arms the reminder behind it.
 ///
-/// Since 2026-11-29 (`Features/Scheduled_Refresh.md`) the service no longer
-/// waits for the fee-free window to open while the app happens to be in the
-/// foreground. Whenever the app is open it schedules each unscheduled VTXO with the
-/// server: a delegated refresh scheduled for the latest safe height — bark's
-/// must-refresh threshold, or the first free block if the server's free
-/// window opens later (`refreshVtxosScheduled`, `RefreshSchedule.target`) —
-/// or for the next round when bark already flags the VTXO as due
-/// (`refreshVtxosDelegated`). Coins under bark's dust floor ride along with a
-/// real coin's refresh (`RefreshSchedule.plan`, §3.11). The server runs the
-/// round at that height whether or not the phone is awake; the fee is fixed
-/// at scheduling time and never rises.
+/// Since bark 0.9.1 (`Features/Refresh_Pass_Retirement.md`) bark plans and
+/// submits a delegated refresh for every spendable VTXO itself, at the end of
+/// every sync and on every block while the daemon runs; the server runs each
+/// one at its height whether or not the phone is awake. The app's own
+/// scheduling pass (`Features/Scheduled_Refresh.md`, 2026-11-29 to
+/// 2026-12-12) is retired. What this service still does:
 ///
-/// Design:
-/// - Runs at launch, on every return to the foreground, twenty seconds after
-///   the last wallet event, and at once after a mailbox push wake; no timer.
-/// - A VTXO counts as scheduled when Guard C sees it (bark writes the pending
-///   refresh movement at scheduling time) or when this session scheduled it in
-///   the last ten minutes, so a second launch schedules nothing.
-/// - The reminder notification is the floor: for coins a pass could not
-///   schedule, a day after their height; and before the output of a
-///   server-run refresh becomes due, since the app cannot schedule a coin it
-///   has not seen (§3.7).
+/// - **Reconcile** at launch, on every return to the foreground, twenty
+///   seconds after the last wallet event, and at once after a mailbox push
+///   wake: one read of bark's round states, its due set
+///   (`getVtxosToRefresh`), Guard C and the back-off, a log line, and the
+///   card's "first pass done" signal. It submits nothing. The app cannot
+///   tell per coin whether bark holds a scheduled refresh for it (a
+///   planner-placed participation writes no movement and locks nothing), so
+///   "actionable" means due per bark and not in flight, never "not in Guard C".
+/// - **"Refresh now"** (`refreshManually`), the escape hatch: one
+///   `refreshVtxosDelegated` over the actionable set, with the 24 h rejection
+///   back-off and its classifier.
+/// - **The reminder** (§3.7 of the parent plan): for actionable coins, a day
+///   after bark's own must-refresh height; and before the output of a
+///   server-run refresh becomes due in a wallet nobody reopens.
 @MainActor
 @Observable
 class VTXORefreshService {
@@ -80,9 +79,10 @@ class VTXORefreshService {
 
     // MARK: - Configuration
 
-    /// Blocks of grace behind an unscheduled VTXO's scheduled refresh height before the
-    /// reminder fires (≈ one day): the reminder should only surface when
-    /// every open-app scheduled refresh attempt has failed, not race one.
+    /// Blocks of grace behind an unscheduled VTXO's must-refresh height
+    /// before the reminder fires (≈ one day): bark's planner gets every
+    /// flush in that window first, so the reminder only surfaces a coin
+    /// nothing has scheduled.
     private let reminderGraceBlocks = 144
 
     // MARK: - State
@@ -90,17 +90,13 @@ class VTXORefreshService {
     /// Whether the service is currently running
     private(set) var isRunning: Bool = false
 
-    /// Whether a check is currently in progress (prevents overlapping checks)
+    /// Whether a reconcile or a manual refresh is in progress (the two never
+    /// interleave; each reads a snapshot the other may be changing)
     private var isChecking: Bool = false
 
-    /// Last time VTXOs were checked for scheduled refreshes
+    /// When the last reconcile completed; nil until the first one, which is
+    /// the card's "scheduling" state
     private(set) var lastCheckTime: Date?
-
-    /// Last time a scheduled refresh was made
-    private(set) var lastRefreshTime: Date?
-
-    /// Count of scheduled refreshes made in the current session
-    private(set) var autoRefreshCount: Int = 0
 
     /// Last error encountered (for debugging)
     private(set) var lastError: String?
@@ -117,21 +113,10 @@ class VTXORefreshService {
     /// Persisted device-locally; pruned to the spendable set on every check.
     private var rejectionBackoff: RefreshRejectionBackoff
 
-    /// Ids this session scheduled, with the time. Guard C is the canonical
-    /// "scheduled" signal, but on the phone (2026-11-29 export) a pass that ran
-    /// two seconds after the previous one saw only one of its five pending
-    /// refresh movements and re-scheduled the other four, which the server
-    /// then replaced. Until Guard C has caught up, a recent scheduled refresh counts
-    /// as scheduled here. In-session only; never a substitute for Guard C.
-    private var recentlyScheduledAt: [String: Date] = [:]
-
-    /// How long a recent scheduled refresh is honoured before Guard C alone decides.
-    private let recentScheduleGrace: TimeInterval = 10 * 60
-
-    /// A wallet event schedules a pass after this delay, replacing any pass
-    /// already waiting, so the burst of movement events a scheduling pass
-    /// itself produces collapses into one follow-up instead of one pass per
-    /// event (the export showed ten passes in six seconds).
+    /// A wallet event schedules a reconcile after this delay, replacing any
+    /// already waiting, so the burst of movement events a round produces
+    /// collapses into one follow-up instead of one pass per event (the
+    /// 2026-11-29 export showed ten passes in six seconds).
     private let eventCoalescingDelay: TimeInterval = 20
     private var pendingEventPass: Task<Void, Never>?
 
@@ -229,19 +214,19 @@ class VTXORefreshService {
 
     // MARK: - Lifecycle
 
-    /// Start the service: one scheduling pass now, then one on every return to
-    /// the foreground (`checkAndRescheduleAfterForeground`).
+    /// Start the service: one reconcile now, then one on every return to the
+    /// foreground (`reconcileAfterForeground`).
     func start() {
         guard !isRunning else {
             Self.logger.warning("Service already running")
             return
         }
 
-        Self.logger.info("Starting service (schedules refreshes at launch and on foreground return)")
+        Self.logger.info("Starting service (reconciles bark's refresh schedule at launch and on foreground return)")
         isRunning = true
 
         Task {
-            await checkAndRefreshVTXOs()
+            await reconcile()
             await scheduleNextRefreshNotification()
         }
     }
@@ -254,46 +239,27 @@ class VTXORefreshService {
         isRunning = false
         pendingEventPass?.cancel()
         pendingEventPass = nil
-        recentlyScheduledAt = [:]
     }
 
-    /// Manually trigger an immediate check (in addition to scheduled checks)
-    func triggerImmediateCheck() {
-        guard isRunning else {
-            Self.logger.warning("Cannot trigger check - service not running")
-            return
-        }
-
-        Self.logger.info("Manual check triggered")
-        Task {
-            await checkAndRefreshVTXOs()
-        }
-    }
-
-    /// Schedule anything new and recompute the reminder when the app returns to
-    /// the foreground. The reminder is a fixed time interval derived from an
+    /// Reconcile and recompute the reminder when the app returns to the
+    /// foreground. The reminder is a fixed time interval derived from an
     /// assumed block rate, so it drifts against the real chain while the app
     /// is away; recomputing from a fresh block height on every foreground
     /// return keeps that drift bounded to one background stretch.
-    func checkAndRescheduleAfterForeground() async {
+    func reconcileAfterForeground() async {
         guard isRunning else { return }
-        Self.logger.info("Foreground return — scheduling new VTXOs and recomputing the refresh reminder")
-        await checkAndRefreshVTXOs()
+        Self.logger.info("Foreground return — reconciling the refresh schedule and recomputing the reminder")
+        await reconcile()
         await scheduleNextRefreshNotification()
     }
 
-    /// Schedule whatever a wallet event just created: a received payment, a
-    /// completed refresh or round (new VTXO ids), a Lightning claim. Without
-    /// the hourly timer this is the only pass between launches, and a VTXO
-    /// received while the app is open would otherwise stay unscheduled until
-    /// the next foreground return (simulator run 2026-11-29). Cheap when
-    /// there is nothing new: the pass reads and returns.
-    /// Run the pass at once, without the event coalescing: the mailbox push
-    /// that announces a completed server-run refresh arrives inside a ~30 s
-    /// background window, and the new VTXO it produced must be scheduled
-    /// before that window closes (Scheduled_Refresh.md §3.12). Any pass
-    /// already waiting on the coalescing timer is folded into this one.
-    func scheduleNowAfterPushWake() async {
+    /// Reconcile at once after a mailbox push wake, without the event
+    /// coalescing: the push arrives inside a ~30 s background window. bark
+    /// scheduled whatever the wake's own sync produced (a completed
+    /// server-run refresh's new coin) at the end of that sync; this read is
+    /// what moves the renewal reminder behind it before the window closes.
+    /// Any reconcile already waiting on the coalescing timer is folded in.
+    func reconcileNowAfterPushWake() async {
         guard isRunning else { return }
         pendingEventPass?.cancel()
         pendingEventPass = nil
@@ -306,50 +272,47 @@ class VTXORefreshService {
             waited += 1
         }
         guard isRunning else { return }
-        Self.logger.info("Mailbox push wake — scheduling new VTXOs now and recomputing the refresh reminder")
-        await checkAndRefreshVTXOs()
+        Self.logger.info("Mailbox push wake — reconciling the refresh schedule and recomputing the reminder")
+        await reconcile()
         await scheduleNextRefreshNotification()
     }
 
-    func scheduleAfterWalletEvent() async {
+    /// Reconcile after a wallet event: a received payment, a completed refresh
+    /// or round, a Lightning claim. bark schedules the new coin in the sync
+    /// that produced the event; the reconcile confirms it and moves the
+    /// reminder. Cheap when there is nothing new: it reads and returns.
+    func reconcileAfterWalletEvent() async {
         guard isRunning else { return }
         pendingEventPass?.cancel()
         pendingEventPass = Task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: .seconds(self.eventCoalescingDelay))
             guard !Task.isCancelled, self.isRunning else { return }
-            Self.logger.info("Wallet event — scheduling new VTXOs and recomputing the refresh reminder")
-            await self.checkAndRefreshVTXOs()
+            Self.logger.info("Wallet event — reconciling the refresh schedule and recomputing the reminder")
+            await self.reconcile()
             await self.scheduleNextRefreshNotification()
         }
     }
 
     // MARK: - Candidate selection
 
-    /// Everything both paths need to decide what to schedule, read in one pass.
+    /// Everything the reconcile, the manual path and the reminder need, read
+    /// in one pass.
     private struct Selection {
-        /// Unscheduled VTXOs the service may submit (after Guard B, Guard C and
-        /// the back-off).
+        /// Actionable VTXOs: bark's due set after Guard B, Guard C and the
+        /// back-off; what the manual path submits and the card offers.
         let candidates: [Vtxo]
         /// VTXOs the 24 h back-off holds.
         let heldBack: [Vtxo]
-        /// Real VTXOs (at or above the floor) the server already holds a
-        /// scheduled refresh for and that are not locked in an issued
-        /// round: the plan may pull one into the next round to carry
-        /// expired dust, replacing its participation (§3.11, rule 2).
-        /// Empty when the locked-input read fails: a locked coin resubmitted
-        /// would be refused as unusable and held back for a day.
-        let hosts: [Vtxo]
         /// Guard C's set as read before any call, for the rejection classifier.
         let beingRefreshedIds: Set<String>
-        /// How many spendable VTXOs bark reported, and how many of those the
-        /// exit and in-flight guards removed, for the pass's log line.
+        /// How many spendable VTXOs bark reported, how many it calls due, and
+        /// how many of the due ones the exit and in-flight guards removed,
+        /// for the pass's log line.
         let spendableCount: Int
-        let guardedOutCount: Int
+        let dueCount: Int
+        let inFlightOrExitingCount: Int
         let currentBlockHeight: Int
-        let freeRefreshBlocks: Int?
-        /// The server's refresh fee table, for the dust pad's fee bound.
-        let refreshFees: RefreshFeeStructure
         /// The server's VTXO lifetime, for the one-lifetime reminder.
         let vtxoLifetimeBlocks: Int
         /// bark's pending round states as read for this selection (empty
@@ -371,10 +334,10 @@ class VTXORefreshService {
     /// Spendable VTXOs minus the exclusions. Guard C's near-expiry valve is
     /// switched off while a live scheduled refresh exists (`Features/Scheduled_Refresh.md`
     /// §3.4): a scheduled VTXO's pending entry is legitimately old, and the
-    /// valve would re-schedule it every launch inside the threshold.
+    /// valve would re-admit it every launch inside the threshold.
     ///
-    /// - Parameter pruneBackoff: the launch/foreground check prunes verdicts
-    ///   to the spendable set; the manual path and the reminder do not.
+    /// - Parameter pruneBackoff: the launch/foreground reconcile prunes
+    ///   verdicts to the spendable set; the manual path and the reminder do not.
     /// - Returns: nil when the inputs are not available yet (logged).
     private func selectCandidates(pruneBackoff: Bool) async throws -> Selection? {
         // The block height goes through the async getter, which refetches
@@ -382,12 +345,10 @@ class VTXORefreshService {
         // nil after that and skipped the check with "missing data".
         let fetchedBlockHeight = await walletManager?.getEstimatedBlockHeight() ?? nil
         guard let arkInfo = walletManager?.arkInfo,
-              let feeSchedule = arkInfo.feeSchedule,
               let currentBlockHeight = fetchedBlockHeight else {
             let missingArkInfo = walletManager?.arkInfo == nil
-            let missingFeeSchedule = walletManager?.arkInfo?.feeSchedule == nil
             let missingBlockHeight = fetchedBlockHeight == nil
-            Self.logger.warning("Missing required data - arkInfo: \(missingArkInfo), feeSchedule: \(missingFeeSchedule), blockHeight: \(missingBlockHeight), skipping")
+            Self.logger.warning("Missing required data - arkInfo: \(missingArkInfo), blockHeight: \(missingBlockHeight), skipping")
             return nil
         }
 
@@ -400,12 +361,7 @@ class VTXORefreshService {
         //   also the "already scheduled" signal (Refresh_Deduplication.md,
         //   Scheduled_Refresh.md C6).
         let exitingIds = await exitingVtxoIds()
-        let guardC = await walletManager?.vtxoIdsBeingRefreshed() ?? []
-        // Recent scheduled refreshes count as scheduled until Guard C has them (see
-        // `recentlyScheduledAt`); expired entries are dropped here.
-        let cutoff = now().addingTimeInterval(-recentScheduleGrace)
-        recentlyScheduledAt = recentlyScheduledAt.filter { $0.value > cutoff }
-        let beingRefreshedIds = guardC.union(recentlyScheduledAt.keys)
+        let beingRefreshedIds = await walletManager?.vtxoIdsBeingRefreshed() ?? []
         let pendingRefreshMovements = walletManager?.transactions.filter {
             $0.category == .refresh && $0.status == .pending
         } ?? []
@@ -420,8 +376,18 @@ class VTXORefreshService {
         // round list unreadable the valve stays shut as well.
         let valveEnabled = pendingRoundsRead?.isEmpty ?? false
         let allSpendable = try await wallet.spendableVtxos()
+        // The actionable set is bark's own due set, not "spendable minus
+        // Guard C": a scheduled refresh bark's planner placed writes no
+        // movement until the server runs it and locks nothing, so Guard C
+        // cannot see it (`Features/Refresh_Pass_Retirement.md` R8, review
+        // F1). `getVtxosToRefresh` is the must set, plus the should set once
+        // that is non-empty, minus the inputs of frozen participations (R9):
+        // what bark would pull into the next round right now. A coin in an
+        // open future participation inside its must window shows here until
+        // the daemon's next maintain pulls it forward (step 1, F2).
+        let due = try await wallet.getVtxosToRefresh()
         let guarded = RefreshExclusion.filter(
-            allSpendable,
+            due,
             exitingIds: exitingIds,
             beingRefreshedIds: beingRefreshedIds,
             currentBlockHeight: currentBlockHeight,
@@ -429,9 +395,9 @@ class VTXORefreshService {
             thresholdBlocks: expiryThresholdBlocks
         )
 
-        if guarded.count < allSpendable.count {
-            let exiting = allSpendable.filter { exitingIds.contains($0.id) }.count
-            Self.logger.info("\(allSpendable.count - guarded.count) of \(allSpendable.count) VTXO(s) already scheduled, in flight or exiting (\(exiting) in an exit, \(guardC.count) id(s) in Guard C from \(pendingRefreshMovements.count) pending refresh movement(s) and \(pendingRounds.count) pending round(s), \(self.recentlyScheduledAt.count) scheduled this session)")
+        if guarded.count < due.count {
+            let exiting = due.filter { exitingIds.contains($0.id) }.count
+            Self.logger.info("\(due.count - guarded.count) of \(due.count) due VTXO(s) in flight or exiting (\(exiting) in an exit, \(beingRefreshedIds.count) id(s) in Guard C from \(pendingRefreshMovements.count) pending refresh movement(s) and \(pendingRounds.count) pending round(s))")
         }
 
         // Server rejections (§9): prune verdicts whose VTXO left the
@@ -454,45 +420,14 @@ class VTXORefreshService {
             Self.logger.info("Holding back \(heldBack.count) VTXO(s) the server rejected as unusable within the last 24h")
         }
 
-        // Hosts for the dust pad: scheduled real coins that are not locked
-        // in an issued round, not exiting, not held back, and **alone in
-        // their scheduled refresh**. Resubmitting a coin replaces the whole
-        // server participation it is in, siblings included (S3), and the
-        // siblings would only be re-scheduled by a later pass — so only a
-        // coin whose pending refresh movement has a single input may carry
-        // dust (review 2026-11-30, F9). Never a coin that is also a
-        // candidate (F8). Fail-closed on the locked-input read.
-        let hosts: [Vtxo]
-        do {
-            let lockedIds = Set(try await wallet.pendingRoundInputVtxos().map(\.id))
-            let aloneInTheirRefresh = Set(pendingRefreshMovements
-                .filter { $0.inputVtxoIds.count == 1 }
-                .flatMap { $0.inputVtxoIds })
-            let candidateIds = Set(candidates.map(\.id))
-            let floor = RefreshExclusion.minimumRefreshAmountSats
-            hosts = allSpendable.filter { vtxo in
-                vtxo.amountSats >= floor
-                    && aloneInTheirRefresh.contains(vtxo.id)
-                    && !candidateIds.contains(vtxo.id)
-                    && !lockedIds.contains(vtxo.id)
-                    && !exitingIds.contains(vtxo.id)
-                    && !rejectionBackoff.shouldSkip(vtxo, currentBlockHeight: currentBlockHeight, now: now(), thresholdBlocks: expiryThresholdBlocks)
-            }
-        } catch {
-            Self.logger.warning("Could not read locked round inputs; no scheduled coin will be used to carry dust this pass: \(error.localizedDescription)")
-            hosts = []
-        }
-
         return Selection(
             candidates: candidates,
             heldBack: heldBack,
-            hosts: hosts,
             beingRefreshedIds: beingRefreshedIds,
             spendableCount: allSpendable.count,
-            guardedOutCount: allSpendable.count - guarded.count,
+            dueCount: due.count,
+            inFlightOrExitingCount: due.count - guarded.count,
             currentBlockHeight: currentBlockHeight,
-            freeRefreshBlocks: feeSchedule.refresh.freeRefreshBlocks,
-            refreshFees: feeSchedule.refresh,
             vtxoLifetimeBlocks: arkInfo.vtxoExpiryDelta,
             pendingRounds: pendingRounds,
             pendingRoundsReadFailed: pendingRoundsRead == nil,
@@ -511,19 +446,6 @@ class VTXORefreshService {
         }
     }
 
-    /// bark's own due set (`getVtxosToRefresh`): near expiry, exit depth,
-    /// uneconomical to exit, dust. Fail-open to empty — a read error must
-    /// not stop the scheduled refreshes, it only means nothing is forced into the
-    /// next round.
-    private func mustRefreshNowIds() async -> Set<String> {
-        do {
-            return Set(try await wallet.getVtxosToRefresh().map(\.id))
-        } catch {
-            Self.logger.warning("Could not read bark's due set; scheduling everything at its own height: \(error.localizedDescription)")
-            return []
-        }
-    }
-
     /// Pending round states, or nil when the read failed. Callers treat nil
     /// as "assume live" (valve shut, reminder kept), never as "no rounds".
     private func pendingRoundStatesRead() async -> [RoundState]? {
@@ -535,209 +457,48 @@ class VTXORefreshService {
         }
     }
 
-    // MARK: - Scheduled refresh
+    // MARK: - Reconcile
 
-    private struct SubmissionResult {
-        /// Round states returned by the calls that scheduled something.
-        var rounds: [RoundState] = []
-        /// Verdicts from `unusable_inputs` rejections, one per rejected call.
-        var verdicts: [RefreshRejection.Verdict] = []
-        /// Calls that reached bark (scheduled, no-op or rejected).
-        var attempted = 0
-        /// Sats left unscheduled because their group was under the floor.
-        var belowFloorSats: UInt64 = 0
-        /// First non-rejection error from a call. Later calls still run, so
-        /// one failing height does not discard the scheduled refreshes made before it
-        /// (review 2026-11-29, F5).
-        var firstError: Swift.Error?
-
-        var rejectedCount: Int {
-            verdicts.reduce(0) { total, verdict in
-                if case .rejected(let ids, _) = verdict { return total + ids.count }
-                return total
-            }
-        }
-
-        var sawInFlight: Bool {
-            verdicts.contains { if case .inFlight = $0 { return true } else { return false } }
-        }
-    }
-
-    /// Build the plan for the candidates: targets, bark's due set, and the
-    /// dust folding of §3.11.
-    private func makePlan(_ selection: Selection) async -> RefreshSchedule.Plan {
-        let mustRefreshNow = await mustRefreshNowIds()
-        let plan = RefreshSchedule.plan(
-            selection.candidates.map(RefreshSchedule.Candidate.init),
-            mustRefreshNow: mustRefreshNow,
-            currentHeight: selection.currentBlockHeight,
-            freeRefreshBlocks: selection.freeRefreshBlocks,
-            expiryThresholdBlocks: selection.expiryThresholdBlocks,
-            floorSats: RefreshExclusion.minimumRefreshAmountSats,
-            hosts: selection.hosts.map(RefreshSchedule.Candidate.init),
-            feeSatsNow: { candidate in
-                // What refreshing this coin in the next round costs today;
-                // the dust pad is only worth it when this is at most the
-                // sats it rescues (§3.11).
-                UInt64(max(0, selection.refreshFees.calculateFee(
-                    amountSats: Int(candidate.amountSats),
-                    blocksUntilExpiry: candidate.expiryHeight - selection.currentBlockHeight
-                )))
-            }
-        )
-        Self.logger.info("Scheduling pass: \(selection.candidates.count) unscheduled VTXO(s), \(plan.nextRound.count) for the next round, \(plan.scheduled.count) future height(s), \(plan.unscheduled.count) under the floor with no host, tip \(selection.currentBlockHeight), free window \(selection.freeRefreshBlocks.map { String($0) } ?? "none") blocks, threshold \(selection.expiryThresholdBlocks)")
-        if let pad = plan.paddedWith {
-            let smallCount = plan.nextRound.count - 1
-            Self.logger.notice("Folding \(smallCount) small coin(s) into a next-round refresh of a \(pad.amountSats)-sat VTXO so they can move\(plan.padWasAlreadyScheduled ? ", replacing that coin's scheduled refresh" : "", privacy: .public) (Scheduled_Refresh.md §3.11)")
-        }
-        return plan
-    }
-
-    /// Make the calls for `plan`: one delegated refresh for the next-round
-    /// set, one scheduled refresh per distinct height. The plan already
-    /// keeps every call at or above bark's dust floor (D1–D3); the check
-    /// here is a last guard. A rejection on one call does not stop the
-    /// others; any other error is recorded and the remaining calls still run.
-    private func schedule(
-        _ plan: RefreshSchedule.Plan,
-        beingRefreshedBefore: Set<String>
-    ) async throws -> SubmissionResult {
-        var result = SubmissionResult()
-        let floor = RefreshExclusion.minimumRefreshAmountSats
-
-        var calls: [(target: RefreshSchedule.Target, vtxos: [RefreshSchedule.Candidate])] = []
-        if !plan.nextRound.isEmpty {
-            calls.append((.nextRound, plan.nextRound))
-        }
-        for height in plan.scheduled.keys.sorted() {
-            if let vtxos = plan.scheduled[height] {
-                calls.append((.height(height), vtxos))
-            }
-        }
-
-        for call in calls {
-            let total = call.vtxos.reduce(UInt64(0)) { $0 + $1.amountSats }
-            guard total >= floor else {
-                Self.logger.debug("Skipping a \(call.vtxos.count)-VTXO group totalling \(total) sats: below the \(floor)-sat floor")
-                result.belowFloorSats += total
-                continue
-            }
-            let vtxoIds = call.vtxos.map(\.id)
-            result.attempted += 1
-
-            do {
-                let roundState: RoundState?
-                switch call.target {
-                case .nextRound:
-                    Self.logger.info("Scheduled refresh \(vtxoIds.count) VTXO(s) (\(total) sats) for the next round")
-                    roundState = try await wallet.refreshVtxosDelegated(vtxoIds: vtxoIds)
-                case .height(let height):
-                    Self.logger.info("Scheduled refresh \(vtxoIds.count) VTXO(s) (\(total) sats) for block \(height)")
-                    roundState = try await wallet.refreshVtxosScheduled(vtxoIds: vtxoIds, scheduledHeight: UInt32(height))
-                }
-                if let roundState {
-                    result.rounds.append(roundState)
-                    let scheduledAt = now()
-                    for id in vtxoIds {
-                        recentlyScheduledAt[id] = scheduledAt
-                    }
-                    Self.logger.notice("📅 Refresh scheduled: \(vtxoIds.count) VTXO(s), round state \(roundState.id), height \(roundState.scheduledHeight.map { String($0) } ?? "next round", privacy: .public)")
-                } else {
-                    Self.logger.info("bark made no scheduled refresh for \(vtxoIds.count) VTXO(s) (nothing to refresh)")
-                }
-            } catch {
-                // bark writes the Pending refresh movement before the server
-                // call (F1/C6), so a throw can leave a movement behind.
-                // Refetch before classifying or propagating.
-                await walletManager?.refreshAfterVTXOChange()
-
-                if isUnusableInputsRejection(error) {
-                    let verdict = await handleUnusableInputs(
-                        requested: vtxoIds,
-                        beingRefreshedBefore: beingRefreshedBefore,
-                        error: error
-                    )
-                    result.verdicts.append(verdict)
-                    continue
-                }
-                Self.logger.error("Scheduled refresh call failed for \(vtxoIds.count) VTXO(s): \(error.localizedDescription)")
-                if result.firstError == nil {
-                    result.firstError = error
-                }
-            }
-        }
-        return result
-    }
-
-    // MARK: - The launch / foreground pass
-
-    /// Schedule every unscheduled VTXO (`Features/Scheduled_Refresh.md` §3.1).
-    private func checkAndRefreshVTXOs() async {
-        // Prevent overlapping checks
+    /// One read of bark's refresh schedule: how many pending participations
+    /// it holds, how many coins bark calls due right now, how many of those
+    /// are actionable from here, how many the back-off holds. Submits
+    /// nothing. bark scheduled everything it could at the end of the sync
+    /// that preceded this call (`Features/Refresh_Pass_Retirement.md` R1);
+    /// a due coin that is not in flight is what the card offers for
+    /// "Refresh now", and what the daemon's own maintain takes next anyway.
+    private func reconcile() async {
         guard !isChecking else {
-            Self.logger.debug("Check already in progress, skipping")
+            Self.logger.debug("Reconcile already in progress, skipping")
             return
         }
 
         isChecking = true
         defer { isChecking = false }
 
-        let startTime = Date()
-        Self.logger.debug("Starting scheduling pass at \(startTime)")
-
         do {
             // No data, no pass: `lastCheckTime` stays nil so the card keeps
-            // its "scheduled refresh" state instead of offering a tap that cannot
-            // schedule either (review F7).
+            // its "scheduling" state instead of offering a tap that cannot
+            // read either (review F7).
             guard let selection = try await selectCandidates(pruneBackoff: true) else {
                 return
             }
 
-            if selection.candidates.isEmpty {
-                Self.logger.info("Nothing to schedule: \(selection.spendableCount) spendable VTXO(s), \(selection.guardedOutCount) scheduled/in flight/exiting, \(selection.heldBack.count) held back")
-                lastCheckTime = Date()
-                lastError = nil
-                return
+            let dueSats = selection.candidates.reduce(UInt64(0)) { $0 + $1.amountSats }
+            Self.logger.info("Reconcile: \(selection.spendableCount) spendable VTXO(s), \(selection.pendingRounds.count) pending round state(s)\(selection.pendingRoundsReadFailed ? " (read failed)" : "", privacy: .public), \(selection.dueCount) due per bark, \(selection.inFlightOrExitingCount) of those in flight or exiting, \(selection.candidates.count) actionable (\(dueSats) sats), \(selection.heldBack.count) held back, tip \(selection.currentBlockHeight), threshold \(selection.expiryThresholdBlocks)")
+            if !selection.candidates.isEmpty {
+                // One notice per reconcile, not a loop the app has to break:
+                // the daemon's next maintain pulls the due set into the next
+                // round itself while the app is open; the card offers the
+                // amount for a manual refresh in the meantime.
+                Self.logger.notice("⚠️ \(selection.candidates.count) VTXO(s) totalling \(dueSats) sats are due for a refresh and not in flight; the balance card offers a manual refresh")
             }
-
-            let plan = await makePlan(selection)
-            if plan.isEmpty {
-                Self.logger.info("Nothing to schedule: \(plan.unscheduled.count) VTXO(s) totalling \(plan.unscheduledSats) sats are under the floor with no real VTXO to fold them into")
-                lastCheckTime = Date()
-                lastError = nil
-                return
-            }
-
-            let result = try await schedule(plan, beingRefreshedBefore: selection.beingRefreshedIds)
-
-            if result.attempted > 0 {
-                // The exclusions are derived from transaction state, so the
-                // next read must see whatever this wrote.
-                await walletManager?.refreshAfterVTXOChange()
-            }
-
             lastCheckTime = Date()
-            if !result.rounds.isEmpty {
-                lastRefreshTime = Date()
-                autoRefreshCount += result.rounds.count
-            }
-            if let error = result.firstError {
-                lastError = error.localizedDescription
-            } else if result.rejectedCount > 0 {
-                lastError = "Server rejected \(result.rejectedCount) VTXO(s) as unusable; held back for 24h"
-            } else {
-                lastError = nil
-            }
-
-            let duration = Date().timeIntervalSince(startTime)
-            Self.logger.info("Scheduling pass completed in \(String(format: "%.2f", duration))s: \(result.rounds.count) scheduled refresh(s) made (session total \(self.autoRefreshCount))")
-
+            lastError = nil
         } catch {
-            // Log error but don't stop the service. No refetch here — the
-            // scheduled refresh calls do their own; everything else in this method is
-            // read-only, so there are no writes to republish.
+            // Log and keep the service running; the read is the whole pass,
+            // so there is nothing to republish.
             let errorMessage = error.localizedDescription
-            Self.logger.error("Error during scheduling pass: \(errorMessage)")
+            Self.logger.error("Error during reconcile: \(errorMessage)")
             lastError = errorMessage
             lastCheckTime = Date()
         }
@@ -745,18 +506,18 @@ class VTXORefreshService {
 
     // MARK: - Manual Refresh (for UI triggers)
 
-    /// Schedule the unscheduled VTXOs now (the balance card's "Refresh now"). Same
-    /// selection and policy as the launch pass; the only difference is that
-    /// the caller learns what happened.
+    /// Refresh the unscheduled VTXOs in the next round (the balance card's
+    /// "Refresh now"). The escape hatch for a coin bark's flush left
+    /// unscheduled: one `refreshVtxosDelegated` over the candidates, which
+    /// bark 0.9.1 widens to its own must/should set (step 1 review F1).
     ///
     /// - Returns: What actually happened, so the caller can avoid reporting
     ///   success for a no-op (`ManualRefreshOutcome`).
     func refreshManually() async throws -> ManualRefreshOutcome {
         Self.logger.info("Manual refresh requested")
 
-        // Same gate as the auto check: interleaving would let each path read
-        // a pre-exclusion snapshot of the other's work. If a check is mid-run
-        // it covers the same VTXOs, so skipping is safe.
+        // Same gate as the reconcile: interleaving would let each path read
+        // a pre-exclusion snapshot of the other's work.
         guard !isChecking else {
             Self.logger.info("Refresh check already in progress — manual request skipped")
             return .alreadyInProgress
@@ -764,7 +525,7 @@ class VTXORefreshService {
         isChecking = true
         defer { isChecking = false }
 
-        // No prune here: the auto check prunes on every launch. Missing data
+        // No prune here: the reconcile prunes on every launch. Missing data
         // is an honest failure, not "nothing to do" (review F7).
         guard let selection = try await selectCandidates(pruneBackoff: false) else {
             throw BarkErrorArke.commandFailed(
@@ -781,42 +542,49 @@ class VTXORefreshService {
             return .nothingToDo
         }
 
-        // Same plan as the auto path, dust folding included (§3.11). Only a
-        // wallet whose whole balance is under bark's dust floor ends up with
-        // nothing to submit; say so rather than surfacing bark's error as
-        // "Refresh Failed" (§10, D1–D3).
-        let plan = await makePlan(selection)
-        if plan.isEmpty {
-            Self.logger.info("Manual refresh: \(plan.unscheduledSats) sats of small coins and no real VTXO to fold them into — not submitting")
-            return .belowMinimum(totalSats: plan.unscheduledSats)
+        // bark refuses to build a refresh under its dust floor before writing
+        // anything; say so rather than surfacing that as "Refresh Failed"
+        // (Refresh_Deduplication.md §10, D1).
+        let vtxoIds = selection.candidates.map(\.id)
+        let total = selection.candidates.reduce(UInt64(0)) { $0 + $1.amountSats }
+        guard total >= RefreshExclusion.minimumRefreshAmountSats else {
+            Self.logger.info("Manual refresh: \(vtxoIds.count) VTXO(s) total \(total) sats, under the \(RefreshExclusion.minimumRefreshAmountSats)-sat floor — not submitting")
+            return .belowMinimum(totalSats: total)
         }
 
-        let result = try await schedule(plan, beingRefreshedBefore: selection.beingRefreshedIds)
-
-        // Refetch on both no-op and success — the exclusions are derived from
-        // transaction state, so the next read must see whatever this wrote.
-        await walletManager?.refreshAfterVTXOChange()
-
-        if let first = result.rounds.first {
-            lastRefreshTime = Date()
-            autoRefreshCount += result.rounds.count
-            Self.logger.info("Manual refresh: \(result.rounds.count) scheduled refresh(s) made")
-            return .scheduled(first)
+        do {
+            Self.logger.info("Manual refresh: \(vtxoIds.count) VTXO(s) (\(total) sats) for the next round")
+            let roundState = try await wallet.refreshVtxosDelegated(vtxoIds: vtxoIds)
+            // Refetch on both no-op and success — the exclusions are derived
+            // from transaction state, so the next read must see whatever this
+            // wrote (C6: the pending movement exists from the call on).
+            await walletManager?.refreshAfterVTXOChange()
+            guard let roundState else {
+                Self.logger.info("Manual refresh: bark made no refresh for \(vtxoIds.count) VTXO(s) (nothing to refresh)")
+                return .nothingToDo
+            }
+            Self.logger.notice("📅 Manual refresh registered: \(vtxoIds.count) VTXO(s), round state \(roundState.id), \(roundState.scheduledHeight.map { "height \($0)" } ?? "next round", privacy: .public)")
+            return .scheduled(roundState)
+        } catch {
+            // bark writes the Pending refresh movement before the server call
+            // (F1/C6), so a throw can leave a movement behind. Refetch before
+            // classifying or propagating.
+            await walletManager?.refreshAfterVTXOChange()
+            guard isUnusableInputsRejection(error) else {
+                Self.logger.error("Manual refresh call failed for \(vtxoIds.count) VTXO(s): \(error.localizedDescription)")
+                throw error
+            }
+            switch await handleUnusableInputs(
+                requested: vtxoIds,
+                beingRefreshedBefore: selection.beingRefreshedIds,
+                error: error
+            ) {
+            case .inFlight:
+                return .alreadyIssuedByServer
+            case .rejected:
+                return .rejectedByServer
+            }
         }
-        if let error = result.firstError {
-            throw error
-        }
-        if result.rejectedCount > 0 {
-            return .rejectedByServer
-        }
-        if result.sawInFlight {
-            return .alreadyIssuedByServer
-        }
-        if result.attempted == 0 && result.belowFloorSats > 0 {
-            return .belowMinimum(totalSats: result.belowFloorSats)
-        }
-        Self.logger.info("Manual refresh: nothing was scheduled")
-        return .nothingToDo
     }
 
     /// IDs of VTXOs currently in the unilateral exit process (any state).
@@ -836,11 +604,12 @@ class VTXORefreshService {
 
     // MARK: - Notification Scheduling
 
-    /// Schedule the local reminder that is the floor under the scheduled
-    /// refreshes (`Features/Scheduled_Refresh.md` §3.7): for schedulable
-    /// coins a pass left unscheduled, a day after their height, naming the
-    /// amount; and, for a wallet whose coins are all scheduled, before the
-    /// output of a server-run refresh becomes due. Whichever is earlier.
+    /// Schedule the local reminder that is the floor under bark's scheduled
+    /// refreshes (`Features/Scheduled_Refresh.md` §3.7): for coins at or
+    /// above the floor that bark has left unscheduled, a day after their
+    /// must-refresh height, naming the amount; and, for a wallet whose coins
+    /// are all scheduled, before the output of a server-run refresh becomes
+    /// due. Whichever is earlier.
     func scheduleNextRefreshNotification() async {
         do {
             // Read first, cancel second: a cold offline launch has no data,
@@ -854,34 +623,32 @@ class VTXORefreshService {
 
             // Two reasons to remind, whichever comes first:
             //
-            // 1. Coins a pass could schedule but has not (a failed or
-            //    offline pass): at their scheduled height plus grace. Coins
-            //    the plan cannot place (dust with nothing to fold into)
-            //    would nag forever and are left out.
+            // 1. Coins bark calls due that nothing has taken in flight (a
+            //    flush that keeps failing, a wallet offline since the coin
+            //    became due): a day after bark's must-refresh height, and
+            //    never sooner than that day from now, so a coin already past
+            //    its height does not arm a banner for the next minute
+            //    (review 2026-12-12, F2). Coins under the floor are left out
+            //    when they are all there is: nothing can refresh them alone
+            //    and they would nag forever.
             // 2. A scheduled refresh the server will run with the app closed
-            //    produces a new VTXO the app has never seen and cannot
-            //    schedule until the next open. A wallet that is never
-            //    reopened is protected for one lifetime only, so remind
-            //    shortly before that new coin becomes due: the scheduled
-            //    height plus a lifetime minus the threshold, less grace
-            //    (review 2026-11-30, gap 1).
-            let plan = await makePlan(selection)
-            let unscheduled = plan.submittable
-            let unscheduledSats = plan.submittableSats
+            //    produces a new VTXO bark has never seen and cannot schedule
+            //    until the next open. A wallet that is never reopened is
+            //    protected for one lifetime only, so remind shortly before
+            //    that new coin becomes due: the scheduled height plus a
+            //    lifetime minus the threshold, less grace (review
+            //    2026-11-30, gap 1).
+            let unscheduledSats = selection.candidates.reduce(UInt64(0)) { $0 + $1.amountSats }
+            let unscheduled = unscheduledSats >= RefreshExclusion.minimumRefreshAmountSats
+                ? selection.candidates : []
 
-            let blocksUntilUnscheduledReminder: Int? = unscheduled.isEmpty ? nil : (unscheduled.map { vtxo -> Int in
-                switch RefreshSchedule.target(
-                    expiryHeight: vtxo.expiryHeight,
-                    currentHeight: selection.currentBlockHeight,
-                    freeRefreshBlocks: selection.freeRefreshBlocks,
-                    expiryThresholdBlocks: selection.expiryThresholdBlocks
-                ) {
-                case .nextRound:
-                    return 0
-                case .height(let height):
-                    return height - selection.currentBlockHeight
-                }
-            }.min() ?? 0) + reminderGraceBlocks
+            let blocksUntilUnscheduledReminder: Int? = unscheduled.isEmpty ? nil : unscheduled.map { vtxo -> Int in
+                let mustRefreshAt = RefreshSchedule.reminderHeight(
+                    expiryHeight: Int(vtxo.expiryHeight),
+                    thresholdBlocks: selection.expiryThresholdBlocks
+                )
+                return max(mustRefreshAt - selection.currentBlockHeight, 0) + reminderGraceBlocks
+            }.min()
 
             // Never before the refresh itself has run: on a network whose
             // lifetime minus threshold is within the grace (signet: 144 − 12
@@ -910,7 +677,7 @@ class VTXORefreshService {
             let blocksUntilReminder: Int
             switch (blocksUntilUnscheduledReminder, blocksUntilRenewalReminder) {
             case (nil, nil):
-                Self.logger.debug("No schedulable unscheduled VTXO (\(plan.unscheduled.count) under the floor, \(selection.heldBack.count) held back) and no scheduled refresh to renew after - no reminder needed")
+                Self.logger.debug("No unscheduled VTXO at or above the floor (\(selection.candidates.count) unscheduled, \(selection.heldBack.count) held back) and no scheduled refresh to renew after - no reminder needed")
                 return
             case (let some?, nil):
                 blocksUntilReminder = some
@@ -985,34 +752,5 @@ class VTXORefreshService {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationIdentifier])
         scheduledNotificationDate = nil
         Self.logger.debug("Cancelled scheduled notification")
-    }
-
-    // MARK: - Debug Info
-
-    /// Get human-readable status for debugging/display
-    var statusDescription: String {
-        var parts: [String] = []
-
-        parts.append("Running: \(isRunning)")
-
-        if let lastCheck = lastCheckTime {
-            let elapsed = Date().timeIntervalSince(lastCheck)
-            parts.append("Last check: \(String(format: "%.0f", elapsed))s ago")
-        } else {
-            parts.append("Last check: Never")
-        }
-
-        if let lastRefresh = lastRefreshTime {
-            let elapsed = Date().timeIntervalSince(lastRefresh)
-            parts.append("Last scheduled refresh: \(String(format: "%.0f", elapsed))s ago")
-        }
-
-        parts.append("Session scheduled refreshes: \(autoRefreshCount)")
-
-        if let error = lastError {
-            parts.append("Last error: \(error)")
-        }
-
-        return parts.joined(separator: " | ")
     }
 }

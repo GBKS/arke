@@ -46,26 +46,21 @@ class BalanceRefreshStatusViewModel {
         case .refreshing:
             return String(localized: "balance_refresh_modal_refreshing", defaultValue: "A refresh is running right now. It completes on its own.")
         case .scheduling:
-            return String(localized: "balance_refresh_modal_scheduling", defaultValue: "Arké is scheduling your coins for a refresh right now.")
+            return String(localized: "balance_refresh_modal_scheduling", defaultValue: "Your coins are being scheduled for a refresh right now.")
         case .refreshNow, .refused, .tooSmall, .idle:
             return nil
         }
     }
 
-    /// Unscheduled VTXOs the service would submit on a tap (updated during
-    /// loadData): spendable VTXOs minus the exit, in-flight/scheduled and
-    /// back-off exclusions the service itself applies.
+    /// Actionable VTXOs the service would submit on a tap (updated during
+    /// loadData): bark's due set minus the exit, in-flight and back-off
+    /// exclusions the service itself applies.
     var vtxosNeedingRefresh: [VTXOModel] = []
 
     /// VTXOs the service holds back because the server rejected them as
     /// unusable within the last 24 h (Refresh_Deduplication.md §9, §10).
     /// The card shows them as its refused state rather than hiding them.
     var heldBackVtxos: [VTXOModel] = []
-
-    /// One line for the modal when the plan pulls a real VTXO forward so
-    /// small coins can refresh with it (Scheduled_Refresh.md §3.11); nil
-    /// otherwise.
-    var foldInNote: String?
 
     // MARK: - Initialization
 
@@ -102,8 +97,9 @@ class BalanceRefreshStatusViewModel {
         return RefreshSchedule.blocksUntilEarliestScheduledRefresh(pendingRounds, currentHeight: height)
     }
 
-    /// Whether the service has completed a scheduling pass this session.
-    /// Before that, unscheduled VTXOs are about to be scheduled, not a CTA.
+    /// Whether the service has completed a reconcile this session. Before
+    /// that, unscheduled VTXOs are being scheduled by bark's launch sync,
+    /// not a CTA.
     var checkHasRun: Bool {
         walletManager.vtxoRefreshService?.lastCheckTime != nil
     }
@@ -199,16 +195,21 @@ class BalanceRefreshStatusViewModel {
             pendingRoundsReadFailed = roundsRead == nil
             pendingRounds = roundsRead ?? []
 
-            // The unscheduled set, with the same exclusions the service applies,
-            // in the same order, so the card's list, amount and state match
-            // what a tap would schedule (Refresh_Deduplication.md §10,
-            // Scheduled_Refresh.md §3.5):
+            // The actionable set, built as the service builds it so the
+            // card's list, amount and state match what a tap would submit
+            // (Refresh_Deduplication.md §10, Refresh_Pass_Retirement.md §2.3):
+            // - the base is bark's due set, not every spendable coin: a
+            //   scheduled refresh bark's planner placed is invisible to Guard
+            //   C (no movement until the server runs it, no lock), so
+            //   "spendable minus Guard C" would offer the whole balance for a
+            //   paid next-round refresh (review 2026-12-12, F1). A failed
+            //   read offers nothing rather than everything;
             // - Guard B: mid-exit VTXOs (fail-open like the service path);
-            // - Guard C: VTXOs in a scheduled refresh or an in-flight refresh. The
-            //   near-expiry valve is off while a live scheduled refresh exists, as it
-            //   is in the service (§3.4);
+            // - Guard C: VTXOs in an in-flight refresh. The near-expiry valve
+            //   is off while bark holds any round state, as in the service (§3.4);
             // - the 24 h server-rejection back-off, which yields the
             //   held-back set the refused state is built from.
+            let dueIds = Set(((try? await walletManager.getVTXOsNeedingRefresh()) ?? []).map(\.id))
             let beingRefreshed = await walletManager.vtxoIdsBeingRefreshed()
             let exitingIds = await walletManager.exitingVtxoIds()
             let threshold = (try? await walletManager.getConfig().vtxoRefreshThresholdBlocks)
@@ -216,7 +217,7 @@ class BalanceRefreshStatusViewModel {
             // Same valve rule as the service: shut while bark holds any
             // round state, or while the round list is unreadable (§3.4).
             let valveEnabled = pendingRoundsReadFailed ? false : pendingRounds.isEmpty
-            let guarded = vtxos.filter { $0.state == .spendable }.filter {
+            let guarded = vtxos.filter { $0.state == .spendable && dueIds.contains($0.id) }.filter {
                 !RefreshExclusion.isExcluded(
                     id: $0.id,
                     expiryHeight: $0.expiryHeight,
@@ -233,88 +234,11 @@ class BalanceRefreshStatusViewModel {
                 thresholdBlocks: threshold
             )
             heldBackVtxos = guarded.filter { heldBackIds.contains($0.id) }
-            let unscheduled = guarded.filter { !heldBackIds.contains($0.id) }
-
-            // The same plan the service would submit (Scheduled_Refresh.md
-            // §3.11): small coins fold into a real VTXO's refresh, so the
-            // card offers that instead of "too small". Only coins the plan
-            // cannot place count as too small.
-            let dueIds = Set((try? await walletManager.getVTXOsNeedingRefresh())?.map(\.id) ?? [])
-            let refreshFees = walletManager.arkInfo?.feeSchedule?.refresh
-            let currentHeight = latestBlockHeight ?? 0
-            // Scheduled real coins the pad may pull into the next round, the
-            // same set the service builds: alone in their pending refresh
-            // movement (resubmitting replaces the whole participation, F9),
-            // not a candidate (F8), not locked, not exiting, not held back
-            // (F14). Fail-closed on the locked read.
-            let lockedIds: Set<String>? = await {
-                guard let wallet = walletManager.wallet,
-                      let locked = try? await wallet.pendingRoundInputVtxos() else { return nil }
-                return Set(locked.map(\.id))
-            }()
-            let aloneInTheirRefresh = Set(walletManager.transactions
-                .filter { $0.category == .refresh && $0.status == .pending && $0.inputVtxoIds.count == 1 }
-                .flatMap { $0.inputVtxoIds })
-            let unscheduledIds = Set(unscheduled.map(\.id))
-            let hostCandidates: [VTXOModel] = lockedIds.map { locked in
-                vtxos.filter {
-                    $0.state == .spendable
-                        && $0.amountSat >= minimumRefreshAmountSats
-                        && aloneInTheirRefresh.contains($0.id)
-                        && !unscheduledIds.contains($0.id)
-                        && !locked.contains($0.id)
-                        && !exitingIds.contains($0.id)
-                }
-            } ?? []
-            let heldBackHostIds = walletManager.heldBackVtxoIds(
-                among: hostCandidates,
-                currentBlockHeight: latestBlockHeight,
-                thresholdBlocks: threshold
-            )
-            let hosts = hostCandidates.filter { !heldBackHostIds.contains($0.id) }
-            let toCandidate: (VTXOModel) -> RefreshSchedule.Candidate = {
-                RefreshSchedule.Candidate(id: $0.id, amountSats: UInt64(max($0.amountSat, 0)), expiryHeight: $0.expiryHeight)
-            }
-            let plan = RefreshSchedule.plan(
-                unscheduled.map(toCandidate),
-                mustRefreshNow: dueIds,
-                currentHeight: currentHeight,
-                freeRefreshBlocks: refreshFees?.freeRefreshBlocks,
-                expiryThresholdBlocks: threshold,
-                floorSats: UInt64(minimumRefreshAmountSats),
-                hosts: hosts.map(toCandidate),
-                feeSatsNow: { candidate in
-                    guard let refreshFees else { return .max }   // unknown fee: never pad
-                    return UInt64(max(0, refreshFees.calculateFee(
-                        amountSats: Int(candidate.amountSats),
-                        blocksUntilExpiry: candidate.expiryHeight - currentHeight
-                    )))
-                }
-            )
-            // Hosts and candidates are disjoint by construction; keep the
-            // first on a clash anyway rather than trapping (F8).
-            let byId = Dictionary((unscheduled + hosts).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            if plan.isEmpty {
-                vtxosNeedingRefresh = plan.unscheduled.compactMap { byId[$0.id] }
-                foldInNote = nil
-            } else {
-                vtxosNeedingRefresh = plan.submittable.compactMap { byId[$0.id] }
-                if let pad = plan.paddedWith {
-                    let smallCount = plan.nextRound.count - 1
-                    let amount = BitcoinFormatter.shared.formatAmount(Int(pad.amountSats))
-                    foldInNote = plan.padWasAlreadyScheduled
-                        ? String(
-                            localized: "balance_refresh_fold_in_rescheduled %@ %lld",
-                            defaultValue: "Includes a \(amount) coin that was scheduled for later. It pays a small fee now so that ^[\(smallCount) small coin](inflect: true) can be refreshed with it."
-                        )
-                        : String(
-                            localized: "balance_refresh_fold_in %@ %lld",
-                            defaultValue: "Includes a \(amount) coin, which pays a small fee now, so that ^[\(smallCount) small coin](inflect: true) can be refreshed with it."
-                        )
-                } else {
-                    foldInNote = nil
-                }
-            }
+            // What a tap would submit: the actionable set as is. bark's
+            // planner places small coins itself (Refresh_Pass_Retirement.md
+            // §3); the card's `tooSmall` state is the plain sum against the
+            // floor, resolved in `BalanceRefreshCardState`.
+            vtxosNeedingRefresh = guarded.filter { !heldBackIds.contains($0.id) }
         } catch {
             print("BalanceRefreshStatusViewModel: \(error)")
         }

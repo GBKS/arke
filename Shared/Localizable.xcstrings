@@ -6363,7 +6363,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Arké is scheduling these coins right now. Nothing new was scheduled."
+            "value" : "These coins are being scheduled right now. Nothing new was scheduled."
           }
         },
         "ja" : {
@@ -6405,28 +6405,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你可以關閉這個視窗，更新會在背景繼續進行。"
-          }
-        }
-      }
-    },
-    "balance_refresh_fold_in %@ %lld" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Includes a %1$@ coin, which pays a small fee now, so that ^[%2$lld small coin](inflect: true) can be refreshed with it."
-          }
-        }
-      }
-    },
-    "balance_refresh_fold_in_rescheduled %@ %lld" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Includes a %1$@ coin that was scheduled for later. It pays a small fee now so that ^[%2$lld small coin](inflect: true) can be refreshed with it."
           }
         }
       }
@@ -6488,7 +6466,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Arké is scheduling your coins for a refresh right now."
+            "value" : "Your coins are being scheduled for a refresh right now."
           }
         }
       }

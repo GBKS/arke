@@ -140,12 +140,12 @@ struct Arke_mobile: App {
                         await walletManager.registerForPushNotifications(trigger: .foreground)
                     }
 
-                    // Re-check for free refreshes and recompute the "Time to
-                    // Refresh" reminder from a fresh block height, so the
-                    // time-interval trigger can't drift against the chain
-                    // for longer than one background stretch
+                    // Reconcile against bark's refresh schedule and recompute
+                    // the "Time to Refresh" reminder from a fresh block
+                    // height, so the time-interval trigger can't drift
+                    // against the chain for longer than one background stretch
                     Task {
-                        await walletManager.vtxoRefreshService?.checkAndRescheduleAfterForeground()
+                        await walletManager.vtxoRefreshService?.reconcileAfterForeground()
                     }
                 }
             }

@@ -14,9 +14,6 @@ struct RefreshModalFormView: View {
     var isLoading: Bool = false
     var amountToRefresh: Int?
     var vtxoIdsToRefresh: [String] = []
-    /// Shown under the amount when a real coin is pulled forward so small
-    /// coins can refresh with it (Scheduled_Refresh.md §3.11).
-    var foldInNote: String?
     /// Replaces "not needed" when the card is in a state with nothing for the
     /// user to do (scheduled, refreshing, scheduling); Start stays disabled.
     var statusNote: String?
@@ -132,14 +129,6 @@ struct RefreshModalFormView: View {
                                         .padding(.horizontal)
                                 } else {
                                     Text(String(localized: "balance_amount_scheduled_note", defaultValue: "The server refreshes these coins on its own. You can still spend them in the meantime."))
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                        .multilineTextAlignment(.center)
-                                        .padding(.horizontal)
-                                }
-
-                                if let foldInNote, !isBelowMinimum {
-                                    Text(foldInNote)
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                         .multilineTextAlignment(.center)
