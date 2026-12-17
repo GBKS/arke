@@ -82,14 +82,21 @@ recreated on the same phone does not replay notes already read.
 
 ### 2.5 The sheet
 
-`Shared/Views/WhatsNew/WhatsNewSheet.swift`, in the house sheet language
-(the expiry notice and server sheets): a 40 pt `sparkles` header in gold,
-the 30 pt serif title "What's new in Arké", the period as secondary text,
-one semibold-title-plus-secondary-detail row per item (no row symbols:
-the header carries the one symbol), `ArkeGlassButton` "Continue"
-(prominent) and "Send feedback" (secondary), Done in the toolbar, a
-measured `.height` detent plus `.large` for a long note, content in a
-`ScrollView` with `.basedOnSize` bounce.
+`Shared/Views/WhatsNew/WhatsNewSheet.swift`. The header takes the device
+flows' register (DECIDED 2026-12-18, Christoph: "keep the circular
+icon", after a look at both options): `ArkeCircularIcon` with white
+`sparkles` on the scratch texture, centred, the 30 pt serif title
+"What's new in Arké" and the period centred under it. The first build
+had the info sheets' 40 pt gold symbol left-aligned; the circular icon
+was chosen because this is the one sheet where the app talks about
+itself. A rounded-rectangle variant was considered and not taken; the
+component clips to a circle only. Below the header the body stays in
+the info-sheet language: one left-aligned semibold-title-plus-secondary-
+detail row per item (no row symbols: the header carries the one symbol),
+`ArkeGlassButton` "Continue" (prominent) and "Send feedback" (secondary)
+pinned under the scroll view, Done in the toolbar, a measured `.height`
+detent plus `.large`, content in a `ScrollView` with `.basedOnSize`
+bounce. A lede line under the period was offered and declined.
 
 ### 2.6 Send feedback
 
@@ -129,9 +136,21 @@ and a check against the plan docs (2026-12-17) changed it:
 
 Not listed, user-facing but niche: the metadata import preview now
 lists every addition and rename (`56bb03f`); the Notifications page's
-denied alert offers Open Settings. Christoph owns the copy; the strings
-are English only and go through the catalog with `defaultValue:`
-(translations never gate a release).
+denied alert offers Open Settings. The strings are English only and go
+through the catalog with `defaultValue:` (translations never gate a
+release).
+
+**Copy rewrite (DECIDED 2026-12-18, "Yes to your copy proposal").**
+Christoph asked whether the text was interesting to read; it was
+accurate but read as a changelog. Rewritten in the app voice
+(`handbook/brand/tone-and-voice-app.md`, the marketing guide's writing
+rules): subject first, benefits as facts, short declarative titles with
+a period, no "bark 0.9.1" or "wallet engine". The six facts are
+unchanged. Titles: "Paste it.", "Know the price of leaving.", "No
+notifications? Still a nudge.", "Refreshes, handled.", "Less noise in
+Activity.", "Taps go where they point." The two voice guides disagree
+on "enables"/"provides" (app guide prefers them, marketing guide bans
+them as hedges); the copy uses neither.
 
 ## 4. Claims
 
@@ -193,6 +212,15 @@ closed it. Not tapped: "Send feedback" (no mail client in the
 simulator). Observed, not fixed: the toolbar "Done" is black over
 Activity and gold over Settings, inheriting the presenting stack's tint,
 as the other sheets do.
+
+Header and copy rebuild, 2026-12-18 (`083723`, `083745`, `083845`):
+the circular icon centred at x 195, title and period centred, all six
+new titles on one line each at x 27, details two to three lines,
+buttons unchanged and on screen; scrolled to the end, the last detail
+ends above Continue; Continue dismissed. The toolbar Done floats over
+scrolled list text on a translucent bar, the same as the other
+NavigationStack sheets. Marker reset by removing the key from the app
+container's preferences plist (the container id changes per install).
 
 ### 6.2 Phone look (Christoph, 2026-12-17)
 

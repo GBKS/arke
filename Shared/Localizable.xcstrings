@@ -35912,7 +35912,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The Exit screen shows what moving your funds to the chain would cost before you start."
+            "value" : "Moving everything to the chain now shows its cost before you commit. Nothing starts until you have seen the number."
           }
         }
       }
@@ -35923,7 +35923,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The cost of a forced move"
+            "value" : "Know the price of leaving."
           }
         }
       }
@@ -35945,7 +35945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "With bark 0.9.1 the wallet engine plans and runs refreshes itself. Arké reads its plan, reminds you before a refresh becomes urgent, and the Exit screen notes one due within a day."
+            "value" : "bark now plans and runs them itself. Arké reminds you before one turns urgent, and the Exit screen says when one is due within a day."
           }
         }
       }
@@ -35956,7 +35956,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Refreshes planned by bark"
+            "value" : "Refreshes, handled."
           }
         }
       }
@@ -35967,7 +35967,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "If you declined notifications, a notice under your balance tells you when part of it needs a refresh to stay spendable."
+            "value" : "If you turned them off, a notice under your balance tells you when part of it needs a refresh to stay spendable."
           }
         }
       }
@@ -35978,7 +35978,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Refresh reminders without notifications"
+            "value" : "No notifications? Still a nudge."
           }
         }
       }
@@ -35989,7 +35989,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Activity lists only refreshes that cost a fee. The full record is in X-Ray under Refresh History."
+            "value" : "Refreshes that cost nothing no longer fill the list. The ones that cost a fee stay, and X-Ray keeps the full record."
           }
         }
       }
@@ -36000,7 +36000,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "A quieter Activity list"
+            "value" : "Less noise in Activity."
           }
         }
       }
@@ -36011,7 +36011,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Paste, scan or tap any address, invoice or payment link. When something can't be paid, the field says why, and names are shown in full."
+            "value" : "Any address, invoice or payment link lands in the right place. If it can't be paid, the field says why. Names are shown whole, not trimmed."
           }
         }
       }
@@ -36022,7 +36022,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Paste anything"
+            "value" : "Paste it."
           }
         }
       }
@@ -36033,7 +36033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "A payment notification opens that payment, a refresh reminder opens the balance screen, a forced-move check-in opens Exit, and a new-device notification opens Linked Devices."
+            "value" : "A payment notification opens the payment. A refresh reminder opens your balance. A check-in opens Exit."
           }
         }
       }
@@ -36044,7 +36044,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Notification taps land where they point"
+            "value" : "Taps go where they point."
           }
         }
       }

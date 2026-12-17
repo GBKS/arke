@@ -42,29 +42,32 @@ nonisolated enum WhatsNewCatalog {
             // on 2026-12-17 (Whats_New_Sheet.md §3); the range is build 28
             // (f7ffb5c) to this cut.
             items: [
+                // Copy in the app voice (handbook tone-and-voice-app.md):
+                // subject first, benefits as facts, no hedging. DECIDED
+                // 2026-12-18.
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_send_title", defaultValue: "Paste anything"),
-                    detail: String(localized: "whats_new_2026_12_send_detail", defaultValue: "Paste, scan or tap any address, invoice or payment link. When something can't be paid, the field says why, and names are shown in full.")
+                    title: String(localized: "whats_new_2026_12_send_title", defaultValue: "Paste it."),
+                    detail: String(localized: "whats_new_2026_12_send_detail", defaultValue: "Any address, invoice or payment link lands in the right place. If it can't be paid, the field says why. Names are shown whole, not trimmed.")
                 ),
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_exit_title", defaultValue: "The cost of a forced move"),
-                    detail: String(localized: "whats_new_2026_12_exit_detail", defaultValue: "The Exit screen shows what moving your funds to the chain would cost before you start.")
+                    title: String(localized: "whats_new_2026_12_exit_title", defaultValue: "Know the price of leaving."),
+                    detail: String(localized: "whats_new_2026_12_exit_detail", defaultValue: "Moving everything to the chain now shows its cost before you commit. Nothing starts until you have seen the number.")
                 ),
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_reminder_title", defaultValue: "Refresh reminders without notifications"),
-                    detail: String(localized: "whats_new_2026_12_reminder_detail", defaultValue: "If you declined notifications, a notice under your balance tells you when part of it needs a refresh to stay spendable.")
+                    title: String(localized: "whats_new_2026_12_reminder_title", defaultValue: "No notifications? Still a nudge."),
+                    detail: String(localized: "whats_new_2026_12_reminder_detail", defaultValue: "If you turned them off, a notice under your balance tells you when part of it needs a refresh to stay spendable.")
                 ),
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_refresh_title", defaultValue: "Refreshes planned by bark"),
-                    detail: String(localized: "whats_new_2026_12_refresh_detail", defaultValue: "With bark 0.9.1 the wallet engine plans and runs refreshes itself. Arké reads its plan, reminds you before a refresh becomes urgent, and the Exit screen notes one due within a day.")
+                    title: String(localized: "whats_new_2026_12_refresh_title", defaultValue: "Refreshes, handled."),
+                    detail: String(localized: "whats_new_2026_12_refresh_detail", defaultValue: "bark now plans and runs them itself. Arké reminds you before one turns urgent, and the Exit screen says when one is due within a day.")
                 ),
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_rows_title", defaultValue: "A quieter Activity list"),
-                    detail: String(localized: "whats_new_2026_12_rows_detail", defaultValue: "Activity lists only refreshes that cost a fee. The full record is in X-Ray under Refresh History.")
+                    title: String(localized: "whats_new_2026_12_rows_title", defaultValue: "Less noise in Activity."),
+                    detail: String(localized: "whats_new_2026_12_rows_detail", defaultValue: "Refreshes that cost nothing no longer fill the list. The ones that cost a fee stay, and X-Ray keeps the full record.")
                 ),
                 WhatsNewItem(
-                    title: String(localized: "whats_new_2026_12_taps_title", defaultValue: "Notification taps land where they point"),
-                    detail: String(localized: "whats_new_2026_12_taps_detail", defaultValue: "A payment notification opens that payment, a refresh reminder opens the balance screen, a forced-move check-in opens Exit, and a new-device notification opens Linked Devices.")
+                    title: String(localized: "whats_new_2026_12_taps_title", defaultValue: "Taps go where they point."),
+                    detail: String(localized: "whats_new_2026_12_taps_detail", defaultValue: "A payment notification opens the payment. A refresh reminder opens your balance. A check-in opens Exit.")
                 )
             ]
         )

@@ -49,24 +49,29 @@ struct WhatsNewSheet: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 16) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 40))
-                                .foregroundStyle(Color.Arke.gold)
+                        // Centred header on the device flows' circular icon
+                        // (LinkWalletView, MakeSecondaryView), the list below
+                        // left-aligned: the one sheet where the app talks
+                        // about itself borrows the occasion register
+                        // (DECIDED 2026-12-18)
+                        VStack(spacing: 16) {
+                            ArkeCircularIcon(icon: Image(systemName: "sparkles"))
                                 .accessibilityHidden(true)
 
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(spacing: 6) {
                                 Text(String(localized: "whats_new_title", defaultValue: "What's new in Arké"))
                                     .font(.system(size: 30, design: .serif))
                                     .foregroundStyle(.primary)
+                                    .multilineTextAlignment(.center)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityAddTraits(.isHeader)
                                 Text(release.period)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
 
                         VStack(alignment: .leading, spacing: 18) {
                             ForEach(Array(release.items.enumerated()), id: \.offset) { _, item in
