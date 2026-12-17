@@ -10,6 +10,60 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-17
+- [x] **Expiry-critical reminders are swallowed by a denied system
+  permission** (DECIDED 2026-12-16, A + B; built, reviewed, suite green,
+  simulator check passed the same day; **phone check owed**, plan §6.2):
+  `VTXORefreshService.scheduleNextRefreshNotification` returns with one
+  warning when the authorization is `.denied`, so a user who declined the
+  prompt gets no expiry warning at all; the in-app toggle never gated this
+  path (re-verified 2026-12-16). Fix: the service keeps the reminder it
+  could not arm (`blockedReminder`); a notice under the balance card on
+  the Activity tab names the due amount, or the time within which to
+  reopen the app, with "Open Settings". Dismissal added 2026-12-17
+  (DECIDED, plan §2.9): "Got it" for good on the calm notice, "Not now"
+  for a day on the urgent one, a bell-slash on the card while dismissed, a
+  Settings-page line, reset when the permission is granted. The 2026-10-09
+  field log holds no reminder-path line (plan §3). Precondition for
+  safety-net option (c). Plan, sweep, checks: `Features/Expiry_Reminder_Permission_Banner.md`.
+  **Closed 2026-12-17**, phone check passed on Christoph's signet wallet
+  (plan §6.2 including step (e): calm notice, "Got it", persisted across a
+  relaunch, the bell's sheet, the Settings line, cleared on allow, the
+  panel back on a second deny; "Everything worked great"). Three
+  adversarial passes (plan §8), full mobile suite 878/873/5/0 after the
+  dismissal layer, four simulator sessions on the 17e wallet. The
+  in-round deferral (§2.10) and the sheet's final layout (§2.9) landed
+  the same day; the deferral's state was not produced on a device, its
+  log line is the fingerprint.
+- [x] **Urgent expiry notice says "Refresh it now" while the card says
+  "Refreshing"** (simulator 2026-12-17, `Features/Expiry_Reminder_Permission_Banner.md`
+  §8 second pass): `BalanceRefreshCardState` is wallet-wide and goes
+  `.refreshing` for any round in flight, hiding the card tag and the row's
+  action; `ExpiryReminderNotice` names one due coin no refresh holds. For
+  the length of a round the two surfaces disagree. Call for Christoph:
+  defer the urgent notice while `hasActiveRefresh`, or accept the window.
+  **Closed 2026-12-17**, DECIDED to defer ("I go with your
+  recommendation"): while `RefreshSchedule.hasRefreshInFlight` is true
+  over the rounds bark reports, due coins produce the calm notice with the
+  coin's own grace-day lead; the card's wider `hasActiveRefresh` fallback
+  is deliberately not copied (plan §2.10, review F2–F4 fixed or moot,
+  ledger rows). Not exercised on a device; the log line "(due coins
+  deferred: a round is in flight)" is the fingerprint.
+- [x] **Notifications toggle: deep link on the denied alert** (sweep
+  2026-12-16): `NotificationsSettingView_iOS.registerForNotifications`
+  calls `requestAuthorization` blind; when the permission is already
+  denied iOS returns `false` without a prompt and the alert says "Please
+  enable in Settings" with no button. Add the
+  `openNotificationSettingsURLString` button the Lightning sheet and the
+  expiry notice already use (`Features/Expiry_Reminder_Permission_Banner.md` §4).
+  **Closed 2026-12-17**, built with the expiry notice's dismissal layer
+  (`Features/Expiry_Reminder_Permission_Banner.md` §2.9): the denied
+  alert offers "Open Settings" next to OK, and the page shows a
+  bell-slash status line with "Open Settings" while the system status is
+  `.denied`, re-read on each return to the foreground. Simulator check in
+  the plan's §8 second pass; the phone look rides with the Tier 0 item's
+  §6.2 (e).
+
 ## Moved from the open list 2026-12-16
 - [x] **Faucet 429 against the deployed route** (app side built 2026-12-16,
   pinned by stubbed responses only; the rate-limited route in `sites/web`

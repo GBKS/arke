@@ -80,10 +80,13 @@ was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6).
 
 ### Queue (rewritten 2026-12-16)
 
-The queue is empty. The next item is picked from Tier 0 at the start of
-the next session (candidates discussed 2026-12-16: the denied-permission
-expiry reminder banner, the 0xdead10cc writer audit, the claimed-exit
-funds gap).
+1. Next pick owed (Christoph): the candidates discussed 2026-12-16 were
+   the 0xdead10cc writer audit and the claimed-exit funds gap.
+
+Closed from the queue 2026-12-17: the Tier 0 expiry reminder swallowed
+by a denied permission (`Features/Expiry_Reminder_Permission_Banner.md`;
+built and simulator-checked 2026-12-16, dismissal layer and the in-round
+deferral 2026-12-17, phone check passed 2026-12-17; Done log).
 
 Closed from the queue 2026-12-16: the exit cost estimate via
 `estimateEmergencyExitFee` (`Features/Exit_Cost_Estimate.md` §6; signet
@@ -164,17 +167,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   refresh). The four app defects are closed (2026-10-11/12, Done log); open
   are the remedy (recovery from seed after the bindings bump), two owed
   answers and the field-log check. Plan: `Features/Wallet_State_Divergence.md`.
-- [ ] **Expiry-critical reminders are swallowed by a denied system
-  permission**: `scheduleNextRefreshNotification`
-  (`VTXORefreshService.swift:640-649`) skips the free-refresh reminder when
-  iOS notification authorization is missing and only logs it. Corrected
-  2026-10-09: the in-app toggle does **not** gate this reminder — toggle off
-  unregisters push and cancels exit check-ins (`NotificationsSettingView_iOS`,
-  `ExitProgressionNotifications`), and the "Notifications disabled in
-  settings" log line belongs to relay registration. Re-read the field log to
-  see which gate the user hit. Fix shape: an in-app banner when the system
-  permission is denied while VTXOs approach expiry, naming the amount; a
-  toggle exemption cannot help. Precondition for safety-net option (c).
 - [ ] **Security checks first**: switch `authenticateUser`
   (`SecurityService.swift:879-895`) to `.deviceOwnerAuthentication` (passcode
   fallback; biometrics-only hard-fails on Macs without Touch ID) and wire the
@@ -290,6 +282,17 @@ needs a ruling or a sentence of reasoning before it can become work.
   owed; export before relaunching). Log evidence:
   `Notification tap routed:` (delegate), `Check-in before start` (cold start). Relay `payment_hash` for exact matching is
   Christoph's, separate. `Features/Notification_Tap_Routing.md`.
+- [ ] **Notification permission: ask with context, and request
+  provisional authorization for the undecided** (DECIDED 2026-12-16 as an
+  item to plan, Christoph: "Yes, do it"): the system prompt fires cold
+  from `VTXORefreshService.scheduleNextRefreshNotification` at the first
+  launch with funds, with nothing on screen explaining why, and iOS never
+  asks again; that is where the denials the Tier 0 notice has to live
+  with come from. Shape: the scheduler stops prompting; `.provisional`
+  requested at launch so the undecided get the reminder quietly; a
+  one-time in-app pre-prompt at the contextual sites (Lightning receive,
+  exit start, settings toggle); option (c) designed on top. Claims to
+  verify and the sketch: `Features/Expiry_Reminder_Permission_Banner.md` §9.
 
 ### Data safety
 
@@ -638,6 +641,13 @@ names the fix it verifies; the write-ups are in the Done log.
   moved from row to list), check a tag-filtered and a contact-filtered list.
 ### Exits and refresh
 
+- [ ] **Exit check-in reminders under a denied notification permission**
+  (sweep 2026-12-16, `Features/Expiry_Reminder_Permission_Banner.md` §4):
+  `ExitProgressionNotifications.scheduleCheckInSequence` skips with a log
+  line when the permission is denied; the Live Activity is then the only
+  in-app surface for a running forced move. Look: start an exit with
+  notifications denied and confirm the activity alone carries the check-in
+  cadence; if not, a denied-state line on the exit screen is the fix.
 - [ ] **Airplane-mode launch after the scheduling-pass retirement** (review
   P1, 2026-12-12): the reconcile and the card's load now read bark's due
   set, which needs the server (`require_server` inside `refresh_snapshot`).
@@ -1048,6 +1058,17 @@ log).
 
 ### Settings, devices, deletion
 
+- [ ] **"Enable notifications" stays off after the permission is allowed
+  in iOS Settings** (phone, 2026-12-17, PROPOSED): `notificationsEnabledKey`
+  is the app's own opt-in that gates relay push registration and the exit
+  check-ins, separate from the system permission; a user who allows
+  notifications from the expiry notice gets local reminders but no
+  payment pushes until the toggle is flipped, and the Notifications page
+  then shows neither the denied line nor an enabled toggle. Candidate:
+  on a return with the permission authorized and the toggle off, offer
+  or run the registration. Belongs with the Tier 1 prompt-timing item
+  (`Features/Expiry_Reminder_Permission_Banner.md` §9), which already
+  asks how the relay gate should treat provisional authorization.
 - [ ] **Esplora URL changeable in Settings for the built-in servers**
   (DECIDED 2026-11-18, after the Lightning send settlement item): the mainnet
   default stays Second's explorer; a Settings row lets a nearer explorer be
