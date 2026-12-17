@@ -774,6 +774,16 @@ names the fix it verifies; the write-ups are in the Done log.
   services; confirm the receive-without-invoice path asks too.
 - [ ] **Exit local notifications still working?** → needs the X-Ray local
   notification listing (Tier 3, Refresh).
+- [ ] **A received Ark payment is pending until the server registers it**
+  (bark 0.9.1 #2845, in `main` since the 2026-12-11 bump; surfaced
+  2026-12-17 by the changelog corrections shipped with 0.9.2): the movement
+  is pending until registration, and a payment whose VTXOs were double
+  spent on-chain is never credited. The Activity row, the balance card's
+  Pending figure, the payment sound and the received notification were
+  never reviewed against a pending receive. Receive one on the signet
+  simulator and watch the pending window; then read `ArkBalanceResponse`
+  and `MovementData.status` handling for `bark.arkoor` receives.
+  `Migrations/Bark-0.29.0-to-0.30.0/README.md` "0.9.1 changelog corrections".
 
 ## Tier 3 — Polish by area
 
@@ -947,6 +957,14 @@ log).
   `8fab49706`). Since bark 0.8.0 a rejection no longer strands coins, so this
   is form polish: refuse client-side with the limit shown.
   `Features/Board_And_Offboard.md`.
+- [ ] **Board pre-check against the server's board limits** (filed
+  2026-12-17 with the v0.30.0 review, DECIDED to file not adopt): bark
+  0.9.2's `ArkInfo` adds `maxBoardAmountSats` (nil = no limit, zero =
+  boards disabled) beside the existing `minBoardAmountSats`; neither
+  reaches `BoardingModalFormView`, and only the minimum is on
+  `ArkInfoModel`. Map both and refuse client-side with the limit shown,
+  together with the `maxVtxoAmount` item above.
+  `Bark_Bindings_Unadopted_API.md` "New in v0.30.0".
 - [ ] **VoiceOver hears nothing about the running launch load** (filed
   2026-10-13 from the load-wave item): the activity screen's balance
   element has a label and value but no "updating" state while
@@ -1447,9 +1465,14 @@ survivors.)
 ### Bindings adoption
 
 `Bark_Bindings_Unadopted_API.md` records the unadopted surface (baseline
-v0.26.0 / bark 0.8.0 since 2026-10-25). Migration guides in `Migrations/`.
+v0.30.0 / bark 0.9.2 from the 2026-12-17 bump). Migration guides in `Migrations/`.
 
 - [ ] **Keep the unadopted-API record current on every bindings bump**.
+- [ ] **`ArkInfo.tosLink` is the Ark server's terms, not Arké's** (noted
+  2026-12-17 with the v0.30.0 review): it does not serve the Tier 1
+  Distribution compliance entry. Its only use is a "server terms" link on
+  the Ark server screen; adopt only if that screen gets a details section.
+  `Bark_Bindings_Unadopted_API.md` "New in v0.30.0".
 - [ ] **PROPOSAL (2026-10-29) — BIP-353 validation through bark-ffi**: the
   reference DNSSEC validator `dnssec-prover` is already linked into the app
   (bark → LDK `lightning` 0.2.2 → `dnssec-prover` 0.6.8, verified in the

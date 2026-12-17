@@ -11,6 +11,19 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-17
+- [x] **Bindings v0.30.0 (bark 0.9.2) bump** (DECIDED 2026-12-17; Tier 1
+  by the two funds-path gains): an interactive round (offboard, onchain
+  send) the wallet failed but the server finished now gets its new VTXOs
+  (#2978), and the daemon drives an interrupted recovery from seed on
+  every tick instead of once at startup (#2986). Code side:
+  `maintenanceRefresh` returns `MaintenanceRefresh?`, three schedule
+  knobs on `Config` at `nil`. **Closed 2026-12-17**: built, adversarial
+  pass (five findings, three doc corrections, two accepted: the rewritten
+  exited-VTXO scan and the status request's non-NotFound retry), full
+  suite green (889), signet simulator crossed schema 45 cleanly, phone
+  launch kept the pending round count. Filed alongside: Tier 2
+  arkoor-receive pending state, Tier 3 board pre-check, Tier 4 `tosLink`
+  note. Plan, sweep and record: `Migrations/Bark-0.29.0-to-0.30.0/README.md`.
 - [x] **"What's new" sheet on the first open after an update, with a
   feedback link** (DECIDED 2026-12-17, Christoph: "build it now for the
   next release", after a post about pairing a what's-new screen with a
