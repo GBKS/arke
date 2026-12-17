@@ -1,13 +1,13 @@
 {
-  "originHash" : "210cd14d39597060430791441818b39bfd89902aa870f15ede5c89c9a6f21a9f",
+  "originHash" : "c3ae8310b67783041a8cbb999d69e3a170b67a54b1e5bf6fb722c2798b672438",
   "pins" : [
     {
       "identity" : "bark-ffi-bindings",
       "kind" : "remoteSourceControl",
       "location" : "https://gitlab.com/ark-bitcoin/bark-ffi-bindings.git",
       "state" : {
-        "branch" : "97f19ca1320c742aa7eeeeea2a5bfb16e76f1f59",
-        "revision" : "f7df465727beadd293d260a790da35af436d9208"
+        "branch" : "7f114130c08180ffa6ea118cccdfcc200bc0ca6b",
+        "revision" : "c853090c67dec6ff9c2fd297a48905f8c31e19ba"
       }
     },
     {

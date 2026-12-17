@@ -132,10 +132,12 @@ protocol BarkWalletProtocol: ExitClaimWallet {
     func syncArk() async throws
     /// Onchain BDK sync alone (one FFI call on the onchain wallet).
     func syncOnchain() async throws
-    /// Refreshes bark's due set as `Config.autoRefreshStrategy` says (bark
-    /// 0.9.1; the app runs `.delegated`): submits a delegated next-round
-    /// refresh and returns its round state id, or nil when nothing was due.
-    func maintenanceRefresh() async throws -> String?
+    /// Refreshes bark's due set as `Config.autoRefreshStrategy` says (the
+    /// app runs `.delegated`): `.delegated(roundStateId:)` for the submitted
+    /// next-round refresh, `.selfSigned(status:)` under the self-signed
+    /// strategy, nil when nothing was due (typed since bark 0.9.2; a failed
+    /// or canceled self-signed round throws).
+    func maintenanceRefresh() async throws -> MaintenanceRefresh?
 
     // MARK: - Delegated / Non-interactive Operations
 

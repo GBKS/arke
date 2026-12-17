@@ -599,7 +599,7 @@ class MockBarkWallet: BarkWalletProtocol {
     
     // MARK: - Maintenance Operations (New in FFI)
     
-    func maintenanceRefresh() async throws -> String? {
+    func maintenanceRefresh() async throws -> MaintenanceRefresh? {
         try await Task.sleep(nanoseconds: 1_000_000_000)
         print("🔧 Mock: Performing maintenance refresh")
         // Return nil to indicate no refresh was needed

@@ -190,6 +190,9 @@ extension BarkWalletFFI {
             bitcoindUser: nil,
             bitcoindPass: nil,
             vtxoRefreshExpiryThreshold: nil,
+            vtxoRefreshScheduleMargin: nil,     // bark 0.9.2 schedule knobs; defaults, as in makeConfig
+            vtxoRefreshParticipationDelta: nil,
+            vtxoRefreshScheduleGrace: nil,
             vtxoExitMargin: nil,
             autoRefreshStrategy: nil,     // scratch wallet never refreshes; see makeConfig for the real value
             boardLifetime: nil,           // scratch wallet never boards; see makeConfig for the real value

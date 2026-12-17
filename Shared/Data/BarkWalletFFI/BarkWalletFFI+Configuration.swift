@@ -242,6 +242,14 @@ extension BarkWalletFFI {
             bitcoindUser: nil,
             bitcoindPass: nil,
             vtxoRefreshExpiryThreshold: nil,  // Use defaults (bark 0.9.1: 216 mainnet, 36 signet)
+            // bark 0.9.2 exposes the planner's schedule knobs. nil keeps the
+            // defaults the 0.29 migration verified the planner against:
+            // margin 72 / 12, participation delta 144 / 6, grace 24 / 12
+            // blocks (mainnet / other). DECIDED 2026-12-17,
+            // Docs/Migrations/Bark-0.29.0-to-0.30.0/README.md.
+            vtxoRefreshScheduleMargin: nil,
+            vtxoRefreshParticipationDelta: nil,
+            vtxoRefreshScheduleGrace: nil,
             vtxoExitMargin: nil,
             // How the daemon and `maintenance` refresh the VTXOs that must be
             // refreshed (bark 0.9.1). `.delegated`: submit a delegated refresh
