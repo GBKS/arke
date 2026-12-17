@@ -5,14 +5,17 @@ adopted by the app, with the feature implications of each item. Serves as
 roadmap inspiration: when looking for the next feature, check here first —
 some features are one protocol method away.
 
-**Baseline:** bark-ffi-bindings **v0.29.0** (bark **v0.9.1**), tag
-`v0.29.0+bark-0.9.1` (tag object `97f19ca`, commit `f7df465`), pinned as
-an exact revision in the project from the 2026-12-11 bump
-(`Migrations/Bark-0.28.0-to-0.29.0/`). `bark-ffi` now lives in the bark
-repository (`ffi/`), pinned by bark tag commit `712053a`; uniffi 0.31.2
-unchanged. The Swift surface change: one `Config` field removed and one
-added, two `WalletProtocol` methods removed and two added, one new
-`OnchainBalance` field, see "New in v0.29.0". The v0.28.0 bump
+**Baseline:** bark-ffi-bindings **v0.30.0** (bark **v0.9.2**), tag
+`v0.30.0+bark-0.9.2` (tag object `7f11413`, commit `c853090`), pinned as
+an exact revision in the project from the 2026-12-17 bump
+(`Migrations/Bark-0.29.0-to-0.30.0/`). `bark-ffi` lives in the bark
+repository (`ffi/`), pinned by bark tag commit `b4eecb2`; uniffi 0.31.2
+unchanged. The Swift surface change: two return types became typed enums,
+three `Config` fields and six `ArkInfo` fields added, one optional
+`BoardFundingInfo` field, see "New in v0.30.0". The v0.29.0 bump
+(2026-12-11) removed one `Config` field and added one, removed two
+`WalletProtocol` methods and added two, and added one `OnchainBalance`
+field. The v0.28.0 bump
 (2026-11-20) rebuilt the binary with one required `Config` field and a
 re-shaped `BoardFundingInfo`; the v0.27.0 bump (2026-11-18) was additive. The v0.26.0 comparison against
 `Shared/Data/BarkWalletProtocol.swift` and actual `BarkWalletFFI` usage
@@ -28,6 +31,62 @@ it to the Adopted-since list at the bottom with the date. Sibling doc:
 *we* haven't used yet).
 
 ---
+
+## New in v0.30.0 (bark v0.9.2)
+
+Theme: typed results and the server's limits. Diffed between the two
+tags' generated `Bark.swift` on 2026-12-17
+(`Migrations/Bark-0.29.0-to-0.30.0/`). Adopted in the same bump, type
+level only: `maintenanceRefresh() -> MaintenanceRefresh?` on the protocol
+(no policy caller), the three `Config` schedule knobs passed as `nil`
+(DECIDED 2026-12-17). Everything else below is unadopted.
+
+### `Config.vtxoRefreshScheduleMargin` / `vtxoRefreshParticipationDelta` / `vtxoRefreshScheduleGrace`
+
+The planner knobs the 0.29 entry listed as not exposed. `nil` = 72 / 144 /
+24 blocks on mainnet, 12 / 6 / 12 elsewhere. The app passes `nil`; the
+0.29 migration verified the planner against those defaults. Feature
+implication: none wanted; a non-default would re-open the step 2
+premises (`Features/Refresh_Pass_Retirement.md`).
+
+### `ArkInfo.maxBoardAmountSats` / `maxRoundAmountSats` / `maxRoundParticipationInputs` / `maxOffboardInputs` / `mailboxPubkey` / `tosLink`
+
+The server's limits (zero on the two amounts means the operation is
+disabled) and its terms link. Not mapped onto `ArkInfoModel`. Backlog:
+Tier 3 "Board pre-check against the server's board limits"
+(`maxBoardAmountSats` with the existing `minBoardAmountSats`); Tier 4 note
+that `tosLink` is the server's terms, not Arké's. The round caps would
+only matter for X-Ray or a multi-input round request the app does not
+build.
+
+### `RoundStatus` from `refreshVtxos(vtxoIds:)`
+
+`confirmed(fundingTxid)`, `unconfirmed(fundingTxid)`, `pending`,
+`failed(error)`, `canceled`, instead of a debug string; a failed or
+canceled round throws. The app has no live caller of `refreshVtxos`
+(only commented-out code in `BarkWalletFFI+VTXO`). Feature implication:
+an X-Ray "refresh now, interactively" action could report the round's
+end state. Not adopted.
+
+### `BoardFundingInfo.session: BoardCosignSession?`
+
+The server's board cosign session (`ephemeralServerPubkey`,
+`serverPubNonce`) the funding script commits to. Fixes `boardPsbt`
+refusing a PSBT for an address from `boardFundingAddress` in 0.9.1. New
+contract: call `boardPsbt` soon after the address, broadcast the funding
+transaction only after it returns, one cosign per session, a changed
+funding transaction needs a new address. Same payjoin-receive implication
+as before; not adopted.
+
+### Not exposed by the FFI, exists in bark 0.9.2
+
+- HTLCs between two users: `Wallet::create_htlc`, `claim_htlc`,
+  `htlc_preimage`, the `bark.htlc` movement subsystem (`send` / `receive`,
+  pending until settled). `MovementCategory` maps the subsystem to
+  `.unknown`. No feature target.
+- `FlushReport` (ask 28) and a dust floor in the planner (ask 27): still
+  not delivered.
+- `metadata.destination_vtxos` on arkoor sends: unchanged from 0.9.1.
 
 ## New in v0.29.0 (bark v0.9.1)
 
@@ -48,21 +107,23 @@ runs `.delegated`. Not adopted.
 
 ### `maintenanceRefresh()` under `.delegated`
 
-Still `String?`, now the round state id of the submitted delegated
+Still `String?` at 0.29, the round state id of the submitted delegated
 refresh instead of a round status. Feature implication: a debug action
 that could show which round state a maintenance pass created. On the
-protocol since before; no caller on the policy path.
+protocol since before; no caller on the policy path. **Typed since
+v0.30.0** (`MaintenanceRefresh?`, see above).
 
 ### Not exposed by the FFI, exists in bark 0.9.1
 
-- The three schedule knobs `vtxo_refresh_schedule_margin` (72 / 12),
+- ~~The three schedule knobs `vtxo_refresh_schedule_margin` (72 / 12),
   `vtxo_refresh_participation_delta` (144 / 6) and
-  `vtxo_refresh_schedule_grace` (24 / 12), mainnet / other; defaults apply.
+  `vtxo_refresh_schedule_grace` (24 / 12), mainnet / other; defaults apply.~~
+  Exposed in v0.30.0 (see above).
 - `FlushReport` (`stale`, `unrefreshable`, `rounds_disabled`, `excluded`,
   `failed`) and `RefreshManager::reports`: feedback ask 28.
-- `ArkInfo.max_round_participation_inputs`, `max_round_amount`,
+- ~~`ArkInfo.max_round_participation_inputs`, `max_round_amount`,
   `max_board_amount`: the planner caps come from these; the Swift
-  `ArkInfo` is unchanged.
+  `ArkInfo` is unchanged.~~ Exposed in v0.30.0 (see above).
 - `metadata.destination_vtxos` on arkoor send movements (#2907): the ids a
   send creates for the receiver, which would let a sender name the
   payment to a receiver-side service. Not in `Movement`.
@@ -492,7 +553,7 @@ nobody re-discovers them as "missing":
 | `maintenance()` | `BarkWalletFFI+WalletCreation.swift` (last-resort diagnostic) |
 | `recoverVtxos(vtxoIds:gapLimit:)` / `recoveryReport()` | `BarkWalletFFI+WalletCreation.swift` (import recovery scan; widened `foreign` retry since v0.24) |
 | `maxVtxoKeyGapLimit()` | `BarkWalletFFI+WalletCreation.swift` (widened retry's gap limit) |
-| `refreshVtxos(vtxoIds:)` | `BarkWalletFFI+VTXO.swift` |
+| ~~`refreshVtxos(vtxoIds:)`~~ | corrected 2026-12-17: only inside commented-out blocks in `BarkWalletFFI+VTXO.swift`; no live caller (the app refreshes through the delegated and scheduled calls) |
 | `offboardVtxos(vtxoIds:bitcoinAddress:)` | `BarkWalletFFI+Exit.swift` |
 | `tryClaimAllLightningReceives(wait:)` | `BarkWalletFFI+Lightning.swift` |
 | `properties()` | `BarkWalletFFI+WalletCreation.swift` |

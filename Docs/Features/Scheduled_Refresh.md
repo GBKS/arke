@@ -225,6 +225,13 @@ the same input:
   the daemon refreshes interactively (C11); the server then drops the
   scheduled refresh (S4) and the phone shows one Failed row (C7). Funds are fine.
   Accepted; covered by 3.6.
+  **Upstream 2026-12-17 (bark 0.9.2, #2978): does not touch this row.**
+  The fix covers interactive rounds only (offboards, onchain sends): a
+  wallet that misses the Finished event asks the server for its
+  participation status before failing. Since the 0.29 bump the app runs
+  `.delegated`, so the daemon's refresh in this bullet is a delegated
+  submission, not an interactive round, and the Failed row comes from S4,
+  which stands (`Migrations/Bark-0.29.0-to-0.30.0/README.md` B1, review F2).
 - **The user spent the VTXO.** Same path: scheduled refresh dropped (S4), one
   Failed row (C7); a multi-input scheduled refresh shrinks and re-delegates on its
   own (C8).
