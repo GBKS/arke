@@ -104,6 +104,15 @@ class VTXORefreshService {
     /// Scheduled notification date (for debugging/display)
     private(set) var scheduledNotificationDate: Date?
 
+    /// The reminder the last recomputation could not arm because the
+    /// system permission stopped it. Cleared when the permission is found
+    /// granted (before arming, so a failed `add` leaves neither; pre-existing
+    /// silent drop) or when no reminder is needed; left as it was when a
+    /// recomputation keeps the previous reminder, except that a permission
+    /// now granted clears it even then (review 2026-12-16, F2). The in-app
+    /// notice is built from it (Docs/Features/Expiry_Reminder_Permission_Banner.md §2.1).
+    private(set) var blockedReminder: BlockedExpiryReminder?
+
     /// Notification identifier for VTXO refresh reminders
     private let notificationIdentifier = "com.arke.vtxo.refresh.reminder"
 
@@ -112,6 +121,11 @@ class VTXORefreshService {
     /// Failed refresh row per launch (Refresh_Deduplication.md §9).
     /// Persisted device-locally; pruned to the spendable set on every check.
     private var rejectionBackoff: RefreshRejectionBackoff
+
+    /// What the user did with the in-app notice (§2.9 of the plan): read by
+    /// the notice and the balance-card glyph, written by `dismissNotice`,
+    /// reset when the permission is seen granted. Device-local.
+    private(set) var noticeDismissals: ExpiryNoticeDismissals
 
     /// A wallet event schedules a reconcile after this delay, replacing any
     /// already waiting, so the burst of movement events a round produces
@@ -158,14 +172,46 @@ class VTXORefreshService {
             from: defaults,
             key: UserDefaults.refreshRejectedInputsKey
         )
+        self.noticeDismissals = ExpiryNoticeDismissals.load(
+            from: defaults,
+            key: UserDefaults.expiryNoticeDismissalsKey
+        )
+    }
+
+    /// Whether a device-local verdict may be written. Two windows must not
+    /// refill a key: after `stop()` (close, demotion, migration) and during
+    /// deletion, where `DeleteWalletSettingView` raises
+    /// `isDeletionInProgress` before the cleanup's `clearUserDefaults()`
+    /// and `stop()` comes only afterwards, in `deleteWallet(scope:)`. The
+    /// earlier comment here had that order reversed (review 2026-12-17, F2).
+    private var mayPersist: Bool {
+        isRunning && walletManager?.isDeletionInProgress != true
     }
 
     private func persistRejectionBackoff() {
-        // Deletion runs `stop()` (resetManagerState) before
-        // `clearUserDefaults()` removes the key; a check still mid-await
-        // must not write the old wallet's verdicts back afterwards.
-        guard isRunning else { return }
+        guard mayPersist else { return }
         rejectionBackoff.save(to: defaults, key: UserDefaults.refreshRejectedInputsKey)
+    }
+
+    /// The user dismissed the in-app notice: the calm one for good on this
+    /// device, the urgent one for a day (`ExpiryNoticeDismissals`).
+    func dismissNotice(_ notice: ExpiryReminderNotice) {
+        noticeDismissals.dismiss(notice, now: now())
+        persistNoticeDismissals()
+        Self.logger.info("In-app expiry notice dismissed (\(notice.isUrgent ? "due coins, snoozed a day" : "renewal, acknowledged", privacy: .public))")
+    }
+
+    private func persistNoticeDismissals() {
+        guard mayPersist else { return }
+        noticeDismissals.save(to: defaults, key: UserDefaults.expiryNoticeDismissalsKey)
+    }
+
+    /// A granted permission is a revisited choice: the next denial shows the
+    /// notice once more.
+    private func resetNoticeDismissalsOnGrant() {
+        guard noticeDismissals != ExpiryNoticeDismissals() else { return }
+        noticeDismissals.permissionGranted()
+        persistNoticeDismissals()
     }
 
     /// Tell the balance card the held-back set changed. Called after a
@@ -612,6 +658,31 @@ class VTXORefreshService {
     /// due. Whichever is earlier.
     func scheduleNextRefreshNotification() async {
         do {
+            // A notice whose premise is gone must not outlive an unreadable
+            // pass: the user allowed notifications in Settings and came back
+            // offline, so the reads below throw and the previous reminder is
+            // kept — but "notifications are off" is no longer true (review
+            // 2026-12-16, F2). The reminder itself arms on the next readable
+            // pass, as it would for any authorized wallet offline.
+            if blockedReminder != nil {
+                let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+                if status == .authorized || status == .provisional {
+                    Self.logger.info("Notification permission granted since the last pass — clearing the in-app notice")
+                    blockedReminder = nil
+                    resetNoticeDismissalsOnGrant()
+                }
+            }
+
+            // An expired snooze is dropped on every pass, before the reads
+            // can fail: the panel and the balance-card glyph both compare
+            // against the clock in their bodies but re-render on different
+            // triggers, and this mutation is the one both observe (review
+            // 2026-12-17, F3). Pruning only on the blocked branch left the
+            // glyph up next to a returned panel after an offline return.
+            if noticeDismissals.prune(now: now()) {
+                persistNoticeDismissals()
+            }
+
             // Read first, cancel second: a cold offline launch has no data,
             // and the reminder is the floor for exactly the wallet that never
             // gets another chance to schedule (review F4). The previous reminder
@@ -670,6 +741,15 @@ class VTXORefreshService {
                 return
             }
 
+            // The reads above await; a wallet closed or deleted meanwhile
+            // (`cancelScheduledNotification` then `stop`) must get neither a
+            // re-armed reminder nor a notice (review 2026-12-16, F3; same
+            // guard as `persistRejectionBackoff`).
+            guard isRunning else {
+                Self.logger.info("Service stopped during the reminder read — leaving the reminder and the notice cleared")
+                return
+            }
+
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationIdentifier])
             scheduledNotificationDate = nil
 
@@ -678,6 +758,7 @@ class VTXORefreshService {
             switch (blocksUntilUnscheduledReminder, blocksUntilRenewalReminder) {
             case (nil, nil):
                 Self.logger.debug("No unscheduled VTXO at or above the floor (\(selection.candidates.count) unscheduled, \(selection.heldBack.count) held back) and no scheduled refresh to renew after - no reminder needed")
+                blockedReminder = nil
                 return
             case (let some?, nil):
                 blocksUntilReminder = some
@@ -711,9 +792,43 @@ class VTXORefreshService {
                 authStatus = await center.notificationSettings().authorizationStatus
             }
             guard authStatus == .authorized || authStatus == .provisional else {
-                Self.logger.warning("Notifications not authorized (status: \(authStatus.rawValue)) — reminder not scheduled")
+                // iOS will not take the notification, so keep what it would
+                // have said: the in-app notice shows it instead
+                // (Expiry_Reminder_Permission_Banner.md §2.1). The due coins
+                // win over the renewal even when the renewal would have fired
+                // first; the amount is the actionable fact.
+                // While a round is running the card reads "Refreshing" and
+                // its row offers nothing, so the urgent notice's "Refresh it
+                // now" would lead to a dead end: show the calm notice until
+                // the round settles, with the due coin's own lead (the grace
+                // day), not the renewal lead, which is one block on signet
+                // (review 2026-12-17, F2). Only a round bark reports as in
+                // flight counts; the card also treats a pending refresh
+                // movement with no round behind it as "Refreshing", but that
+                // is the stale case Guard C's valve re-admits, where the
+                // urgent notice is the right one and nothing would ever
+                // settle (F3). The rounds are re-read from bark every pass.
+                // (DECIDED 2026-12-17, Expiry_Reminder_Permission_Banner.md §2.10.)
+                let refreshInFlight = RefreshSchedule.hasRefreshInFlight(
+                    selection.pendingRounds, currentHeight: selection.currentBlockHeight
+                )
+                let reminder: BlockedExpiryReminder.Reminder
+                if let dueLead = blocksUntilUnscheduledReminder, refreshInFlight {
+                    reminder = .renewal(blocksUntilReminder: max(dueLead, 1))
+                } else if !unscheduled.isEmpty {
+                    let blocksUntilEarliestExpiry = unscheduled
+                        .map { Int($0.expiryHeight) - selection.currentBlockHeight }
+                        .min() ?? 0
+                    reminder = .unscheduledCoins(amountSats: Int(unscheduledSats), blocksUntilEarliestExpiry: blocksUntilEarliestExpiry)
+                } else {
+                    reminder = .renewal(blocksUntilReminder: blocksUntilReminder)
+                }
+                blockedReminder = BlockedExpiryReminder(reminder: reminder, authorization: authStatus)
+                Self.logger.notice("Refresh reminder not armed: notification permission \(Self.describe(authStatus), privacy: .public) — \(Self.describe(reminder), privacy: .public)\(!unscheduled.isEmpty && refreshInFlight ? " (due coins deferred: a round is in flight)" : "", privacy: .public); the in-app notice takes over")
                 return
             }
+            blockedReminder = nil
+            resetNoticeDismissalsOnGrant()
 
             // Create notification content
             let content = UNMutableNotificationContent()
@@ -747,10 +862,34 @@ class VTXORefreshService {
         }
     }
 
-    /// Cancel any pending refresh notifications
+    /// Cancel any pending refresh notifications, and the in-app notice that
+    /// stands in for one (wallet close and deletion).
     func cancelScheduledNotification() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationIdentifier])
         scheduledNotificationDate = nil
+        blockedReminder = nil
         Self.logger.debug("Cancelled scheduled notification")
+    }
+
+    // MARK: - Log helpers
+
+    private static func describe(_ status: UNAuthorizationStatus) -> String {
+        switch status {
+        case .notDetermined: return "not determined"
+        case .denied: return "denied"
+        case .authorized: return "authorized"
+        case .provisional: return "provisional"
+        case .ephemeral: return "ephemeral"
+        @unknown default: return "unknown (\(status.rawValue))"
+        }
+    }
+
+    private static func describe(_ reminder: BlockedExpiryReminder.Reminder) -> String {
+        switch reminder {
+        case .unscheduledCoins(let amountSats, let blocksUntilEarliestExpiry):
+            return "\(amountSats) sats due, earliest expiry in \(blocksUntilEarliestExpiry) blocks"
+        case .renewal(let blocksUntilReminder):
+            return "renewal after a scheduled refresh, \(blocksUntilReminder) blocks out"
+        }
     }
 }

@@ -16,6 +16,9 @@ struct BalanceCard: View {
 
     let totalBalance: TotalBalanceModel?
     @Binding var isHidden: Bool
+    /// For the collapsed expiry notice's sheet: its "Refresh now" leads to
+    /// the Balance screen. Hosts without navigation leave it nil.
+    var onNavigateToBalance: (() -> Void)? = nil
 
     private var hiddenImageName: String {
         if isHidden {
@@ -50,9 +53,13 @@ struct BalanceCard: View {
                         .shadow(color: .black.opacity(0.5), radius: 3, x: 0, y: 1)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     
-                    // Bottom-left aligned refresh tag
-                    BalanceRefreshTag()
-                        .padding(.bottom, 5)
+                    // Bottom-left aligned refresh tag, with the collapsed
+                    // denied-permission notice beside it when dismissed
+                    HStack(spacing: 8) {
+                        ExpiryReminderGlyph(onNavigateToBalance: onNavigateToBalance)
+                        BalanceRefreshTag()
+                    }
+                    .padding(.bottom, 5)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -70,8 +77,14 @@ struct BalanceCard: View {
                     Spacer()
                     
                     if let totalBalance = totalBalance {
-                        BalanceRefreshTag()
-                        
+                        // The refresh tag, with the collapsed denied-permission
+                        // notice beside it when dismissed (the glyph comes
+                        // first: the tag keeps its width while invisible)
+                        HStack(spacing: 8) {
+                            ExpiryReminderGlyph(onNavigateToBalance: onNavigateToBalance)
+                            BalanceRefreshTag()
+                        }
+
                         // Amount and its fiat line sit tight together; the
                         // outer stack's spacing applies to the tag above
                         VStack(alignment: .leading, spacing: 0) {

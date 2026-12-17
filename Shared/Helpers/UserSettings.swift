@@ -56,6 +56,14 @@ extension UserDefaults {
     /// server verdicts, device-local; cleared by WalletDataCleanupService.
     static let refreshRejectedInputsKey = "com.arke.refresh.rejectedInputs"
 
+    /// What the user did with the in-app notice that stands in for the
+    /// refresh reminder when the notification permission is denied: the
+    /// calm notice acknowledged, the urgent one snoozed for a day
+    /// (`ExpiryNoticeDismissals`, Expiry_Reminder_Permission_Banner.md §2.9).
+    /// About this device's permission, so device-local; reset when the
+    /// permission is seen granted and cleared by WalletDataCleanupService.
+    static let expiryNoticeDismissalsKey = "com.arke.refresh.expiryNoticeDismissals"
+
     // MARK: Relay registration (RelayRegistrationService.PersistedRegistration)
     //
     // The mailbox authorization the notification relay holds lives 30 days;

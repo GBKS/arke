@@ -12,12 +12,21 @@ import ArkeUI
 
 struct NotificationsSettingView_iOS: View {
     @Environment(WalletManager.self) private var manager
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     @AppStorage(UserDefaults.notificationsEnabledKey)
     private var notificationsEnabled: Bool = false
 
     @State private var showNotificationError: Bool = false
     @State private var notificationErrorMessage: String = ""
+    /// The alert's message is the denied one: offer the Settings deep link
+    /// instead of only "OK" (Tier 3 sibling, 2026-12-16 sweep).
+    @State private var errorOffersSettings: Bool = false
+    /// iOS has the permission denied: the in-app toggle cannot help, and
+    /// the expiry notice's information needs a quiet home here once the
+    /// notice is dismissed (Expiry_Reminder_Permission_Banner.md §2.9).
+    @State private var systemPermissionDenied: Bool = false
 
     var body: some View {
         ScrollView {
@@ -48,6 +57,29 @@ struct NotificationsSettingView_iOS: View {
                             Task {
                                 await unregisterFromNotifications()
                             }
+                        }
+                    }
+
+                    // The system permission is denied: nothing in this app can
+                    // deliver a notification until it is allowed in Settings.
+                    if systemPermissionDenied {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label {
+                                Text(String(localized: "settings_notifications_system_denied", defaultValue: "Notifications are off for Arké in iOS Settings, so Arké can't remind you about refreshes, incoming payments or forced moves. Open Arké regularly to keep your payments balance spendable, or allow notifications."))
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
+                            } icon: {
+                                Image(systemName: "bell.slash.fill")
+                                    .foregroundStyle(Color.Arke.orange)
+                            }
+                            Button {
+                                openNotificationSettings()
+                            } label: {
+                                Text(String(localized: "button_open_settings", defaultValue: "Open Settings"))
+                                    .font(.body)
+                                    .fontWeight(.medium)
+                            }
+                            .buttonStyle(.bordered)
                         }
                     }
 
@@ -87,9 +119,32 @@ struct NotificationsSettingView_iOS: View {
         }
         .contentMargins(.top, 0, for: .scrollContent)
         .alert(String(localized: "notification_error_title", defaultValue: "Notification Error"), isPresented: $showNotificationError) {
+            if errorOffersSettings {
+                Button(String(localized: "button_open_settings", defaultValue: "Open Settings")) {
+                    openNotificationSettings()
+                }
+            }
             Button(L10n.buttonOk, role: .cancel) { }
         } message: {
             Text(notificationErrorMessage)
+        }
+        .task { await readSystemPermission() }
+        // Back from the Settings app: re-read, so the line and the toggle's
+        // next attempt reflect the choice just made there
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await readSystemPermission() }
+        }
+    }
+
+    private func readSystemPermission() async {
+        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        systemPermissionDenied = status == .denied
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
         }
     }
 
@@ -135,9 +190,11 @@ struct NotificationsSettingView_iOS: View {
                 if manager.pushUnavailableForServer {
                     await MainActor.run {
                         notificationErrorMessage = String(localized: "notification_error_server_not_served", defaultValue: "Payment notifications are not available for this server. Reminders scheduled on this device still work.")
+                        errorOffersSettings = false
                         showNotificationError = true
                     }
                 }
+                await readSystemPermission()
 
                 // One global setting: restore exit check-in reminders
                 // if a forced move is underway
@@ -147,18 +204,22 @@ struct NotificationsSettingView_iOS: View {
 
                 print("✅ Successfully registered for notifications")
             } else {
-                // User denied permission
+                // User denied permission (now, or earlier: iOS returns false
+                // without a prompt once denied, so offer the Settings path)
                 await MainActor.run {
                     notificationsEnabled = false
                     notificationErrorMessage = String(localized: "notification_error_permission_denied", defaultValue: "Notification permission denied. Please enable in Settings.")
+                    errorOffersSettings = true
                     showNotificationError = true
                 }
+                await readSystemPermission()
             }
         } catch {
             // Error requesting permission
             await MainActor.run {
                 notificationsEnabled = false
                 notificationErrorMessage = String(localized: "notification_error_registration_failed", defaultValue: "Failed to register: \(error.localizedDescription)")
+                errorOffersSettings = false
                 showNotificationError = true
             }
         }

@@ -16228,6 +16228,441 @@
         }
       }
     },
+    "expiry_notice_due_body %@ %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ müssen innerhalb von etwa %2$@ erneuert werden, um ausgebbar zu bleiben. Arké konnte dich nicht erinnern, weil Benachrichtigungen aus sind. Erneuere jetzt, oder erlaube Benachrichtigungen, damit du vom nächsten Mal erfährst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ needs a refresh to stay spendable, within about %2$@. Arké couldn't remind you because notifications are off. Refresh it now, or allow notifications so you hear about the next one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ は使用可能な状態を保つために、約 %2$@ 以内に更新が必要です。通知がオフのため、Arké はお知らせできませんでした。今すぐ更新するか、次回に備えて通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 需要在約 %2$@ 內更新，才能保持可用。由於通知已關閉，Arké 無法提醒你。請立即更新，或允許通知以便下次收到提醒。"
+          }
+        }
+      }
+    },
+    "expiry_notice_due_body_hidden %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein Teil deines Zahlungen-Guthabens muss innerhalb von etwa %@ erneuert werden, um ausgebbar zu bleiben. Arké konnte dich nicht erinnern, weil Benachrichtigungen aus sind. Erneuere jetzt, oder erlaube Benachrichtigungen, damit du vom nächsten Mal erfährst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Part of your payments balance needs a refresh to stay spendable, within about %@. Arké couldn't remind you because notifications are off. Refresh it now, or allow notifications so you hear about the next one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "支払い残高の一部は使用可能な状態を保つために、約 %@ 以内に更新が必要です。通知がオフのため、Arké はお知らせできませんでした。今すぐ更新するか、次回に備えて通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的部分支付餘額需要在約 %@ 內更新，才能保持可用。由於通知已關閉，Arké 無法提醒你。請立即更新，或允許通知以便下次收到提醒。"
+          }
+        }
+      }
+    },
+    "expiry_notice_due_body_hidden_now" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein Teil deines Zahlungen-Guthabens muss jetzt erneuert werden, um ausgebbar zu bleiben. Arké konnte dich nicht erinnern, weil Benachrichtigungen aus sind. Erneuere jetzt, oder erlaube Benachrichtigungen, damit du vom nächsten Mal erfährst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Part of your payments balance needs a refresh to stay spendable, now. Arké couldn't remind you because notifications are off. Refresh it now, or allow notifications so you hear about the next one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "支払い残高の一部は使用可能な状態を保つために、今すぐ更新が必要です。通知がオフのため、Arké はお知らせできませんでした。今すぐ更新するか、次回に備えて通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的部分支付餘額現在就需要更新，才能保持可用。由於通知已關閉，Arké 無法提醒你。請立即更新，或允許通知以便下次收到提醒。"
+          }
+        }
+      }
+    },
+    "expiry_notice_due_body_now %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ müssen jetzt erneuert werden, um ausgebbar zu bleiben. Arké konnte dich nicht erinnern, weil Benachrichtigungen aus sind. Erneuere jetzt, oder erlaube Benachrichtigungen, damit du vom nächsten Mal erfährst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ needs a refresh to stay spendable, now. Arké couldn't remind you because notifications are off. Refresh it now, or allow notifications so you hear about the next one."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ は使用可能な状態を保つために、今すぐ更新が必要です。通知がオフのため、Arké はお知らせできませんでした。今すぐ更新するか、次回に備えて通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 現在就需要更新，才能保持可用。由於通知已關閉，Arké 無法提醒你。請立即更新，或允許通知以便下次收到提醒。"
+          }
+        }
+      }
+    },
+    "expiry_notice_due_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Keine Erinnerung: Benachrichtigungen sind aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No reminder: notifications are off"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "リマインダーなし：通知がオフです"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沒有提醒：通知已關閉"
+          }
+        }
+      }
+    },
+    "expiry_notice_glyph_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt, warum Arké dich nicht ans Erneuern erinnern kann"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shows why Arké can't remind you to refresh"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Arké が更新をお知らせできない理由を表示します"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 Arké 無法提醒你更新的原因"
+          }
+        }
+      }
+    },
+    "expiry_notice_glyph_label" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Benachrichtigungen sind aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notifications are off"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通知がオフです"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通知已關閉"
+          }
+        }
+      }
+    },
+    "expiry_notice_got_it" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Got it"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "了解"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
+    "expiry_notice_got_it_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Blendet diesen Hinweis aus; eine kleine Glocke auf der Guthaben-Karte behält die Information"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hides this notice; a small bell on the balance card keeps the information"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このお知らせを非表示にします。残高カードの小さなベルに情報が残ります"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隱藏此提示；餘額卡片上的小鈴鐺會保留這項資訊"
+          }
+        }
+      }
+    },
+    "expiry_notice_hint_balance" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffnet die Guthaben-Ansicht, in der die Erneuerung gestartet werden kann"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens the balance screen, where the refresh can be started"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更新を開始できる残高画面を開きます"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開啟餘額畫面，可在該處開始更新"
+          }
+        }
+      }
+    },
+    "expiry_notice_hint_settings" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Öffnet die Benachrichtigungseinstellungen von Arké in der Einstellungen-App"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens Arké's notification settings in the Settings app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「設定」アプリで Arké の通知設定を開きます"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在「設定」App 中開啟 Arké 的通知設定"
+          }
+        }
+      }
+    },
+    "expiry_notice_not_now" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jetzt nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not now"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今はしない"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "暫時不要"
+          }
+        }
+      }
+    },
+    "expiry_notice_not_now_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Blendet diesen Hinweis für einen Tag aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hides this notice for a day"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このお知らせを1日間非表示にします"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將此提示隱藏一天"
+          }
+        }
+      }
+    },
+    "expiry_notice_renewal_body %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Arké kann dich nicht erinnern, bevor dein Zahlungen-Guthaben das nächste Mal erneuert werden muss. Öffne Arké innerhalb von etwa %@ wieder, oder erlaube Benachrichtigungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Arké can't remind you before your payments balance next needs a refresh. Open Arké again within about %@, or allow notifications."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "支払い残高の次回の更新が必要になる前に、Arké はお知らせできません。約 %@ 以内にもう一度 Arké を開くか、通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在你的支付餘額下次需要更新之前，Arké 無法提醒你。請在約 %@ 內再次開啟 Arké，或允許通知。"
+          }
+        }
+      }
+    },
+    "expiry_notice_renewal_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Benachrichtigungen sind aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notifications are off"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通知がオフです"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通知已關閉"
+          }
+        }
+      }
+    },
     "fee_amount_received" : {
       "localizations" : {
         "de" : {
@@ -29445,6 +29880,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "此伺服器無法使用付款通知。在這部裝置上排定的提醒仍可正常運作。"
+          }
+        }
+      }
+    },
+    "settings_notifications_system_denied" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Benachrichtigungen für Arké sind in den iOS-Einstellungen aus. Arké kann dich daher nicht an Erneuerungen, eingehende Zahlungen oder erzwungene Verschiebungen erinnern. Öffne Arké regelmäßig, damit dein Zahlungen-Guthaben ausgebbar bleibt, oder erlaube Benachrichtigungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notifications are off for Arké in iOS Settings, so Arké can't remind you about refreshes, incoming payments or forced moves. Open Arké regularly to keep your payments balance spendable, or allow notifications."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iOS の設定で Arké の通知がオフになっているため、更新、受け取った支払い、強制移動について Arké からお知らせできません。支払い残高を使用可能な状態に保つために定期的に Arké を開くか、通知を許可してください。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Arké 的通知在 iOS 設定中已關閉，因此 Arké 無法提醒你更新、收到的付款或強制轉移。請定期開啟 Arké 以保持支付餘額可用，或允許通知。"
           }
         }
       }

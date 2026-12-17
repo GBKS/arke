@@ -606,6 +606,10 @@ class WalletDataCleanupService {
         // VTXOs, meaningless for the next wallet on this device
         UserDefaults.standard.removeObject(forKey: UserDefaults.refreshRejectedInputsKey)
 
+        // Forget what the user did with the denied-permission expiry notice;
+        // the next wallet on this device gets to see it once
+        UserDefaults.standard.removeObject(forKey: UserDefaults.expiryNoticeDismissalsKey)
+
         // Forget the relay registration bookkeeping — a wallet created or
         // imported after this must mint its own mailbox authorization, not
         // read the old wallet's expiry and decide no renewal is needed
@@ -1255,6 +1259,9 @@ enum SharedStateWipeCoverage {
         // Server refresh-rejection back-off (RefreshRejectionBackoff); a
         // cache of server verdicts about this wallet's VTXOs
         Entry(key: "com.arke.refresh.rejectedInputs",      store: "UserDefaults",    scope: .deviceLocal),
+        // What the user did with the denied-permission expiry notice
+        // (ExpiryNoticeDismissals): about this device's permission
+        Entry(key: "com.arke.refresh.expiryNoticeDismissals", store: "UserDefaults", scope: .deviceLocal),
         // Deliberately survives deletion: re-registration rewrites it, and
         // clearing it would make the next launch report a routine secondary
         // registration as an unexplained demotion

@@ -152,7 +152,11 @@ struct ActivityView_iOS: View {
         ScrollView {
             VStack(spacing: 0) {
                 // Balance Card - inside scroll view, not fixed
-                BalanceCard(totalBalance: manager.totalBalance, isHidden: $isBalanceHidden)
+                BalanceCard(
+                    totalBalance: manager.totalBalance,
+                    isHidden: $isBalanceHidden,
+                    onNavigateToBalance: { onNavigate?(.balance) }
+                )
                     .onLongPressGesture(minimumDuration: 0.5) {
                         withAnimation(.snappy) {
                             isBalanceHidden.toggle()
@@ -168,7 +172,14 @@ struct ActivityView_iOS: View {
                     .accessibilityValue(balanceAccessibilityValue)
                     .accessibilityHint(String(localized: "accessibility_balance_hint", defaultValue: "Tap to view balance details. Long press to toggle balance visibility."))
                     .accessibilityAddTraits(.isButton)
-                
+
+                // Stands in for the refresh reminder when the notification
+                // permission is denied; empty otherwise
+                // (Features/Expiry_Reminder_Permission_Banner.md §2.3)
+                ExpiryReminderNoticeView(onNavigateToBalance: {
+                    onNavigate?(.balance)
+                })
+
                 // Filter chip (if active)
                 if let tag = filterTag {
                     FilterChipView(tag: tag, onClear: clearFilter)
