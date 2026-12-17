@@ -83,6 +83,12 @@ was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6).
 1. Next pick owed (Christoph): the candidates discussed 2026-12-16 were
    the 0xdead10cc writer audit and the claimed-exit funds gap.
 
+Picked and closed 2026-12-17 (Christoph) for the next cut: the "What's
+new" sheet with a feedback link (Tier 3; built, simulator-checked and
+seen once on his phone the same day; `Features/Whats_New_Sheet.md`;
+Done log). Each cut that carries something worth telling adds a
+`WhatsNewCatalog` entry (Release_Process.md cut step 6).
+
 Closed from the queue 2026-12-17: the Tier 0 expiry reminder swallowed
 by a denied permission (`Features/Expiry_Reminder_Permission_Banner.md`;
 built and simulator-checked 2026-12-16, dismissal layer and the in-round

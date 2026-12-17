@@ -11,6 +11,26 @@ same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-17
+- [x] **"What's new" sheet on the first open after an update, with a
+  feedback link** (DECIDED 2026-12-17, Christoph: "build it now for the
+  next release", after a post about pairing a what's-new screen with a
+  review screen; the review half is not built, there are no store
+  reviews yet): `WhatsNewCatalog` holds release notes keyed by a
+  hand-set id, `WalletView_iOS.presentWhatsNewIfDue` shows the current
+  one once per install after the wallet's first appearance (deferred
+  past a notification tap or another sheet), onboarding and the link
+  screen acknowledge silently so fresh installs see nothing, any
+  dismissal counts as read, "Send feedback" opens a mail draft to the
+  interim address with version, build, device and OS in the body,
+  Settings › Help & Learning reopens it. The "2026-12" entry was
+  checked line by line against the plan docs (plan §3: "Faster start"
+  dropped as false, "fewer refreshes" rewritten, the Activity refresh
+  rows added). **Closed 2026-12-17**: `WhatsNewTests` (11), full
+  mobile suite 889/889, simulator check on the 17e wallet with two
+  layout fixes (actions pinned, Settings row tint; ledger rows), cold
+  relaunch showed nothing; Christoph's phone build showed the sheet
+  once and not again ("working as expected"). Not tapped on a device:
+  "Send feedback". `Features/Whats_New_Sheet.md`.
 - [x] **Expiry-critical reminders are swallowed by a denied system
   permission** (DECIDED 2026-12-16, A + B; built, reviewed, suite green,
   simulator check passed the same day; **phone check owed**, plan §6.2):

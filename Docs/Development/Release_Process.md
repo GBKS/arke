@@ -113,7 +113,11 @@ The cut checklist, in order:
    did not get their own adversarial pass** (Tier 3/4 riding along). A
    range in which every change had its pass needs no second one; the
    build-28 precedent (2026-11-21) stands.
-6. Upload; release notes are the Done-log titles since the last cut.
+6. Upload; release notes are the Done-log titles since the last cut. If
+   the build carries something testers or users should hear about, add a
+   `WhatsNewCatalog` release with a new id before the freeze; the in-app
+   "What's new" sheet shows once per id and nothing for a cut without an
+   entry (`Features/Whats_New_Sheet.md`, added 2026-12-17).
 7. A row in the **Builds** table (next section) with the range, the
    contents, what was skipped and why.
 
