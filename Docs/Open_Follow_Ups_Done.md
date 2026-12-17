@@ -29,8 +29,8 @@ section; the open file never holds ticked lines.
   mobile suite 889/889, simulator check on the 17e wallet with two
   layout fixes (actions pinned, Settings row tint; ledger rows), cold
   relaunch showed nothing; Christoph's phone build showed the sheet
-  once and not again ("working as expected"). Not tapped on a device:
-  "Send feedback". `Features/Whats_New_Sheet.md`.
+  once and not again ("working as expected"); "Send feedback" opened
+  the mail draft on his phone after the commit. `Features/Whats_New_Sheet.md`.
 - [x] **Expiry-critical reminders are swallowed by a denied system
   permission** (DECIDED 2026-12-16, A + B; built, reviewed, suite green,
   simulator check passed the same day; **phone check owed**, plan §6.2):

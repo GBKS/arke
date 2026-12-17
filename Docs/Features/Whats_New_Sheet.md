@@ -197,11 +197,11 @@ as the other sheets do.
 ### 6.2 Phone look (Christoph, 2026-12-17)
 
 Built from Xcode onto the signet phone: the sheet showed on the first
-open and not again on the next launch ("working as expected"). Not
-reported from the phone: "Send feedback" opening Mail with the version
-line in the body, a swipe dismissal, the Settings row. The first of
-those is the one path no check has exercised (the simulator has no
-mail client); a single tap on the phone closes it.
+open and not again on the next launch ("working as expected"). "Send
+feedback" tapped after the commit: the mail draft opened ("works fine,
+I tested it"), the one path the simulator could not exercise. Not
+reported from the phone: a swipe dismissal and the Settings row, both
+seen on the simulator.
 
 ## 7. Self-review (playbook, Tier 3)
 
