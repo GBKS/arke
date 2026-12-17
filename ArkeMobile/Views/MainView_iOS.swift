@@ -206,6 +206,10 @@ struct MainView_iOS: View {
                 }
                 .environment(walletManager)
                 .transition(.opacity)
+                // An install without a wallet has nothing "new" to read:
+                // the current release note is marked seen without showing
+                // (Features/Whats_New_Sheet.md §2.3)
+                .onAppear { WhatsNewStore().acknowledgeCurrentSilently() }
             } else if case .walletActiveElsewhere = walletState {
                 // Secondary device: Show wallet in read-only mode instead of blocking screen
                 // User can view synced data but cannot perform wallet operations
@@ -319,6 +323,10 @@ struct MainView_iOS: View {
                     }
                 )
                 .transition(.move(edge: .bottom))
+                // Fresh install or post-deletion onboarding: the current
+                // release note is marked seen without showing
+                // (Features/Whats_New_Sheet.md §2.3)
+                .onAppear { WhatsNewStore().acknowledgeCurrentSilently() }
             }
         }
         .animation(.smooth(duration: 0.4), value: hasWallet)

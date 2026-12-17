@@ -81,7 +81,12 @@ struct WalletView_iOS: View {
     @State private var showPaymentInfoSheet = false
     @State private var receivedPaymentInfo: ReceivedPaymentInfo?
     @State private var isTiltOverlayLocked = false
-    
+
+    /// The release note due on this install, presented once after the
+    /// first appearance; `WhatsNewSheet` acknowledges it on dismissal
+    /// (Features/Whats_New_Sheet.md §2).
+    @State private var pendingWhatsNew: WhatsNewRelease?
+
     @Environment(WalletManager.self) private var manager
     @Environment(NotificationTapRouter.self) private var tapRouter
 
@@ -496,6 +501,9 @@ struct WalletView_iOS: View {
                 .environment(manager)
             }
         }
+        .sheet(item: $pendingWhatsNew) { release in
+            WhatsNewSheet(release: release)
+        }
         .task {
             // Only refresh if this view has appeared before
             // On first appearance, MainView_iOS has already called initialize()
@@ -510,6 +518,7 @@ struct WalletView_iOS: View {
                 print("⏭️ [WalletView_iOS] 📍 SKIP: Skipping refresh (hasAppearedBefore=false)")
                 print("   └─ Data already loaded by MainView_iOS initialization")
                 hasAppearedBefore = true
+                await presentWhatsNewIfDue()
             }
         }
         .onAppear {
@@ -543,6 +552,26 @@ struct WalletView_iOS: View {
     }
 
     // MARK: - Notification Tap Routing
+
+    /// The release note slot: after the wallet's first appearance has
+    /// settled, show the current note once per install. A launch spoken
+    /// for by a notification tap or another sheet keeps the note for the
+    /// next launch; nothing is acknowledged until the sheet is dismissed
+    /// (Features/Whats_New_Sheet.md §2.2).
+    private func presentWhatsNewIfDue() async {
+        // Let MainView's wallet transition finish before a sheet rides on it
+        try? await Task.sleep(for: .seconds(0.8))
+        guard !Task.isCancelled else { return }
+        let decision = WhatsNewPresentation.decide(
+            lastSeen: WhatsNewStore().lastSeenReleaseID,
+            current: WhatsNewCatalog.current?.id,
+            hasPendingRoute: tapRouter.pendingRoute != nil,
+            otherSheetShowing: showPaymentInfoSheet || editingContact != nil
+        )
+        if case .present = decision, let release = WhatsNewCatalog.current {
+            pendingWhatsNew = release
+        }
+    }
 
     private func consumePendingNotificationRoute() {
         guard manager.isInitialized, tapRouter.pendingRoute != nil, let tap = tapRouter.take() else { return }

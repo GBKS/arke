@@ -30477,6 +30477,17 @@
         }
       }
     },
+    "settings_whats_new" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What's New"
+          }
+        }
+      }
+    },
     "status_available" : {
       "localizations" : {
         "de" : {
@@ -35891,6 +35902,204 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "等待中"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_exit_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Exit screen shows what moving your funds to the chain would cost before you start."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_exit_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The cost of a forced move"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_period" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "December 2026"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_refresh_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "With bark 0.9.1 the wallet engine plans and runs refreshes itself. Arké reads its plan, reminds you before a refresh becomes urgent, and the Exit screen notes one due within a day."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_refresh_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refreshes planned by bark"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_reminder_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "If you declined notifications, a notice under your balance tells you when part of it needs a refresh to stay spendable."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_reminder_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Refresh reminders without notifications"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_rows_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Activity lists only refreshes that cost a fee. The full record is in X-Ray under Refresh History."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_rows_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A quieter Activity list"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_send_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paste, scan or tap any address, invoice or payment link. When something can't be paid, the field says why, and names are shown in full."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_send_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paste anything"
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_taps_detail" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A payment notification opens that payment, a refresh reminder opens the balance screen, a forced-move check-in opens Exit, and a new-device notification opens Linked Devices."
+          }
+        }
+      }
+    },
+    "whats_new_2026_12_taps_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notification taps land where they point"
+          }
+        }
+      }
+    },
+    "whats_new_address_copied %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No mail app found. Address copied: %@"
+          }
+        }
+      }
+    },
+    "whats_new_feedback_subject" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Arké feedback"
+          }
+        }
+      }
+    },
+    "whats_new_send_feedback" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Send feedback"
+          }
+        }
+      }
+    },
+    "whats_new_send_feedback_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens a new email to the Arké team"
+          }
+        }
+      }
+    },
+    "whats_new_title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What's new in Arké"
           }
         }
       }

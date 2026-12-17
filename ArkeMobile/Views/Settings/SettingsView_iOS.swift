@@ -37,6 +37,7 @@ struct SettingsView_iOS: View {
 
     @State private var navPath = NavigationPath()
     @State private var defaultAvatarImage: String = Bool.random() ? "avatar-silhouette-male" : "avatar-silhouette-female"
+    @State private var showingWhatsNew = false
 
     @Query private var profiles: [UserProfile]
     
@@ -276,6 +277,38 @@ struct SettingsView_iOS: View {
                         }
                     }
                     .padding(.vertical, 2)
+                }
+
+                // What's New: the release note sheet, on demand. Hidden
+                // while the catalog has no entry.
+                if let release = WhatsNewCatalog.current {
+                    Button {
+                        showingWhatsNew = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "sparkles")
+                                .foregroundColor(.Arke.gold)
+                                .accessibilityHidden(true)
+                                .frame(width: iconSize, height: iconSize)
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(String(localized: "settings_whats_new", defaultValue: "What's New"))
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                Text(release.period)
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    // A List button paints its label in the accent (gold)
+                    // over the text's own style; the row must read like
+                    // its NavigationLink neighbours (simulator 2026-12-17)
+                    .tint(.primary)
+                    .sheet(isPresented: $showingWhatsNew) {
+                        WhatsNewSheet(release: release)
+                    }
                 }
             } header: {
                 Text(String(localized: "settings_help_learning", defaultValue: "Help & Learning"))

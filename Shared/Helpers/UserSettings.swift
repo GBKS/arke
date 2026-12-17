@@ -64,6 +64,13 @@ extension UserDefaults {
     /// permission is seen granted and cleared by WalletDataCleanupService.
     static let expiryNoticeDismissalsKey = "com.arke.refresh.expiryNoticeDismissals"
 
+    /// The id of the last release note the "What's new" sheet showed on
+    /// this install (`WhatsNewStore`, Whats_New_Sheet.md). About this
+    /// install's UI, not the wallet: device-local, never mirrored, and
+    /// deliberately left alone by WalletDataCleanupService so a wallet
+    /// recreated on the same phone does not replay notes already read.
+    nonisolated static let whatsNewLastSeenReleaseKey = "com.arke.whatsNew.lastSeenRelease"
+
     // MARK: Relay registration (RelayRegistrationService.PersistedRegistration)
     //
     // The mailbox authorization the notification relay holds lives 30 days;
