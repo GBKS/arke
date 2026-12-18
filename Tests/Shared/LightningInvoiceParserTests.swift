@@ -40,6 +40,38 @@ struct LightningInvoiceParserTests {
         print("  Network: \(parsed.network.rawValue)")
     }
 
+    // MARK: - Network prefix
+
+    // "lnbcrt" starts with "lnbc" and "lntbs" with "lntb", so the order of
+    // the checks decides whether regtest reads as mainnet and signet as
+    // testnet (the daily network). Synthetic strings as below.
+
+    @Test("Every BOLT-11 network prefix maps to its own network, with or without an amount", arguments: [
+        ("lnbc1qqqqqqq", LightningInvoiceArke.Network.mainnet),
+        ("lnbc2500u1qqqqqqq", .mainnet),
+        ("lntb1qqqqqqq", .testnet),
+        ("lntb20m1qqqqqqq", .testnet),
+        ("lntbs1qqqqqqq", .signet),
+        ("lntbs10u1qqqqqqq", .signet),
+        ("lnbcrt1qqqqqqq", .regtest),
+        ("lnbcrt1000m1qqqqqqq", .regtest),
+        ("lnsb1qqqqqqq", .simnet)
+    ])
+    func testNetworkPrefixes(invoice: String, expected: LightningInvoiceArke.Network) throws {
+        #expect(try LightningInvoiceParser.parse(invoice).network == expected)
+    }
+
+    @Test("An unknown network prefix is rejected instead of read as mainnet", arguments: [
+        "lnrt1qqqqqqq",     // the prefix the old table tested for regtest
+        "lnxx1qqqqqqq",
+        "ln1qqqqqqq"
+    ])
+    func testUnknownNetworkPrefixIsRejected(invoice: String) {
+        #expect(throws: LightningInvoiceParseError.self) {
+            try LightningInvoiceParser.parse(invoice)
+        }
+    }
+
     // MARK: - Amount
 
     // Synthetic strings: a prefix plus seven data characters (the 35-bit

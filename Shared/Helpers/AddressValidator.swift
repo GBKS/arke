@@ -365,10 +365,14 @@ class AddressValidator {
                     return .mainnet
                 case .testnet:
                     return .testnet
+                case .signet:
+                    return .signet
                 case .regtest:
                     return .regtest
                 case .simnet:
-                    return .signet  // Map simnet to signet
+                    // btcd-only network with no Arké counterpart: no network
+                    // claim, so `isCompatible` refuses it everywhere
+                    return nil
                 }
             }()
             

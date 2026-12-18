@@ -16,25 +16,32 @@ struct LightningInvoiceArke {
     let network: Network
     let paymentHash: String?
     
+    /// BOLT-11 human-readable-part prefixes after `ln`. Raw values are the
+    /// bech32 HRPs: `bc` mainnet, `tb` testnet, `tbs` signet, `bcrt`
+    /// regtest, `sb` simnet (btcd only).
     enum Network: String, CaseIterable {
         case mainnet = "bc"
         case testnet = "tb"
-        case regtest = "rt"
+        case signet = "tbs"
+        case regtest = "bcrt"
         case simnet = "sb"
     }
 }
 
 enum LightningInvoiceParseError: Error, LocalizedError {
     case invalidBech32Encoding
+    case unknownNetwork(String)
     case bitConversionFailed
     case payloadTooShort
     case unknownAmountUnit(Character)
     case invalidNumericAmount
-    
+
     var errorDescription: String? {
         switch self {
         case .invalidBech32Encoding:
             return "Invalid bech32 encoding"
+        case .unknownNetwork(let hrp):
+            return "Unknown invoice network prefix: \(hrp)"
         case .bitConversionFailed:
             return "Failed to convert bit groups"
         case .payloadTooShort:
@@ -63,7 +70,7 @@ struct LightningInvoiceParser {
         }
 
         // 2) Parse network from HRP
-        let network = Self.parseNetwork(from: hrp)
+        let network = try Self.parseNetwork(from: hrp)
         
         // 3) Parse amount from HRP
         let amountSatoshis = try Self.parseAmount(from: hrp)
@@ -154,21 +161,20 @@ private extension LightningInvoiceParser {
     
     // MARK: - Network Parsing
     
-    static func parseNetwork(from hrp: String) -> LightningInvoiceArke.Network {
-        // hrp format: "ln" + network + optional amount
-        // e.g., "lnbc2500u", "lntb", "lnrt1000m"
-        if hrp.hasPrefix("lnbc") {
-            return .mainnet
-        } else if hrp.hasPrefix("lntb") {
-            return .testnet
-        } else if hrp.hasPrefix("lnrt") {
-            return .regtest
-        } else if hrp.hasPrefix("lnsb") {
-            return .simnet
-        } else {
-            // Default to mainnet if unknown
-            return .mainnet
+    /// hrp format: "ln" + network + optional amount, e.g. "lnbc2500u",
+    /// "lntbs", "lnbcrt1000m". Longer prefixes are tried first because
+    /// "lnbcrt" (regtest) starts with "lnbc" (mainnet) and "lntbs" (signet)
+    /// with "lntb" (testnet); an amount always starts with a digit, so a
+    /// mainnet "lnbc2500u" cannot match "lnbcrt". An unknown prefix is an
+    /// error rather than mainnet: nothing downstream can pay it correctly.
+    static func parseNetwork(from hrp: String) throws -> LightningInvoiceArke.Network {
+        let byLongestPrefix = LightningInvoiceArke.Network.allCases.sorted {
+            $0.rawValue.count > $1.rawValue.count
         }
+        guard let network = byLongestPrefix.first(where: { hrp.hasPrefix("ln" + $0.rawValue) }) else {
+            throw LightningInvoiceParseError.unknownNetwork(hrp)
+        }
+        return network
     }
 
     // MARK: - Amount Parsing
