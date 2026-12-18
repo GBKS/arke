@@ -50,8 +50,16 @@ sleeps 0.8 s so MainView's wallet transition has finished, then asks
 | State | Decision |
 |---|---|
 | no current note, or `lastSeen == current` | `.nothing` |
-| due, but a notification tap route is pending or another sheet is up | `.waitForNextLaunch` (nothing acknowledged) |
+| due, but a notification tap route is pending or was consumed this launch, or another sheet is up | `.waitForNextLaunch` (nothing acknowledged) |
 | due | `.present(id)` |
+
+"Consumed this launch" was added 2026-12-18 (build 29 range review):
+the wallet is already initialized when `WalletView_iOS` first appears,
+so `consumePendingNotificationRoute` takes the route on the first body
+pass and `tapRouter.pendingRoute` is nil by the time the slot decides.
+`notificationRouteConsumedThisLaunch` records the take and counts as
+spoken-for. The §6.1 simulator check launched the app normally, so it
+never exercised this branch; the build 29 check launches from a tap.
 
 The sheet is `.sheet(item:)` on `WalletView_iOS`, next to the Payment
 Info sheet. It rides over the Activity tab; the expiry notice panel under
@@ -252,6 +260,13 @@ the scroll view pushed "Continue" below the fold on a 390 × 844 screen
 (fix: actions pinned under the `ScrollView`, the detent sums content and
 actions); the Settings row's `Button` label took the List's accent gold
 over `.foregroundStyle(.primary)` (fix: `.tint(.primary)` on the row).
+
+A third line dated 2026-12-18, class 2 (a path nobody traced), from the
+build 29 range review: the spoken-for rule never saw a notification tap
+because the route was consumed before the slot decided (§2.2). The same
+review also found a plausible collision between the note and the
+nearby-exchange payment-info sheet, filed as Tier 3 (`Open_Follow_Ups.md`,
+Activity), not fixed.
 
 ## 9. Later
 

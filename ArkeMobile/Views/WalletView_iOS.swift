@@ -86,6 +86,12 @@ struct WalletView_iOS: View {
     /// first appearance; `WhatsNewSheet` acknowledges it on dismissal
     /// (Features/Whats_New_Sheet.md §2).
     @State private var pendingWhatsNew: WhatsNewRelease?
+    /// Set when this launch consumed a notification tap. The wallet is
+    /// already initialized when this view first appears, so the route is
+    /// taken on the first body pass, long before the release-note slot
+    /// decides; without this flag the slot saw no pending route and put
+    /// the note over the screen the tap opened (build 29 range review).
+    @State private var notificationRouteConsumedThisLaunch = false
 
     @Environment(WalletManager.self) private var manager
     @Environment(NotificationTapRouter.self) private var tapRouter
@@ -565,7 +571,7 @@ struct WalletView_iOS: View {
         let decision = WhatsNewPresentation.decide(
             lastSeen: WhatsNewStore().lastSeenReleaseID,
             current: WhatsNewCatalog.current?.id,
-            hasPendingRoute: tapRouter.pendingRoute != nil,
+            hasPendingRoute: tapRouter.pendingRoute != nil || notificationRouteConsumedThisLaunch,
             otherSheetShowing: showPaymentInfoSheet || editingContact != nil
         )
         if case .present = decision, let release = WhatsNewCatalog.current {
@@ -575,6 +581,7 @@ struct WalletView_iOS: View {
 
     private func consumePendingNotificationRoute() {
         guard manager.isInitialized, tapRouter.pendingRoute != nil, let tap = tapRouter.take() else { return }
+        notificationRouteConsumedThisLaunch = true
         print("🔔 [WalletView_iOS] Consuming notification route: \(tap.route)")
         Task { @MainActor in
             await navigate(toNotificationRoute: tap.route, deliveredAt: tap.deliveredAt)
