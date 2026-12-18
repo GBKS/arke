@@ -349,7 +349,8 @@ bark and still rejected by the server as unusable.
   `getVtxosToRefresh` call; harmless, noisy, a feedback-doc candidate.
   (2) The balance card's "Refresh now" pill hides with `opacity(0)` only,
   so the accessibility tree still carries the label when the state is
-  `.refused` (filed Tier 3, Balance). (3) The three device-interaction
+  `.refused` (filed Tier 3, Balance; fixed 2026-12-19 with
+  `accessibilityHidden`). (3) The three device-interaction
   sessions died two to three minutes after opening; unrelated to the app.
 
 ### Phone, mainnet wallet (2026-12-12 14:57 to 14:59 UTC, verification step 6)

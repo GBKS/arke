@@ -35,8 +35,12 @@ struct BalanceRefreshTag: View {
 
         let _ = Self.logger.debug("Visibility check: hasCompletedInitialLoad=\(self.hasCompletedInitialLoad), hasVtxosToRefresh=\(self.hasVtxosToRefresh), shouldShow=\(shouldShow)")
         
+        // Invisible is not hidden: the tag keeps its layout slot while the
+        // card state is `.refused` or `.scheduled`, so VoiceOver would still
+        // land on "Refresh now" without the explicit accessibility hide.
         return contentView
             .opacity(shouldShow ? 1 : 0)
+            .accessibilityHidden(!shouldShow)
             .task {
                 Self.logger.debug(".task modifier triggered")
                 if viewModel == nil {
