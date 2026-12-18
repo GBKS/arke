@@ -34483,7 +34483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A refresh is a maintenance operation that extends the lifetime of your payments balance. No bitcoin was sent or received."
+            "value" : "A refresh is a maintenance operation that extends the lifetime of your payments balance. No bitcoin was sent or received. The server charged a small fee for this one; free refreshes are not listed here."
           }
         },
         "ja" : {
