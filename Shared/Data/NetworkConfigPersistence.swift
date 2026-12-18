@@ -142,7 +142,7 @@ class NetworkConfigPersistence {
     static func saveLocally(_ networkConfig: NetworkConfig) {
         UserDefaults.standard.set(networkConfig.id, forKey: UserDefaults.networkConfigKey)
         UserDefaults.standard.set(encode(networkConfig), forKey: UserDefaults.networkConfigDataKey)
-        logger.info("Network configuration restored locally: \(networkConfig.name) (ID: \(networkConfig.id)); account value left as is")
+        logger.info("Network configuration restored locally: \(networkConfig.name, privacy: .public) (ID: \(networkConfig.id)); account value left as is")
     }
 
     /// Resolve a config id. Pure. Presets resolve by id alone; anything else
@@ -181,7 +181,7 @@ class NetworkConfigPersistence {
             }
         }
 
-        logger.info("Network configuration saved: \(networkConfig.name) (ID: \(networkConfig.id))")
+        logger.info("Network configuration saved: \(networkConfig.name, privacy: .public) (ID: \(networkConfig.id))")
     }
 
     /// Load the saved network configuration from the local UserDefaults cache.
@@ -192,14 +192,14 @@ class NetworkConfigPersistence {
         if let localId = UserDefaults.standard.string(forKey: UserDefaults.networkConfigKey) {
             logger.debug("Found network config in UserDefaults: \(localId)")
             if let config = resolve(id: localId, stored: storedConfig()) {
-                logger.info("Loaded network configuration from UserDefaults: \(config.name)")
+                logger.info("Loaded network configuration from UserDefaults: \(config.name, privacy: .public)")
                 return config
             }
             logger.warning("Network ID '\(localId)' not resolvable locally")
         }
 
         // Default to mainnet (not signet)
-        logger.info("No saved config found, using default: \(NetworkConfig.mainnet.name)")
+        logger.info("No saved config found, using default: \(NetworkConfig.mainnet.name, privacy: .public)")
         return .mainnet
     }
 

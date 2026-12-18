@@ -219,7 +219,7 @@ extension BarkWalletFFI {
         // Convert Int to UInt64 for FFI
         let amountSats = UInt64(amount)
         
-        Self.logger.debug("Sending \(amount) sats to \(address) via FFI, Network: \(self.networkConfig.name)")
+        Self.logger.debug("Sending \(amount) sats to \(address) via FFI, Network: \(self.networkConfig.name, privacy: .public)")
         
         do {
             // bark 0.8.0 returns the id of the movement that records the
@@ -277,7 +277,7 @@ extension BarkWalletFFI {
             throw BarkWalletFFIError.configurationError("Amount must be greater than 0")
         }
         
-        Self.logger.debug("Offboarding \(amount) sats to onchain address via FFI, Network: \(self.networkConfig.name), Destination: \(address), Amount: \(amount) sats")
+        Self.logger.debug("Offboarding \(amount) sats to onchain address via FFI, Network: \(self.networkConfig.name, privacy: .public), Destination: \(address), Amount: \(amount) sats")
         
         // Convert Int to UInt64 for FFI
         let amountSats = UInt64(amount)
@@ -337,7 +337,7 @@ extension BarkWalletFFI {
         // Use provided fee rate or default to 10 sat/vB
         let feeRate = feeRateSatPerVb ?? 10
         
-        Self.logger.debug("Sending onchain Bitcoin transaction via built-in wallet, Network: \(self.networkConfig.name), Destination: \(address), Amount: \(amount) sats, Fee rate: \(feeRate) sat/vB \(feeRateSatPerVb == nil ? "(default)" : "(custom)")")
+        Self.logger.debug("Sending onchain Bitcoin transaction via built-in wallet, Network: \(self.networkConfig.name, privacy: .public), Destination: \(address), Amount: \(amount) sats, Fee rate: \(feeRate) sat/vB \(feeRateSatPerVb == nil ? "(default)" : "(custom)")")
         
         do {
             // Use built-in OnchainWallet to send transaction

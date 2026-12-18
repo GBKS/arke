@@ -403,7 +403,7 @@ extension WalletManager {
             // path with the network read from the local cache, and a wrong
             // network must surface, never wipe (range review 2026-11-16, I3)
             if DeviceLinkStore.record() != nil {
-                Self.logger.error("❌ Existing wallet data belongs to another network than \(config.name) (\(message)) and this install still links it — not wiping")
+                Self.logger.error("❌ Existing wallet data belongs to another network than \(config.name, privacy: .public) (\(message)) and this install still links it — not wiping")
                 wallet.updateNetworkConfig(previousConfig)
                 throw BarkErrorArke.existingWalletOnAnotherNetwork(networkName: config.name)
             }
@@ -620,7 +620,7 @@ extension WalletManager {
             )
             let walletCreationTime = CFAbsoluteTimeGetCurrent() - stepStartTime
             Self.logger.info("⏱️ [PROFILE] FFI wallet.createWallet() took \(String(format: "%.3f", walletCreationTime))s")
-            Self.logger.info("✅ New wallet created successfully on \(config.name)")
+            Self.logger.info("✅ New wallet created successfully on \(config.name, privacy: .public)")
 
             // Persist the network configuration so it's restored on next app launch
             NetworkConfigPersistence.save(config)

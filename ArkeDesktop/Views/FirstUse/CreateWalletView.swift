@@ -230,7 +230,7 @@ struct CreateWalletView: View {
                 let attemptTime = CFAbsoluteTimeGetCurrent() - attemptStartTime
                 Self.logger.info("⏱️ [PROFILE] Wallet creation attempt took \(String(format: "%.3f", attemptTime))s")
                 // `result` is the mnemonic — never interpolate it into a log line
-                Self.logger.info("✅ Wallet created on \(networkConfig.name) (\(result.split(separator: " ").count) words)")
+                Self.logger.info("✅ Wallet created on \(networkConfig.name, privacy: .public) (\(result.split(separator: " ").count) words)")
 
                 let totalTime = CFAbsoluteTimeGetCurrent() - overallStartTime
                 Self.logger.info("⏱️ [PROFILE] CreateWalletView: Total wallet creation took \(String(format: "%.3f", totalTime))s")

@@ -223,7 +223,7 @@ extension BarkWalletFFI {
     /// This ensures the wallet's networkConfig reflects the actual network being used.
     /// The derived `config` and `ffiNetwork` properties follow automatically.
     func updateNetworkConfig(_ newConfig: NetworkConfig) {
-        Self.logger.info("Updating network configuration to: \(newConfig.name)")
+        Self.logger.info("Updating network configuration to: \(newConfig.name, privacy: .public)")
         self.networkConfig = newConfig
     }
 

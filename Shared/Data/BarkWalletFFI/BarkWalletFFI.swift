@@ -185,7 +185,7 @@ class BarkWalletFFI: BarkWalletProtocol {
         // checks for or opens the wallet database
         WalletBackupService.migrateLegacyDatabaseFileIfNeeded()
 
-        Self.logger.info("BarkWalletFFI initialized - Network: \(networkConfig.name)")
+        Self.logger.info("BarkWalletFFI initialized - Network: \(networkConfig.name, privacy: .public)")
         Self.logger.debug("Wallet dir: \(self.walletDir.path)")
         
         // Note: Wallet opening is now explicit via openWalletIfNeeded()
@@ -221,7 +221,7 @@ class BarkWalletFFI: BarkWalletProtocol {
             throw BarkWalletFFIError.walletNotInitialized
         }
         
-        Self.logger.debug("Broadcasting transaction on network: \(self.networkConfig.name)")
+        Self.logger.debug("Broadcasting transaction on network: \(self.networkConfig.name, privacy: .public)")
         
         do {
             // Call FFI method to broadcast transaction

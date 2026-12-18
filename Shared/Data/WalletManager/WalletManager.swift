@@ -398,14 +398,14 @@ class WalletManager {
         if let explicitConfig = networkConfig {
             config = explicitConfig
             networkConfigResolvedFromCacheAtLaunch = true
-            Self.logger.info("Using explicit network config: \(config.name)")
+            Self.logger.info("Using explicit network config: \(config.name, privacy: .public)")
         } else {
             // Remember whether load() resolved the cache or fell back to
             // mainnet: the pre-open reconciliation treats the two differently
             // (`NetworkConfigPersistence.reapplyDecision`)
             networkConfigResolvedFromCacheAtLaunch = NetworkConfigPersistence.localCacheResolves()
             config = NetworkConfigPersistence.load()
-            Self.logger.info("Network config loaded: \(config.name) (resolved from cache: \(self.networkConfigResolvedFromCacheAtLaunch))")
+            Self.logger.info("Network config loaded: \(config.name, privacy: .public) (resolved from cache: \(self.networkConfigResolvedFromCacheAtLaunch))")
         }
         
         setupWallet(useMock: shouldUseMock, networkConfig: config)
@@ -440,7 +440,7 @@ class WalletManager {
         #endif
         wallet = BarkWalletFFI(networkConfig: networkConfig, securityService: securityService)
         if wallet == nil {
-            Self.logger.error("❌ Failed to initialize BarkWalletFFI with network config: \(networkConfig.name)")
+            Self.logger.error("❌ Failed to initialize BarkWalletFFI with network config: \(networkConfig.name, privacy: .public)")
         } else {
             Self.logger.info("✅ Using BarkWalletFFI implementation")
         }
@@ -721,7 +721,7 @@ class WalletManager {
         guard let wallet else { return }
 
         if (wallet as? BarkWalletFFI)?.isWalletOpen == true {
-            Self.logger.info("🌐 Network config: wallet already open on \(wallet.networkConfig.name) — leaving it alone")
+            Self.logger.info("🌐 Network config: wallet already open on \(wallet.networkConfig.name, privacy: .public) — leaving it alone")
             return
         }
 
@@ -733,7 +733,7 @@ class WalletManager {
             storedConfig: NetworkConfigPersistence.storedConfig()
         ) {
         case .inSync:
-            Self.logger.info("🌐 Network config in sync before wallet open: \(wallet.networkConfig.name)")
+            Self.logger.info("🌐 Network config in sync before wallet open: \(wallet.networkConfig.name, privacy: .public)")
 
         case .reapply(let config):
             // Re-check after the awaits above: the guard at the top goes
@@ -754,7 +754,7 @@ class WalletManager {
                 walletDatabaseExists: databaseExists
             ) {
             case .reapply:
-                Self.logger.warning("🌐 Network config mismatch before wallet open — wallet was built on \(wallet.networkConfig.name), account says \(config.name); re-applying")
+                Self.logger.warning("🌐 Network config mismatch before wallet open — wallet was built on \(wallet.networkConfig.name, privacy: .public), account says \(config.name, privacy: .public); re-applying")
                 wallet.updateNetworkConfig(config)
             case .keepCurrent(let reason):
                 // The sync above already wrote the account's value into the
@@ -762,7 +762,7 @@ class WalletManager {
                 // next launch does not open the database with the other
                 // server's config. The account's value is left alone: two
                 // devices on different servers must not fight over it.
-                Self.logger.error("🌐 Network config: account says \(config.name) but keeping \(wallet.networkConfig.name): \(reason, privacy: .public)")
+                Self.logger.error("🌐 Network config: account says \(config.name, privacy: .public) but keeping \(wallet.networkConfig.name, privacy: .public): \(reason, privacy: .public)")
                 NetworkConfigPersistence.saveLocally(wallet.networkConfig)
             }
 
@@ -770,9 +770,9 @@ class WalletManager {
             // Normal on a first install: onboarding sets the network. Only a problem
             // when a wallet exists that the default network could fail to open.
             if securityService.hasMnemonic() {
-                Self.logger.error("❌ No usable network config locally or in iCloud — wallet open will use \(wallet.networkConfig.name) and may fail with a network mismatch")
+                Self.logger.error("❌ No usable network config locally or in iCloud — wallet open will use \(wallet.networkConfig.name, privacy: .public) and may fail with a network mismatch")
             } else {
-                Self.logger.notice("🌐 No network config yet — onboarding will set one (wallet object on \(wallet.networkConfig.name))")
+                Self.logger.notice("🌐 No network config yet — onboarding will set one (wallet object on \(wallet.networkConfig.name, privacy: .public))")
             }
         }
     }
