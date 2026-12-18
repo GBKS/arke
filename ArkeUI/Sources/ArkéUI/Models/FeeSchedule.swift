@@ -42,15 +42,6 @@ public struct BoardFeeStructure: Codable, Sendable, Equatable {
         self.baseFeeSat = baseFeeSat
         self.ppm = ppm
     }
-
-    /// Calculate the boarding fee for a given amount
-    /// - Parameter amountSats: The amount in satoshis
-    /// - Returns: The fee in satoshis
-    public func calculateFee(amountSats: Int) -> Int {
-        let ppmFee = (amountSats * ppm) / 1_000_000
-        let totalFee = baseFeeSat + ppmFee
-        return max(totalFee, minFeeSat)
-    }
 }
 
 /// Fee structure for offboarding operations (sending to on-chain)
@@ -70,36 +61,6 @@ public struct OffboardFeeStructure: Codable, Sendable, Equatable {
         self.fixedAdditionalVb = fixedAdditionalVb
         self.ppmExpiryTable = ppmExpiryTable
     }
-
-    /// Calculate the offboard fee for a given amount and VTXO expiry
-    /// - Parameters:
-    ///   - amountSats: The amount in satoshis
-    ///   - blocksUntilExpiry: Number of blocks until VTXO expiry
-    ///   - feerateSatPerVb: The current feerate in sat/vB (for vbyte calculation)
-    /// - Returns: The fee in satoshis
-    public func calculateFee(amountSats: Int, blocksUntilExpiry: Int, feerateSatPerVb: Int) -> Int {
-        let ppm = getPpm(blocksUntilExpiry: blocksUntilExpiry)
-        let ppmFee = (amountSats * ppm) / 1_000_000
-        let vbyteFee = fixedAdditionalVb * feerateSatPerVb
-        return baseFeeSat + ppmFee + vbyteFee
-    }
-
-    /// Get the PPM rate for a given expiry
-    /// - Parameter blocksUntilExpiry: Number of blocks until VTXO expiry
-    /// - Returns: The PPM rate
-    public func getPpm(blocksUntilExpiry: Int) -> Int {
-        // Find the highest threshold that is less than or equal to blocksUntilExpiry
-        // The table should be sorted by expiry_blocks_threshold ascending
-        var applicablePpm = 0
-        for entry in ppmExpiryTable.sorted(by: { $0.expiryBlocksThreshold < $1.expiryBlocksThreshold }) {
-            if blocksUntilExpiry >= entry.expiryBlocksThreshold {
-                applicablePpm = entry.ppm
-            } else {
-                break
-            }
-        }
-        return applicablePpm
-    }
 }
 
 /// Fee structure for refresh operations (extending VTXO expiry)
@@ -115,17 +76,6 @@ public struct RefreshFeeStructure: Codable, Sendable, Equatable {
     public init(baseFeeSat: Int, ppmExpiryTable: [PpmExpiryEntry]) {
         self.baseFeeSat = baseFeeSat
         self.ppmExpiryTable = ppmExpiryTable
-    }
-
-    /// Calculate the refresh fee for a given amount and VTXO expiry
-    /// - Parameters:
-    ///   - amountSats: The amount in satoshis
-    ///   - blocksUntilExpiry: Number of blocks until VTXO expiry
-    /// - Returns: The fee in satoshis
-    public func calculateFee(amountSats: Int, blocksUntilExpiry: Int) -> Int {
-        let ppm = getPpm(blocksUntilExpiry: blocksUntilExpiry)
-        let ppmFee = (amountSats * ppm) / 1_000_000
-        return baseFeeSat + ppmFee
     }
 
     /// Get the PPM rate for a given expiry
@@ -178,14 +128,6 @@ public struct LightningReceiveFeeStructure: Codable, Sendable, Equatable {
         self.baseFeeSat = baseFeeSat
         self.ppm = ppm
     }
-
-    /// Calculate the Lightning receive fee for a given amount
-    /// - Parameter amountSats: The amount in satoshis
-    /// - Returns: The fee in satoshis
-    public func calculateFee(amountSats: Int) -> Int {
-        let ppmFee = (amountSats * ppm) / 1_000_000
-        return baseFeeSat + ppmFee
-    }
 }
 
 /// Fee structure for sending Lightning payments
@@ -204,34 +146,6 @@ public struct LightningSendFeeStructure: Codable, Sendable, Equatable {
         self.minFeeSat = minFeeSat
         self.baseFeeSat = baseFeeSat
         self.ppmExpiryTable = ppmExpiryTable
-    }
-
-    /// Calculate the Lightning send fee for a given amount and VTXO expiry
-    /// - Parameters:
-    ///   - amountSats: The amount in satoshis
-    ///   - blocksUntilExpiry: Number of blocks until VTXO expiry
-    /// - Returns: The fee in satoshis
-    public func calculateFee(amountSats: Int, blocksUntilExpiry: Int) -> Int {
-        let ppm = getPpm(blocksUntilExpiry: blocksUntilExpiry)
-        let ppmFee = (amountSats * ppm) / 1_000_000
-        let totalFee = baseFeeSat + ppmFee
-        return max(totalFee, minFeeSat)
-    }
-
-    /// Get the PPM rate for a given expiry
-    /// - Parameter blocksUntilExpiry: Number of blocks until VTXO expiry
-    /// - Returns: The PPM rate
-    public func getPpm(blocksUntilExpiry: Int) -> Int {
-        // Find the highest threshold that is less than or equal to blocksUntilExpiry
-        var applicablePpm = 0
-        for entry in ppmExpiryTable.sorted(by: { $0.expiryBlocksThreshold < $1.expiryBlocksThreshold }) {
-            if blocksUntilExpiry >= entry.expiryBlocksThreshold {
-                applicablePpm = entry.ppm
-            } else {
-                break
-            }
-        }
-        return applicablePpm
     }
 }
 
@@ -259,116 +173,8 @@ public struct FeeSchedule: Codable, Sendable, Equatable {
         self.lightningSend = lightningSend
     }
 
-    // MARK: - Convenience methods for checking free operations
-
-    /// Check if boarding is free for the given amount
-    public func isFreeBoard(amountSats: Int) -> Bool {
-        return board.calculateFee(amountSats: amountSats) == 0
-    }
-
     /// Check if refresh is free for the given expiry
     public func isFreeRefresh(blocksUntilExpiry: Int) -> Bool {
         return refresh.isFreeRefresh(blocksUntilExpiry: blocksUntilExpiry)
     }
-
-    /// Check if Lightning receive is free for the given amount
-    public func isFreeLightningReceive(amountSats: Int) -> Bool {
-        return lightningReceive.calculateFee(amountSats: amountSats) == 0
-    }
-
-    // MARK: - Human-readable fee descriptions
-
-    /// Get a human-readable description of the fee structure for a specific operation
-    public func feeDescription(for operation: FeeOperation) -> String {
-        switch operation {
-        case .board:
-            if board.ppm == 0 && board.baseFeeSat == 0 && board.minFeeSat == 0 {
-                return "Free"
-            }
-            var parts: [String] = []
-            if board.baseFeeSat > 0 {
-                parts.append("\(board.baseFeeSat) sats base")
-            }
-            if board.ppm > 0 {
-                let percent = Double(board.ppm) / 10_000
-                parts.append("\(String(format: "%.2f", percent))%")
-            }
-            if board.minFeeSat > 0 {
-                parts.append("min \(board.minFeeSat) sats")
-            }
-            return parts.joined(separator: " + ")
-
-        case .offboard:
-            var parts: [String] = []
-            if offboard.baseFeeSat > 0 {
-                parts.append("\(offboard.baseFeeSat) sats base")
-            }
-            if offboard.fixedAdditionalVb > 0 {
-                parts.append("\(offboard.fixedAdditionalVb) vB")
-            }
-            if !offboard.ppmExpiryTable.isEmpty {
-                let ppmRanges = offboard.ppmExpiryTable.map { entry in
-                    let percent = Double(entry.ppm) / 10_000
-                    return "\(String(format: "%.2f", percent))% (≥\(entry.expiryBlocksThreshold) blocks)"
-                }
-                parts.append(ppmRanges.joined(separator: ", "))
-            }
-            return parts.isEmpty ? "Free" : parts.joined(separator: " + ")
-
-        case .refresh:
-            if refresh.ppmExpiryTable.isEmpty {
-                return refresh.baseFeeSat == 0 ? "Free" : "\(refresh.baseFeeSat) sats"
-            }
-            var parts: [String] = []
-            if refresh.baseFeeSat > 0 {
-                parts.append("\(refresh.baseFeeSat) sats base")
-            }
-            let ppmRanges = refresh.ppmExpiryTable.map { entry in
-                let percent = Double(entry.ppm) / 10_000
-                return "\(String(format: "%.2f", percent))% (≥\(entry.expiryBlocksThreshold) blocks)"
-            }
-            parts.append(ppmRanges.joined(separator: ", "))
-            return parts.joined(separator: " + ")
-
-        case .lightningReceive:
-            if lightningReceive.ppm == 0 && lightningReceive.baseFeeSat == 0 {
-                return "Free"
-            }
-            var parts: [String] = []
-            if lightningReceive.baseFeeSat > 0 {
-                parts.append("\(lightningReceive.baseFeeSat) sats base")
-            }
-            if lightningReceive.ppm > 0 {
-                let percent = Double(lightningReceive.ppm) / 10_000
-                parts.append("\(String(format: "%.2f", percent))%")
-            }
-            return parts.joined(separator: " + ")
-
-        case .lightningSend:
-            var parts: [String] = []
-            if lightningSend.baseFeeSat > 0 {
-                parts.append("\(lightningSend.baseFeeSat) sats base")
-            }
-            if !lightningSend.ppmExpiryTable.isEmpty {
-                let ppmRanges = lightningSend.ppmExpiryTable.map { entry in
-                    let percent = Double(entry.ppm) / 10_000
-                    return "\(String(format: "%.2f", percent))% (≥\(entry.expiryBlocksThreshold) blocks)"
-                }
-                parts.append(ppmRanges.joined(separator: ", "))
-            }
-            if lightningSend.minFeeSat > 0 {
-                parts.append("min \(lightningSend.minFeeSat) sats")
-            }
-            return parts.isEmpty ? "Free" : parts.joined(separator: " + ")
-        }
-    }
-}
-
-/// Enum representing different fee operations
-public enum FeeOperation: Sendable {
-    case board
-    case offboard
-    case refresh
-    case lightningReceive
-    case lightningSend
 }
