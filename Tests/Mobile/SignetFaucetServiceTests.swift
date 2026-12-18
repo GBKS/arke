@@ -135,6 +135,47 @@ struct SignetFaucetDecisionTests {
         #expect(error?.localizedDescription == ipLimitMessage)
     }
 
+    @Test("429 whose data is not the retry object still carries the server's message")
+    func rateLimitedWithForeignData() throws {
+        let body = json(#"{"statusCode":429,"message":"\#(ipLimitMessage)","data":"ratelimit"}"#)
+        let error = #expect(throws: FaucetError.self) {
+            try decode(429, header: "90", body: body)
+        }
+        guard case .rateLimited(let message, let seconds)? = error else {
+            Issue.record("expected rateLimited, got \(String(describing: error))")
+            return
+        }
+        #expect(message == ipLimitMessage)
+        #expect(seconds == 90)
+    }
+
+    @Test("A 2xx with an unreadable body is an invalid response, not a network error")
+    func successWithUnreadableBody() throws {
+        let error = #expect(throws: FaucetError.self) {
+            try decode(200, body: json("<html>upstream proxy page</html>"))
+        }
+        guard case .invalidResponse? = error else {
+            Issue.record("expected invalidResponse, got \(String(describing: error))")
+            return
+        }
+    }
+
+    @Test("The cooldown line counts seconds under a minute, rounds minutes up above it, and never says zero")
+    func cooldownDescription() {
+        let seconds45 = FaucetError.cooldownDescription(seconds: 45)
+        #expect(seconds45.contains("45"))
+        #expect(!seconds45.contains("minute"))
+
+        let minute1 = FaucetError.cooldownDescription(seconds: 60)
+        #expect(minute1.contains("1 minute"))
+        #expect(FaucetError.cooldownDescription(seconds: 61).contains("2 minute"))
+        #expect(FaucetError.cooldownDescription(seconds: 2400).contains("40 minute"))
+
+        let boundary = FaucetError.cooldownDescription(seconds: 0)
+        #expect(!boundary.contains("0 second"))
+        #expect(boundary.contains("1 second"))
+    }
+
     @Test("429 daily cap reads the same way")
     func rateLimitedDailyCap() throws {
         let error = #expect(throws: FaucetError.self) {

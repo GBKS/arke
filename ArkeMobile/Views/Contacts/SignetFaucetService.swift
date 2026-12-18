@@ -48,6 +48,19 @@ nonisolated struct SignetFaucetErrorBody: Decodable {
     struct RetryData: Decodable {
         let retry_after: Int?
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case message, data
+    }
+
+    /// `data` is whatever the route attached to the error. When it is not the
+    /// retry object (a string, an array), the message must still come through
+    /// rather than the whole body failing to decode.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decodeIfPresent(String.self, forKey: .message)
+        data = try? container.decodeIfPresent(RetryData.self, forKey: .data)
+    }
 }
 
 // MARK: - Faucet Service
@@ -186,7 +199,9 @@ class SignetFaucetService {
     /// Maps one HTTP answer from the faucet route to a response or a typed error.
     /// Pure, so the mapping is unit-tested without a network.
     ///
-    /// - 2xx: `{ success, amount, data }`; `success: false` is a server error.
+    /// - 2xx: `{ success, amount, data }`; `success: false` is a server error,
+    ///   an unreadable body an invalid response (the sats may still arrive;
+    ///   it must not read as a network failure).
     /// - 400: invalid address.
     /// - 429: rate limited; the wait is `data.retry_after`, else the `Retry-After`
     ///   header in seconds, else `defaultRetryAfterSeconds`. The message is shown as-is.
@@ -200,7 +215,9 @@ class SignetFaucetService {
         let decoder = JSONDecoder()
 
         if (200...299).contains(statusCode) {
-            let faucetResponse = try decoder.decode(SignetFaucetResponse.self, from: data)
+            guard let faucetResponse = try? decoder.decode(SignetFaucetResponse.self, from: data) else {
+                throw FaucetError.invalidResponse
+            }
             guard faucetResponse.isSuccess else {
                 throw FaucetError.serverError(faucetResponse.message ?? "Request failed")
             }
@@ -280,35 +297,36 @@ nonisolated enum FaucetError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidAddress(let message):
-            return "Invalid Address: \(message)"
+            return String(localized: "error_faucet_invalid_address %@", defaultValue: "Invalid Address: \(message)")
         case .rateLimited(let message, let seconds):
             return message ?? Self.cooldownDescription(seconds: seconds)
         case .insufficientFunds(let message):
-            return "Faucet Empty: \(message)"
+            return String(localized: "error_faucet_empty %@", defaultValue: "Faucet Empty: \(message)")
         case .serverError(let message):
-            return "Server Error: \(message)"
+            return String(localized: "error_faucet_server_error %@", defaultValue: "Server Error: \(message)")
         case .unavailable(let message):
             return message
         case .networkError(let error):
-            return "Network Error: \(error.localizedDescription)"
+            return String(localized: "error_faucet_network_error %@", defaultValue: "Network Error: \(error.localizedDescription)")
         case .invalidResponse:
-            return "Invalid response from faucet server"
+            return String(localized: "error_faucet_invalid_response",
+                          defaultValue: "The faucet answered, but its reply could not be read. The coins may still arrive; check Activity in a moment.")
         case .invalidURL:
-            return "Invalid faucet URL configuration"
+            return String(localized: "error_faucet_invalid_url", defaultValue: "Invalid faucet URL configuration")
         case .httpError(let statusCode):
-            return "HTTP Error: \(statusCode)"
+            return String(localized: "error_faucet_http_error %lld", defaultValue: "HTTP Error: \(statusCode)")
         }
     }
 
-    /// Localized "wait N minutes/seconds" line for a running cooldown.
-    /// Minutes round up like the route's own "Try again in N minutes", so the
-    /// two lines agree when shown moments apart.
+    /// Localized "wait N minutes/seconds" line for a running cooldown. Under
+    /// a minute it counts seconds; from a minute up it rounds up to whole
+    /// minutes like the route's own "Try again in N minutes", so the two
+    /// lines agree when shown moments apart. Never "0 seconds".
     static func cooldownDescription(seconds: Int) -> String {
-        let minutes = (seconds + 59) / 60
-        if minutes > 0 {
-            return String(localized: "error_faucet_rate_limited_minutes \(minutes)")
-        } else {
+        let seconds = max(seconds, 1)
+        if seconds < 60 {
             return String(localized: "error_faucet_rate_limited_seconds \(seconds)")
         }
+        return String(localized: "error_faucet_rate_limited_minutes \((seconds + 59) / 60)")
     }
 }

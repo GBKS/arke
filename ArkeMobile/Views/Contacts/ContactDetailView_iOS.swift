@@ -223,11 +223,19 @@ struct ContactDetailView_iOS: View {
                 faucetRequestButton
 
                 // Status message: the last response, or the running cooldown
-                // when the view reopened after a 429
-                if let viewModel, viewModel.showingFaucetAlert {
+                // when the view reopened after a 429. A rate-limited answer
+                // ("Try again in N minutes") hides with the cooldown instead
+                // of outliving it; the fallback countdown re-renders every
+                // half minute so it ticks.
+                if let viewModel, viewModel.showingFaucetAlert,
+                   viewModel.faucetAlertType != .rateLimited || faucetCooldownActive {
                     faucetStatusMessage
-                } else if faucetCooldownActive, let message = viewModel?.faucetCooldownMessage {
-                    faucetStatusRow(type: .rateLimited, message: message)
+                } else if faucetCooldownActive {
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        if let message = viewModel?.faucetCooldownMessage {
+                            faucetStatusRow(type: .rateLimited, message: message)
+                        }
+                    }
                 }
             }
             .padding(.vertical, 8)

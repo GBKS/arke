@@ -142,10 +142,10 @@ private var isSignetNetwork: Bool {
 - `invalidAddress(String)` - Address format issues
 - `rateLimited(message: String?, retryAfterSeconds: Int)` - HTTP 429; the server's message when present, else the localized countdown (`FaucetError.cooldownDescription(seconds:)`)
 - `insufficientFunds(String)` - Faucet empty (nothing maps to it today)
-- `serverError(String)` - API errors, shown with a "Server Error:" prefix
+- `serverError(String)` - API errors, shown with a localized "Server Error:" prefix (all prefixes are catalog keys since 2026-12-19)
 - `unavailable(String)` - HTTP 503, server message as-is
 - `networkError(Error)` - Network connectivity
-- `invalidResponse` - JSON parsing failures
+- `invalidResponse` - a 2xx whose body cannot be decoded; the copy says the coins may still arrive, since the route did answer (2026-12-19; it used to surface as a network error)
 - `invalidURL` - Configuration error
 - `httpError(statusCode: Int)` - HTTP status errors
 
@@ -192,7 +192,7 @@ private var isSignetNetwork: Bool {
 
 **Possible Improvements**:
 1. **Fallback Endpoints**: Implement automatic retry with alternative faucet URLs
-2. **Cooldown Timer**: Show live countdown in UI during rate limit period
+2. **Cooldown Timer**: Show live countdown in UI during rate limit period (since 2026-12-19 the contact view's fallback row re-renders every 30 s and a rate-limited answer hides when the cooldown ends; a per-second countdown is still not done)
 3. **Request History**: Store faucet request history in SwiftData
 4. **Amount Selection**: Allow user to specify amount (if faucet supports)
 5. **Alternative Networks**: Support Testnet faucets (separate configuration)
