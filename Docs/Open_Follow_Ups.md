@@ -285,7 +285,8 @@ needs a ruling or a sentence of reasoning before it can become work.
   incoming Ark payment tap opened its detail (Christoph, same day).
   Owed: one cold-start exit check-in tap on the phone (deferred 2026-11-23;
   tapped 2026-12-16 but the export came from a later process, so still
-  owed; export before relaunching). Log evidence:
+  owed; export before relaunching; the reminder itself was confirmed to
+  fire on the phone 2026-12-18). Log evidence:
   `Notification tap routed:` (delegate), `Check-in before start` (cold start). Relay `payment_hash` for exact matching is
   Christoph's, separate. `Features/Notification_Tap_Routing.md`.
 - [ ] **Notification permission: ask with context, and request
@@ -492,6 +493,20 @@ check). The security-check matrix is still its own Tier 0 item.
 
 ### Connectivity and offline
 
+- [ ] **Nothing reconnects when the network comes back while the app is
+  open** (Christoph, phone, 2026-12-17; DECIDED 2026-12-18 to file for
+  after the build 29 cut): the app has no connectivity observer. The two
+  `NWPathMonitor` uses are a one-shot diagnostic in `BarkWalletFFI+Network`
+  and the proximity exchange; only launch Step 1, the foreground return
+  (`wakeDaemonAfterForeground`) and pull-to-refresh reconnect, and bark's
+  daemon resubscribes on its own only after its keepalive gives up (over
+  a minute; mailbox backoff capped at 30 s, `daemon/mod.rs` at
+  `bark-0.9.2`). Proposed shape: a monitor owned by `WalletManager`; on
+  unsatisfied → satisfied, debounced, run the foreground-return path under
+  its gates, and feed the path status into `ConnectionStatus` as the
+  "offline" reason the offline feature below needs. One adversarial pass,
+  one airplane-mode cycle on the phone. Pairs with the "can never show
+  disconnected" item below.
 - [ ] **The activity screen shows "no Ark connection" for the whole launch
   refresh although the server answered in 1 s** (2026-10-12; DECIDED
   2026-10-12 Train 1; built the same day: Step 1 success now calls
@@ -772,8 +787,6 @@ names the fix it verifies; the write-ups are in the Done log.
 - [ ] **Notification permission on first received payment** when never
   asked: `requestAuthorization` runs from the invoice sheet, refresh and exit
   services; confirm the receive-without-invoice path asks too.
-- [ ] **Exit local notifications still working?** → needs the X-Ray local
-  notification listing (Tier 3, Refresh).
 - [ ] **A received Ark payment is pending until the server registers it**
   (bark 0.9.1 #2845, in `main` since the 2026-12-11 bump; surfaced
   2026-12-17 by the changelog corrections shipped with 0.9.2): the movement
@@ -1465,7 +1478,7 @@ survivors.)
 ### Bindings adoption
 
 `Bark_Bindings_Unadopted_API.md` records the unadopted surface (baseline
-v0.30.0 / bark 0.9.2 from the 2026-12-17 bump). Migration guides in `Migrations/`.
+v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/`.
 
 - [ ] **Keep the unadopted-API record current on every bindings bump**.
 - [ ] **`ArkInfo.tosLink` is the Ark server's terms, not Arké's** (noted

@@ -10,6 +10,32 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-18
+- [x] **Bindings v0.30.1 (bark 0.9.3) bump** (DECIDED 2026-12-18; Tier 3,
+  no Swift API change): bark 0.9.3 is a hotpatch for the standalone
+  `bark`/`barkd` 0.9.2 binaries, which panicked on their first TLS
+  connection because two rustls crypto providers were enabled (#3006).
+  The XCFramework never had the second provider (`swift/rust/Cargo.lock`
+  at v0.30.0 lists ring only) and the 0.9.2 build had connected on
+  2026-12-17, so the bump keeps the pin current rather than fixing
+  anything. **Closed 2026-12-18**: pin switched in Xcode, built green,
+  signet simulator and signet phone opened, connected and synced with the
+  same bark log sequence as on 0.9.2, no crash; the phone launch recovered
+  a delegated refresh into one 210,000-sat coin. New on 0.9.3: the signet
+  server's "client version not recognised" handshake notice, cosmetic
+  until Second deploys server 0.9.3. No code, no adversarial pass, no
+  suite run. Record: `Migrations/Bark-0.30.0-to-0.30.1/README.md`.
+- [x] **Exit local notifications still working?** → needs the X-Ray local
+  notification listing (Tier 3, Refresh). **Closed 2026-12-18**: the
+  check-in reminder fired on Christoph's phone for the signet exit 90
+  minutes after the last arming (the first wait of "a little over an
+  hour" was shorter than the first 90-minute step, so nothing was due).
+  Delivery confirmed without the X-Ray listing. Design as recorded in
+  `ExitProgressionNotifications`: five one-shot reminders at 90-minute
+  steps, re-armed from zero at exit start, every launch, every
+  backgrounding and every check-in, skipped silently when the app toggle
+  or the system permission is off.
+
 ## Moved from the open list 2026-12-17
 - [x] **Bindings v0.30.0 (bark 0.9.2) bump** (DECIDED 2026-12-17; Tier 1
   by the two funds-path gains): an interactive round (offboard, onchain
