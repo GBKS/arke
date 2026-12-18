@@ -921,6 +921,15 @@ log).
 
 ### Activity, transaction details, tags
 
+- [ ] **A nearby-exchange payment request arriving while the What's New
+  sheet is up can lose its sheet** (range `/code-review` for build 29,
+  2026-12-18, PLAUSIBLE, not reproduced): `.sheet(item: $pendingWhatsNew)`
+  and `.sheet(isPresented: $showPaymentInfoSheet)` sit on the same view in
+  `WalletView_iOS`; `otherSheetShowing` is read once at decision time, so a
+  request that sets the flag during the note is refused by SwiftUI and may
+  leave the binding true with nothing shown. Reproduce on two phones first;
+  if real, replay the queued request when `pendingWhatsNew` returns to nil.
+  `Features/Whats_New_Sheet.md`.
 - [ ] **Exact match for the "Payment sent / failed" notification tap once the
   relay ships `payment_hash`** (relay change is Christoph's, external,
   2026-11-23): today `NotificationRoute.resolveTarget` picks the newest
@@ -1194,6 +1203,17 @@ log).
 
 ### Contacts
 
+- [ ] **Faucet error path leftovers** (range `/code-review` for build 29,
+  2026-12-18, three nits and two pre-existing): after a 429 the "Try
+  again in N minutes" line outlives the cooldown because
+  `showingFaucetAlert` outranks the cooldown branch and the message never
+  ticks (`ContactDetailView_iOS`); `cooldownDescription(seconds:)` can
+  never take its seconds branch and says "0 seconds" at the boundary;
+  `SignetFaucetErrorBody.data` typed as `RetryData?` drops the server
+  message when `data` is not an object; `FaucetError.errorDescription`
+  prefixes are English-only; a 2xx with an undecodable body reads as a
+  network error although the sats arrive (`decodeResponse`). Signet,
+  developer-facing. `SignetFaucetService`.
 - [ ] **Faucetto Signetto card shows "Received 0 ₿ / 0 transactions"**
   (seen 2026-12-16 on the wallet simulator during the faucet 429 check,
   right after three faucet payments landed): the received rows are not
