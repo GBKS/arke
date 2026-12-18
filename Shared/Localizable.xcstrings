@@ -618,6 +618,7 @@
       }
     },
     "%lld VTXOs • %@ ₿" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14981,6 +14982,72 @@
         }
       }
     },
+    "error_faucet_empty %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Faucet Empty: %@"
+          }
+        }
+      }
+    },
+    "error_faucet_http_error %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "HTTP Error: %lld"
+          }
+        }
+      }
+    },
+    "error_faucet_invalid_address %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Invalid Address: %@"
+          }
+        }
+      }
+    },
+    "error_faucet_invalid_response" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The faucet answered, but its reply could not be read. The coins may still arrive; check Activity in a moment."
+          }
+        }
+      }
+    },
+    "error_faucet_invalid_url" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Invalid faucet URL configuration"
+          }
+        }
+      }
+    },
+    "error_faucet_network_error %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Network Error: %@"
+          }
+        }
+      }
+    },
     "error_faucet_rate_limited_minutes %lld" : {
       "localizations" : {
         "de" : {
@@ -15081,6 +15148,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "頻率受限：請等待 %lld 秒後再試"
+          }
+        }
+      }
+    },
+    "error_faucet_server_error %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Server Error: %@"
           }
         }
       }
@@ -35879,6 +35957,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "餘額充足"
+          }
+        }
+      }
+    },
+    "vtxo_list_header_summary %lld %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld VTXO • %2$@ ₿"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "machine_translated",
+                  "value" : "%1$lld VTXOs • %2$@ ₿"
+                }
+              }
+            }
           }
         }
       }

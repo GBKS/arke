@@ -232,9 +232,11 @@ private struct VTXOGraphBar: View {
     }
 
     private var accessibilityText: Text {
+        // The day count is a plural variation on the catalog key; inflect
+        // markup in a `String(localized:)` reaches VoiceOver as raw text.
         var label = String(
             localized: "accessibility_vtxo_graph_bar %@ %lld",
-            defaultValue: "\(vtxo.formattedAmount), expires in ^[\(Int(daysLeft.rounded(.up))) days](inflect: true)",
+            defaultValue: "\(vtxo.formattedAmount), expires in \(Int(daysLeft.rounded(.up))) days",
             bundle: .module
         )
         if isExpired {

@@ -49,7 +49,9 @@ struct VTXOListView_iOS: View {
                         .font(.system(size: 24, design: .serif))
                     
                     if !vtxos.isEmpty {
-                        Text("\(vtxos.count) VTXOs • \(totalVTXOAmount.formatted()) ₿")
+                        // Plural variation on the count lives in the catalog
+                        Text(String(localized: "vtxo_list_header_summary %lld %@",
+                                    defaultValue: "\(vtxos.count) VTXOs • \(totalVTXOAmount.formatted()) ₿"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
