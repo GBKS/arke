@@ -71,7 +71,8 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 | 26 | 2026-10-27 | `fd4e2f8..157372a` | bark 0.26 Track A (recovery release), dependency bump, send-fee cluster in two batches | per-change adversarial passes (0.26 one, fee cluster two) | yes, first ever (four `ArkBalanceModel` fields), 2026-10-26 | two diverged-wallet users re-imported on it |
 | — (no bump in git) | 2026-11-04 | `34bba59..22829b1` | send onchain from Payments, recovery phrase exposure, Ark server selection, foreign-server address + nothing-payable form | `/code-review` high, eight findings: four fixed same day, four filed | not recorded | — |
 | 27 | 2026-11-11 | `22829b1..99ed3ef` | backlog hygiene relocation, test containers off CloudKit, payment sound + haptics, de/ja/zh-Hant debt batch and review pass | per-change self-review (Tier 3/4 and translations) | not recorded | — |
-| 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc |
+| 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc. Closed at the build 29 cut, pull 2026-12-18 (TestFlight feed, 14 days): three signatures on three devices, builds 27 and 28 (2026-11-09, 2026-12-14, 2026-12-16), every one `RUNNINGBOARD 0xdead10cc` with a CoreData/CloudKit SQLite thread live at the kill; nothing new. TestFlight feedback: Christoph's look owed |
+| 29 | pending (planned 2026-12-19; fill at upload) | `f7ffb5c..538fa10` (last code commit; later docs commits carry no code) | bark 0.9.1 bump steps 1–2 (delegated auto-refresh, app scheduling pass retired), bark 0.9.2 and 0.9.3 bumps, notification taps route to their screen, launch init deferral, exit cost estimate from bark's fee estimate, backup slot restore tenure rule, deletion abort reorder and keychain-read override, metadata import hardening, send input resolution, faucet 429/503, expiry notice when notifications are denied, What's new sheet | per-change adversarial passes on the Tier 0/1 changes; range `/code-review` medium 2026-12-18: eight findings, two fixed before upload (notification-tap launch vs What's new sheet, refresh explainer catalog value), six filed | no `@Model` change since 28 | signet users on 0.9.3 see the server's "client version not recognised" handshake notice until Second deploys 0.9.3 (cosmetic) |
 
 Owed on the current build: one cold-start exit check-in tap on the phone
 (Tier 1 Exits, deferred to the next exit Christoph runs; the 2026-12-16
@@ -963,6 +964,17 @@ log).
   txids from the list and re-fetch the window; re-verify the entrance/drag
   choreography on device.
 
+- [ ] **A "Failed move ₿ 0 · Balance" row flashes at the top of Activity
+  during the launch sync** (17e signet simulator, 2026-12-18, seen once
+  during the §6.3 check in `Features/Whats_New_Sheet.md`, not reproduced):
+  about 2 s after a cold launch a struck-through zero-amount row dated
+  "7 sec. ago" led the list and was gone two seconds later. The log shows
+  the movement count going 2015 → 2016 between the two publishes of that
+  refresh pass while one pending round progressed, both auto-tagged
+  Balance / Refresh. Either a refresh movement that the paid-completed-only
+  Activity rule hides once its status settles, or a row bark later
+  replaced. Capture `data/sessions/screenshots/2026-12-18/204347-tool.png`.
+  Start by logging which movement ids each publish renders.
 - [ ] **A skipped refresh still ends the loading skeleton** —
   `WalletManager.performRefresh` sets `hasLoadedOnce` in a `defer` placed
   above the "database not open yet" and read-only skips, so a mailbox push

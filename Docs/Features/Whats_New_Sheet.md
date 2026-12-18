@@ -239,6 +239,26 @@ I tested it"), the one path the simulator could not exercise. Not
 reported from the phone: a swipe dismissal and the Settings row, both
 seen on the simulator.
 
+### 6.3 Simulator, notification-tap launch (assistant, passed 2026-12-18)
+
+After the §8 "spoken-for" fix (`36236af`), on the 17e wallet simulator
+with the marker removed from the app container's preferences plist and
+the app terminated: a `simctl push` `mailbox_arkoor` payload tapped from
+its banner cold-started the app (log: "Notification tap routed:
+receivedPayment(count: 1)"). Activity showed with no sheet immediately,
+at 2 s and at 4 s, and the marker stayed unset. A `simctl terminate` and
+a tap on the home-screen icon then presented the sheet within 2 s, title,
+period and six items intact; the marker was still unset while the sheet
+was up, since it is written on dismissal. Not exercised: the payment
+detail, because the synthetic push had no payment behind it. Two invalid
+attempts preceded this and are worth knowing for the next run:
+`simctl spawn <udid> defaults delete GBKS.Arke …` reports success but
+never reaches the app container, so the first tap launch ran with the
+marker still set; and taps on the Notification Center cover sheet do not
+launch the app under event synthesis, only the live banner does. Captures
+`203510`–`204515` and `204347-tool.png` in
+`data/sessions/screenshots/2026-12-18/`.
+
 ## 7. Self-review (playbook, Tier 3)
 
 - Derived signal: the decision is a pure function with the table in
