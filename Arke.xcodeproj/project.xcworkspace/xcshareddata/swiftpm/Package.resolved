@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://gitlab.com/ark-bitcoin/bark-ffi-bindings.git",
       "state" : {
-        "branch" : "7f114130c08180ffa6ea118cccdfcc200bc0ca6b",
-        "revision" : "c853090c67dec6ff9c2fd297a48905f8c31e19ba"
+        "branch" : "fa74cf6d61fca99402294798fac54213b3665c33",
+        "revision" : "00c5aa7ae07dc7c595b911112a330c7b4f43cf53"
       }
     },
     {

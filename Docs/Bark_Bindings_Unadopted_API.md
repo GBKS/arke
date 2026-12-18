@@ -5,14 +5,17 @@ adopted by the app, with the feature implications of each item. Serves as
 roadmap inspiration: when looking for the next feature, check here first —
 some features are one protocol method away.
 
-**Baseline:** bark-ffi-bindings **v0.30.0** (bark **v0.9.2**), tag
-`v0.30.0+bark-0.9.2` (tag object `7f11413`, commit `c853090`), pinned as
-an exact revision in the project from the 2026-12-17 bump
-(`Migrations/Bark-0.29.0-to-0.30.0/`). `bark-ffi` lives in the bark
-repository (`ffi/`), pinned by bark tag commit `b4eecb2`; uniffi 0.31.2
-unchanged. The Swift surface change: two return types became typed enums,
-three `Config` fields and six `ArkInfo` fields added, one optional
-`BoardFundingInfo` field, see "New in v0.30.0". The v0.29.0 bump
+**Baseline:** bark-ffi-bindings **v0.30.1** (bark **v0.9.3**), tag
+`v0.30.1+bark-0.9.3` (tag object `fa74cf6`, commit `00c5aa7`), pinned as
+an exact revision in the project from the 2026-12-18 bump
+(`Migrations/Bark-0.30.0-to-0.30.1/`). `bark-ffi` lives in the bark
+repository (`ffi/`), pinned by bark tag commit `cc63468`; uniffi 0.31.2
+unchanged. v0.30.1 changed nothing in the generated Swift: bark 0.9.3 is
+a hotpatch for the standalone `bark`/`barkd` binaries' rustls provider
+panic, which the XCFramework never had. The v0.30.0 bump (2026-12-17)
+turned two return types into typed enums, added three `Config` fields and
+six `ArkInfo` fields and one optional `BoardFundingInfo` field, see "New
+in v0.30.0". The v0.29.0 bump
 (2026-12-11) removed one `Config` field and added one, removed two
 `WalletProtocol` methods and added two, and added one `OnchainBalance`
 field. The v0.28.0 bump

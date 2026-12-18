@@ -1166,7 +1166,7 @@
 			repositoryURL = "https://gitlab.com/ark-bitcoin/bark-ffi-bindings.git";
 			requirement = {
 				kind = revision;
-				revision = 7f114130c08180ffa6ea118cccdfcc200bc0ca6b;
+				revision = fa74cf6d61fca99402294798fac54213b3665c33;
 			};
 		};
 		596754972F509E4500396429 /* XCRemoteSwiftPackageReference "bdk-swift" */ = {
