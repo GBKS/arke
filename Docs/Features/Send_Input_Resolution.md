@@ -385,3 +385,25 @@ lookup started two seconds earlier; QR scans of a Lightning address and of
 a ₿ name resolving like paste; a contact's Lightning address shown whole;
 and offline, a Lightning address rejected at paste rather than at Send.
 NFC was covered as far as a tag was at hand.
+
+## 9. Backlog entry relocated 2026-12-19 (verbatim)
+
+Moved from `Open_Follow_Ups.md` Tier 1 › Send and fees because it ran past the fifteen-line cap; the open file keeps a stub. Nothing below is rewritten.
+
+- [ ] **PROPOSAL (2026-10-07) — Human-readable address header**: a plain
+  Lightning address shows the address twice in a greyed, disabled destination
+  row. `QuickPaymentView.swift:481` passes `formatNameOverride` whenever
+  `BIP353Resolver.isBIP353Format` is true, and that test accepts plain
+  `user@domain`; `ManualSendView`'s Lightning fallback stores the typed address
+  as `originalBIP353Address` and reuses `.bip353Resolved`. The row is a button
+  disabled when there are no alternatives. Proposal: (a) make the address the
+  title line (replacing "Address found") with a caption like "Lightning
+  address, paid from Payments balance" and drop the row; (b) keep the row only
+  when there is a choice; (c) manual flow shows a one-line caption since
+  "Send to" already shows the address; (d) restrict the override to
+  ₿-prefixed or actually-resolved BIP-353 input. **(d) done 2026-12-02**
+  with the paste-fallback fix (`Features/Send_Input_Resolution.md` §2.4:
+  `PaymentRequest.resolvedFromName`, the row titles itself with a name only
+  when the name differs from the destination); a plain Lightning address
+  now shows "Pay from Payments" over the address once. (a)–(c) stay open
+  as the design question they are.

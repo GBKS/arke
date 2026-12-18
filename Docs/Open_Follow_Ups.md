@@ -77,12 +77,23 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 Owed on the current build: one cold-start exit check-in tap on the phone
 (Tier 1 Exits, deferred to the next exit Christoph runs; the 2026-12-16
 tap's process was not the one exported). The exit cost estimate's owed forced move
-was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6).
+was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6). Owed from the
+2026-12-19 hygiene batch (uncommitted at writing): a device export showing
+`Network config loaded` with the network name rather than `<private>`, a
+simulator look at X-Ray's VTXO header ("1 VTXO") and the VTXO bar's
+VoiceOver label, and a pending Lightning receive listing as an HTLC coin.
 
-### Queue (rewritten 2026-12-16)
+### Queue (rewritten 2026-12-19)
 
-1. Next pick owed (Christoph): the candidates discussed 2026-12-16 were
-   the 0xdead10cc writer audit and the claimed-exit funds gap.
+1. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
+   2026-12-19 after the audit): wrap `WalletNotificationService.handleNotification`,
+   `WalletManager.performRefresh` and `WalletDataCleanupService.deleteAllWalletData`
+   in background activity assertions, as PROPOSED in
+   `Features/Background_Execution.md` §4 (writer audit table). Plan with
+   labelled claims, adversarial pass, phone soak through the next Organizer
+   pull; the Tier 0 entry closes only when a pull shows the event-stream
+   writers gone from the kill stacks. The claimed-exit funds gap stays the
+   other candidate.
 
 Picked and closed 2026-12-17 (Christoph) for the next cut: the "What's
 new" sheet with a feedback link (Tier 3; built, simulator-checked and
@@ -175,11 +186,11 @@ needs a ruling or a sentence of reasoning before it can become work.
   are the remedy (recovery from seed after the bindings bump), two owed
   answers and the field-log check. Plan: `Features/Wallet_State_Divergence.md`.
 - [ ] **Security checks first**: switch `authenticateUser`
-  (`SecurityService.swift:879-895`) to `.deviceOwnerAuthentication` (passcode
+  (`SecurityService`) to `.deviceOwnerAuthentication` (passcode
   fallback; biometrics-only hard-fails on Macs without Touch ID) and wire the
   gated-actions table (recovery phrase, deletions, promote/demote/unlink;
-  send as opt-in). Its only call site (`WalletManager+Wallet.swift:22-28`)
-  is commented out — nothing is gated today. Christoph's view 2026-10-08:
+  send as opt-in). Its only call site (the wallet-open path in
+  `WalletManager+Wallet`) is commented out — nothing is gated today. Christoph's view 2026-10-08:
   showing the phrase already sits behind a tap or the scratch-off surface,
   so a show-phrase gate is not a gap on its own; the item stays for the full
   gated-actions table. Design unblocked 2026-10-10: explicit device linking
@@ -187,8 +198,9 @@ needs a ruling or a sentence of reasoning before it can become work.
   deletions, promote/demote/unlink, send as opt-in) and the link screen
   itself is not a gated action. Build with or after the linking scope pass.
 - [ ] **`RelayAPIToken` is checked into the repo**: the 64-hex value sits in
-  `ArkeMobile/Info.plist:15-16` (tracked, in history since 9c4a5a2) and is
-  read at `WalletManager.swift:430`; no xcconfig exists, tracked or not. The
+  `ArkeMobile/Info.plist` under the `RelayAPIToken` key (tracked, in
+  history since 9c4a5a2) and is read by `WalletManager` when it registers
+  with the relay; no xcconfig exists, tracked or not. The
   relay reads `RELAY_API_TOKEN` from its environment and its guard comment
   acknowledges the token ships in the app. Whatever the injection mechanism
   (untracked xcconfig, build-phase injection, per-device relay auth), the
@@ -204,10 +216,11 @@ needs a ruling or a sentence of reasoning before it can become work.
   Christoph's phone, last re-pull 2026-11-23) are this kill; the Organizer
   signature names are noise. Crash-proven unwrapped writers: the balance
   persist in `BalanceService.updateArkBalanceFromResponse`, and CloudKit's
-  own mirroring export and save commits. Still unaudited:
-  `unregisterCurrentDevice`, `refreshTransactionsAfterWrite`,
-  `TransactionService.processSingleMovement`. Evidence:
-  `Features/Background_Execution.md` §4, 2026-11-02 and 2026-11-21/23 blocks.
+  own mirroring export and save commits. Writer audit 2026-12-19 (reading,
+  plan §4 table): `processSingleMovement` and the balance persist it triggers
+  run on bark's event stream outside every assertion span, no foreground
+  `performRefresh` holds one, `unregisterCurrentDevice` is user-driven only;
+  three remedies PROPOSED there (`Features/Background_Execution.md` §4).
   2026-12-10, secondary iPhone 11 Pro log archive: a kill 37 s into a
   backgrounding for CoreData's re-submitted CloudKit import/export
   assertions, `reportType:None` — **these kills write no crash report, so
@@ -221,22 +234,12 @@ needs a ruling or a sentence of reasoning before it can become work.
 ### Send and fees
 
 - [ ] **PROPOSAL (2026-10-07) — Human-readable address header**: a plain
-  Lightning address shows the address twice in a greyed, disabled destination
-  row. `QuickPaymentView.swift:481` passes `formatNameOverride` whenever
-  `BIP353Resolver.isBIP353Format` is true, and that test accepts plain
-  `user@domain`; `ManualSendView`'s Lightning fallback stores the typed address
-  as `originalBIP353Address` and reuses `.bip353Resolved`. The row is a button
-  disabled when there are no alternatives. Proposal: (a) make the address the
-  title line (replacing "Address found") with a caption like "Lightning
-  address, paid from Payments balance" and drop the row; (b) keep the row only
-  when there is a choice; (c) manual flow shows a one-line caption since
-  "Send to" already shows the address; (d) restrict the override to
-  ₿-prefixed or actually-resolved BIP-353 input. **(d) done 2026-12-02**
-  with the paste-fallback fix (`Features/Send_Input_Resolution.md` §2.4:
-  `PaymentRequest.resolvedFromName`, the row titles itself with a name only
-  when the name differs from the destination); a plain Lightning address
-  now shows "Pay from Payments" over the address once. (a)–(c) stay open
-  as the design question they are.
+  Lightning address used to show twice in a disabled destination row.
+  (d), restricting the name override to resolved BIP-353 input, was done
+  2026-12-02 with the paste-fallback fix; (a)–(c), making the address the
+  title line and keeping the row only when there is a choice, stay open
+  as the design question they are. Full entry, verbatim:
+  `Features/Send_Input_Resolution.md` §9.
 - [ ] **Contact assignment mixes up send and receive addresses** (four
   Reminders reports: batch assignment uses the receive-to address; assigning
   a payment adds the Lightning invoice as a contact address; assigning an Ark
@@ -253,7 +256,7 @@ needs a ruling or a sentence of reasoning before it can become work.
 - [ ] **Balance shows 0 while refreshing / "Payments balance: 0" while the
   card shows a balance** — label "Available payments balance" or hide during
   refresh (Reminders, two reports). Ask which device: on a secondary,
-  `ReadOnlyBalanceService` substitutes zero models (`:52`, `:164`) and this
+  `ReadOnlyBalanceService` substitutes zero models and this
   is the Multi-device "fresh secondary" item instead.
 - [ ] **Send all from savings to spending did not work, needs a better
   message** (Reminders).
@@ -273,23 +276,12 @@ needs a ruling or a sentence of reasoning before it can become work.
   Research 2026-12-09 (§11) recorded; the decision waits until this item
   is tackled (Christoph, 2026-12-09). Bindings ask filed (feedback ask 26).
 - [ ] **Notification taps go nowhere, and a cold-start tap on the exit
-  check-in is dropped** (DECIDED 2026-11-23, Christoph: "Yes"; built,
-  reviewed and committed the same day): `AppDelegate_iOS.userNotificationCenter(_:didReceive:)`
-  only broadcast events, and on a cold launch `.exitCheckInReceived` ran
-  `userCheckedIn()` against a closed handle. Fix: `NotificationRoute` +
-  `NotificationTapRouter` (state, not a broadcast), consumed by
-  `WalletView_iOS` once `isInitialized`; six destinations,
-  `ActivityDestination.linkedDevices` added; fault-class pass F1–F7 fixed
-  (plan §7); simulator check passed before the review fixes (plan §8).
-  Device 2026-11-23: incoming-Lightning tap opened the claimed receive
-  (route line → `transaction(movement_478)`, hash matched the claim);
-  incoming Ark payment tap opened its detail (Christoph, same day).
-  Owed: one cold-start exit check-in tap on the phone (deferred 2026-11-23;
-  tapped 2026-12-16 but the export came from a later process, so still
-  owed; export before relaunching; the reminder itself was confirmed to
-  fire on the phone 2026-12-18). Log evidence:
-  `Notification tap routed:` (delegate), `Check-in before start` (cold start). Relay `payment_hash` for exact matching is
-  Christoph's, separate. `Features/Notification_Tap_Routing.md`.
+  check-in is dropped** (DECIDED 2026-11-23; built, reviewed, committed
+  and device-checked for the incoming Lightning and Ark taps). Owed: one
+  cold-start exit check-in tap on the phone, exporting before relaunching
+  (the 2026-12-16 export came from a later process). Relay `payment_hash`
+  for exact matching is Christoph's, separate. Full entry, verbatim:
+  `Features/Notification_Tap_Routing.md` §10.
 - [ ] **Notification permission: ask with context, and request
   provisional authorization for the undecided** (DECIDED 2026-12-16 as an
   item to plan, Christoph: "Yes, do it"): the system prompt fires cold
@@ -345,11 +337,11 @@ needs a ruling or a sentence of reasoning before it can become work.
   notification/full-list interleave (PLAUSIBLE), (b) two-device merge. Fix
   shape, settling test: `Features/Transaction_Upsert_Duplicates.md`.
 - [ ] **`SwiftDataHelper` deletes the store on any load error**
-  (`SwiftDataHelper.swift:158-194`): any `SwiftDataError` (`:163-166`) or
-  Cocoa codes 134110/134100/134060 (`:168-173`) delete every `*.store`,
-  `-shm`, `-wal` in Application Support (`:199-235`) and rebuild. Nuance
-  2026-10-09: the store is built with `cloudKitDatabase:` when enabled
-  (`:120-133`), so tags, contacts and assignments come back from CloudKit;
+  (`SwiftDataHelper.createModelContainer`): any `SwiftDataError` or Cocoa
+  codes 134110/134100/134060 delete every `*.store`, `-shm`, `-wal` in
+  Application Support (`deleteExistingStore`) and rebuild. Nuance
+  2026-10-09: the store is built with `cloudKitDatabase:` when enabled, so
+  tags, contacts and assignments come back from CloudKit;
   what cannot come back is whatever was written but not yet exported, and
   anything in a local-only container. Still a wipe on a transient error.
   Narrow the condition to confirmed migration failures, or back up the store
@@ -426,7 +418,7 @@ check). The security-check matrix is still its own Tier 0 item.
   secondary's `📱 Loaded Ark balance from CloudKit (spendable: N)`.
 - [ ] **Active "no primary device" banner** on secondaries' main view
   (deferred 2026-08-12): `checkForNoPrimaryDevice()`
-  (`DeviceRegistrationService.swift:1123`) runs only from
+  (`DeviceRegistrationService`) runs only from
   `LinkedDevicesView_iOS.reload()`; run it on launch/foreground, callout
   into the make-primary flow (`Features/Device_Linking.md` §4.3, DECIDED
   2026-11-13 as that flow's third entry). The dead `showNoPrimaryDeviceBanner`
@@ -435,9 +427,8 @@ check). The security-check matrix is still its own Tier 0 item.
   never get default tags/contacts** (2026-09-25; deliberately not patched by
   showing the button when no primary is visible — a not-yet-imported
   registry reads as "no primary").
-  (The Tier 4 line for the dead post folded in here 2026-10-19; it is at
-  `DeviceRegistrationService.swift:1108` today, posted from
-  `demoteThisDevice`.)
+  (The Tier 4 line for the dead post folded in here 2026-10-19; it is posted
+  from `DeviceRegistrationService.demoteThisDevice` today.)
 - [ ] **S10 build**: read-only reasons for signed-out / account-changed +
   safe-exit copy (sign back in, or local-only delete). Never auto-wipe, never
   pair local files with a foreign account. Designed 2026-11-13 as the
@@ -716,7 +707,7 @@ names the fix it verifies; the write-ups are in the Done log.
   grep exported logs for `⏭️ [Refresh] Skipped` (first real exercise; lines
   before it name the trigger, mailbox push suspected) and any
   `walletNotInitialized`. Owed too: `TransactionService.error` is never
-  cleared on success (`clearError()` at `:206` has zero callers) — drop or
+  cleared on success (`TransactionService.clearError()` has zero callers) — drop or
   clear it. (The desktop banner half is in Parked.)
 
 ### Background and relay
@@ -870,13 +861,6 @@ log).
   distinct; animated highlight when parsing the clipboard** (the cropped
   character videos moved to Parked → Themes video sizing 2026-10-09).
 - [ ] **Input field type detection – test thoroughly**.
-- [ ] **BOLT-11 network prefix table is wrong**
-  (`LightningInvoiceParser.parseNetwork`): `lnbcrt` (regtest) matches the
-  `lnbc` check first and reads as mainnet; the parser tests `lnrt` for
-  regtest, which no invoice uses; signet's `lntbs` matches `lntb` and reads
-  as testnet; unknown prefixes default to mainnet. Check against wherever
-  Lightning network compatibility is enforced before changing — signet is
-  the daily network.
 - [ ] **Send-metadata tidy-ups**: `SendNoteEditorSheet.maxCharacters = 500`
   declared but never enforced while `PersistentTransaction.notes` says 1000 —
   pick one and enforce it; dead `SendMetadataSection.iconView(systemName:isFilled:)`,
@@ -940,11 +924,6 @@ log).
   `TransactionModel.paymentHash` first, recency as the fallback for older
   relay builds. One test per branch. `Features/Notification_Tap_Routing.md` §4.
 
-- [ ] **Struck-through failed/cancelled amounts are decided in three views**
-  (release review 2026-11-04): `isAmountStruckThrough` and the grey colour
-  rule are repeated in `TransactionListItem`, `TransactionSwipeCard` and
-  `TransactionDetailView_iOS`, and already diverge (only the card carries
-  the dark colour-scheme workaround). One property on `TransactionModel`.
 - [ ] **Activity rows are dated by when the wallet processed the movement,
   not when it happened** (Christoph, 2026-10-19). Traced: (c) no re-dating
   on refresh (executed at bark 0.7.1, `settledDateIgnoresUpdatedAt`); (a)
@@ -1013,11 +992,6 @@ log).
   offboard takes a long time. (The "minimum only after X-Ray" half closed
   2026-10-19, Done log; its device check is owed with the image line below.)
 - [ ] **Fee summary — move to savings showed up as a send**.
-- [ ] **Hidden "Refresh now" pill stays in the accessibility tree** (seen
-  2026-12-12 in the step 2 simulator run): `BalanceRefreshTag` hides with
-  `opacity(0)` only, so VoiceOver can still land on "Refresh now" while the
-  card state is `.refused` or `.scheduled`. Add `accessibilityHidden` on
-  the same condition. `Features/Refresh_Pass_Retirement.md` §8.
 - [ ] **Full bitcoin format — add satcomma spacing** (nothing in
   `BitcoinFormatter` does it).
 
@@ -1040,6 +1014,21 @@ log).
   the post-settlement refresh made four in three seconds. Options: debounce
   movement-triggered refreshes, or skip them while a send is in flight.
   `Features/Lightning_Send_Settlement.md` §9a.
+- [ ] **Inflect markup renders raw wherever it passes through
+  `String(localized:)`** (Christoph, 2026-12-19, X-Ray Refresh History
+  "^[2 input](inflect: true)"): Foundation leaves `^[…](inflect: true)`
+  verbatim in `String(localized:)` and inflects it only in
+  `AttributedString(localized:)` and SwiftUI `Text(LocalizedStringKey)`
+  (probe 2026-12-19, macOS Foundation). Three sites wrap the markup in
+  `String(localized:)`: `RefreshHistorySectionView_iOS` (`data_refresh_row_inputs`),
+  `MetadataBackupSectionView` (`metadata_import_rejected_addresses`) and
+  the desktop `TransactionLinkedOnchainView_macOS` (`activity_confirmation_count`);
+  their catalog values carry the markup too. `TagsView_iOS` has the same
+  shape but its key already holds a plural variation, which wins. Fix:
+  `Text(AttributedString(localized:defaultValue:))` or a plural variation
+  per key, like the VTXO bar fix of the same day. PROPOSAL: amend the
+  CLAUDE.md strings rule so hand-built plurals never pass through
+  `String(localized:)`.
 - [ ] **X-Ray: list local notifications** (requested 2026-09-27): show
   `pendingNotificationRequests()` (id, title, category, `nextTriggerDate`)
   and `deliveredNotifications()` next to the Background Activity rows, plus
@@ -1153,8 +1142,9 @@ log).
   (Christoph, 2026-10-19 device check, PROPOSED): right after B's local
   deletion, A's delete screen said "Another device on this iCloud account
   is still registered to the wallet, though its details haven't reached
-  this device yet" (`DeleteWalletSettingView.swift:331`; same shape in
-  `UnsyncedDeviceRow.swift:55, 61`) for about ten seconds, because the
+  this device yet" (the mirror-only blocker copy `DeleteWalletSettingView`
+  hands the confirmation step; same shape in `UnsyncedDeviceRow`) for
+  about ten seconds, because the
   CloudKit row deletion reached A before the KVS mirror removal did. The
   copy asserts a device exists when the honest state is "the two stores
   disagree right now". Proposal: on a mirror-only-only report, show a
@@ -1167,7 +1157,7 @@ log).
   Devices list, 2026-10-14): Xcode's "My Mac (Designed for iPad)" run of
   2026-10-01 22:07 (the `.XCInstall/ArkeMobile.app/WrappedBundle` wrapper in
   DerivedData) shares the account's iCloud Keychain, found the seed and
-  registered through the detection path (`MainView_iOS.swift:62`) as a
+  registered through the detection path (`MainView_iOS.registerDeviceIfNeeded`) as a
   secondary. iOS apps on Apple silicon report `utsname.machine` as
   `iPad8,6`, and `getDeviceModelName`'s map has no entry for it, so the row
   shows the raw identifier with the phone icon. Label it honestly
@@ -1215,17 +1205,6 @@ log).
 
 ### Contacts
 
-- [ ] **Faucet error path leftovers** (range `/code-review` for build 29,
-  2026-12-18, three nits and two pre-existing): after a 429 the "Try
-  again in N minutes" line outlives the cooldown because
-  `showingFaucetAlert` outranks the cooldown branch and the message never
-  ticks (`ContactDetailView_iOS`); `cooldownDescription(seconds:)` can
-  never take its seconds branch and says "0 seconds" at the boundary;
-  `SignetFaucetErrorBody.data` typed as `RetryData?` drops the server
-  message when `data` is not an object; `FaucetError.errorDescription`
-  prefixes are English-only; a 2xx with an undecodable body reads as a
-  network error although the sats arrive (`decodeResponse`). Signet,
-  developer-facing. `SignetFaucetService`.
 - [ ] **Faucetto Signetto card shows "Received 0 ₿ / 0 transactions"**
   (seen 2026-12-16 on the wallet simulator during the faucet 429 check,
   right after three faucet payments landed): the received rows are not
@@ -1294,15 +1273,6 @@ log).
   the nearby-payload ruling (DECIDED 2026-10-10): gate receiving on the
   same distance check as sending, accept one payload per exchange, ignore
   invitations outside an active exchange.
-- [ ] **X-Ray VTXO bar reads its inflect markup aloud** — `VTXOGraph`
-  `accessibilityText` builds the label with `String(localized:)` and a
-  `^[… days](inflect: true)` span, which `Text(String)` never inflects; the
-  simulator hierarchy showed the raw `^[1 days](inflect: true)` (seen
-  2026-10-21, signet import session). Use a plural-variation catalog key.
-- [ ] **X-Ray header says "1 VTXOs"** — `VTXOListView_iOS` and the Shared
-  `VTXOListView` interpolate `"\(vtxos.count) VTXOs • …"` unlocalized, so
-  no plural and no translation (seen 2026-10-21). One catalog key with a
-  plural variation, both copies.
 
 ## Tier 4 — Tech debt and deferred by design
 
@@ -1314,17 +1284,6 @@ survivors.)
 
 ### Concurrency and the FFI boundary
 
-- [ ] **VTXO kind strings: bark-ffi emits Debug names, the app matches
-  kebab-case** (device log 2026-11-20): `Vtxo.kind` is
-  `format!("{:?}", policy_type())`, so HTLC coins arrive as
-  `ServerHtlcRecv` / `ServerHtlcSend` (and `_v0` variants), while
-  `mapFFIKindToVTXOKind` and `VTXOModel+Bark` match `server-htlc-receive`
-  / `serverhtlcreceive` and fall back to `.pubkey` with a warning. Effect:
-  a pending Lightning-receive coin reads as a plain coin in the coin list.
-  Pre-existing, not from the 0.28.0 bump (same formatting at both tags).
-  Fix both sites together: match the Debug names (lowercased
-  `serverhtlcrecv`, `serverhtlcsend`, `serverhtlcrecv_v0`, …) and add a
-  test over bark's `VtxoPolicyKind` variant list.
 - [ ] **PROPOSED — slow fallback driver for parked Lightning sends** (review
   2026-11-18, F3): after `wait: false`, a send parked by a transient error
   waits for bark's daemon tick (60 s default) or the mailbox; the 1 s FFI
@@ -1466,11 +1425,6 @@ survivors.)
   `SwiftDataHelper.cleanupDuplicateBackupStatus`, and `TagService.deleteAllTags`
   whose comment claims a deletion-path use it does not have. Rule each as
   exempt or fix. `Development/Contract_Audit_2026_11.md` A.8.
-- [ ] **Stale comments repeat "unlink needs a row / iOS menu hidden"**:
-  doc comments on `unregisterCurrentDevice`, `otherDeviceReport`,
-  `OtherDeviceReport.mirrorOnly`, `shouldOfferOverride`,
-  `deviceUnregistrationRecord`, the `rowRetained` case, and the desktop
-  `LinkedDevicesView` mirror-only comment. `Development/Contract_Audit_2026_11.md` A.13.
 
 ### Code findings from the 2026-09-27 doc rewrites (unverified beyond a grep)
 
@@ -1480,10 +1434,6 @@ survivors.)
   onchain rows stay "unused" forever and the gap counter climbs. Verify what
   bark puts in movement destinations for receives. (Feeds the contact
   assignment mixups in Tier 1.)
-- [ ] **Address history dead surface**: `AddressGenerationStrategy.discovered`,
-  `AddressError.invalidAddressType`/`.addressNotFound`,
-  `PersistentAddress.hasBeenUsed`/`totalReceivedFormatted`,
-  `AddressService.getUnusedAddressCount`, `validateGapLimit`.
 - [ ] **Address history unlocalized strings**: `AddressHistoryView` section
   titles, gap-limit alert, `effectiveTypeDisplayName`,
   `AddressError.errorDescription`.
@@ -1617,7 +1567,7 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   `SendViewModel+FeeEstimation`, `SendViewModel+FeeCalculation`.
 - [ ] **`OnchainTransactionEntity` persistence is dead code**: the model
   (`Shared/Models/OnchainTransactionEntity.swift`) is not in the schema
-  (`SwiftDataHelper.swift:49` lists `PersistentTransaction` only), so
+  (`SwiftDataHelper.appSchemaModels` lists `PersistentTransaction` only), so
   `OnchainTransactionService.persistTransactions` / `loadPersistedTransactions`
   / `clearPersistedTransactions` throw into a `print` on every refresh and
   launch. Found 2026-10-14 while fixing the onchain reset (the reset no longer
@@ -1676,34 +1626,7 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   Options: make the preview host link the bindings dynamically, mark Bark as
   excluded from preview builds, or keep moving previewable views into ArkéUI
   (the paused extraction plan). Until then, verify Shared layouts on device.
-- [ ] **Mark every network-name log interpolation `privacy: .public`**
-  (DECIDED 2026-10-10): ~30 sites, found with `rg` for `networkConfig.name`
-  / `network.name` / `networkName` inside `logger.` calls; mechanical, no
-  other interpolation on those lines changes. Verify on a device export that
-  "Network config loaded" reads the name instead of `<private>`.
 
-- [ ] **Delete the dead fee-schedule arithmetic in ArkéUI** (DECIDED
-  2026-10-19 for Train 2's opening hygiene pass, not Train 1 — the package
-  compiles into every target and nothing here ships a behaviour).
-  `ArkeUI/Sources/ArkéUI/Models/FeeSchedule.swift`: `calculateFee` on all
-  five structures, the three `getPpm` copies on offboard / lightning-send
-  (the refresh one stays, `isFreeRefresh` calls it), `isFreeBoard`,
-  `isFreeLightningReceive`, `feeDescription(for:)`. Grep 2026-10-19: no
-  caller outside the file, no test in ArkeMobileTests or ArkeUI/Tests;
-  every live fee display already uses bark's `estimate*` FFI calls. Two of
-  the formulas are wrong against `lib/src/fees.rs` at `bark-0.7.1`: offboard
-  omits the destination script length and uses the chain fee rate where
-  bark uses the server's `offboard_feerate` (so it cannot be computed
-  client-side at all); board floors the ppm where bark rounds up. Keep the
-  data structs (`FeeScheduleView`, `ArkInfoModel`), `isFreeRefresh` and
-  `freeRefreshBlocks` (`VTXORefreshService`, `VTXOGraph`). No behaviour
-  change; `BuildProject` on Mobile is the whole check.
-- [ ] **`TransactionListModel` has no callers** (`Shared/Views/Activity/
-  TransactionListModel.swift`, 2026-10-14 grep: no `TransactionListModel(`
-  anywhere in Shared, ArkeMobile or ArkeDesktop). It is the old
-  unified-service-backed list model; the iOS list is a SwiftData `@Query`
-  and the desktop list has its own path. Delete it, or if the desktop list
-  turns out to want it, say so in the file header.
 - [ ] **ArkeGlassButton adoption sweep** (~45 `.glassProminent` + ~29
   `.glass` hand-styled sites across ~39 files; adopted in
   DeviceAssignmentSheets_iOS only; expect slight normalization to
@@ -1713,16 +1636,8 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   WalletImportedView.
 - [ ] **Previewable models extraction, Phase 3b** (paused; opportunistic).
   `Previewable_Models_Extraction_Plan.md`.
-- [ ] **`arke-qr-background` in `Shared/Media.xcassets` is referenced
-  nowhere** — delete the imageset. (The emptied `TransactionModel+OnchainAdapter`
-  file was deleted in 34b938a; that half closed 2026-10-09.)
 - [ ] **Revise use of Int / UInt32 etc. through the app, starting with the
   Bark bindings** (0.23 widened a few to UInt16).
-- [ ] **`PaymentInfoReceivedSheet` keeps its own BIP-21 parser**
-  (`BIP21URIHelper.parseBIP21URI` extension in the sheet file): strips
-  every `bitcoin:` occurrence and splits on the last `?`, while
-  `AddressValidator` uses the first. The amount trap is gone (shared
-  helper); replace the rest with `AddressValidator.parsePaymentRequest`.
 - [ ] **Memory profiler pass** to see if memory piles up over time.
 - [ ] **`Data samples/` → `Data_Samples/`** (folder names were out of scope
   for the 2026-09-27 filename standardization).
@@ -1770,14 +1685,6 @@ they are the infrastructure `Development/Release_Process.md` assumes.
   `.serialized` alone is not the fix — scratch-scoped keychain/defaults.
   Consequence: desktop regressions are undetectable. Fix before desktop
   parity work.
-- [ ] **`BIP21URIHelper.satoshis(fromBTCAmount:)` has no direct unit test**:
-  the helper carries the amount parsing for the BIP-21 parsers (fix
-  `7338733`). Indirect coverage exists — `AddressValidatorTests.swift:155-181`
-  runs `nan`, `inf`, `1e11`, `0x1p-3`, negative, nine fraction digits,
-  21M + 1 sat and `0.57` → 57,000,000 through `parsePaymentRequest`. The
-  nearby-payment sheet's own BIP-21 parser also calls the shared helper
-  (verified 2026-10-09, it is an `extension BIP21URIHelper`), so there is no
-  second trap site. Add the direct test when the helper is next touched.
 - [ ] **`SECURITY.md` and GitHub private vulnerability reporting**: the repo
   has mainnet users and no stated channel for a security report
   (`README.md:199-201` lists sync facts only); the next reviewer should not

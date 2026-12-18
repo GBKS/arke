@@ -10,6 +10,124 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-19
+Hygiene batch run unattended on 2026-12-19 (Christoph picked the batch; one commit per item, left unstaged for review). Fifteen Tier 3/4 closes; nothing seed-touching.
+- [x] **Mark every network-name log interpolation `privacy: .public`**
+  (DECIDED 2026-10-10): ~30 sites, found with `rg` for `networkConfig.name`
+  / `network.name` / `networkName` inside `logger.` calls; mechanical, no
+  other interpolation on those lines changes. Verify on a device export that
+  "Network config loaded" reads the name instead of `<private>`.
+  **Closed 2026-12-19**: 23 interpolations across eight files (`NetworkConfigPersistence`, `BarkWalletFFI` with its Transactions and Configuration extensions, `WalletManager`, `WalletManager+Wallet`, both `CreateWalletView`s) pass `privacy: .public`; a grep for an unannotated network-name interpolation inside a `logger.` call returns nothing. Mobile build green. Owed: the device-export look (`Network config loaded` reading the name), listed in the Next up block.
+- [x] **Delete the dead fee-schedule arithmetic in ArkéUI** (DECIDED
+  2026-10-19 for Train 2's opening hygiene pass, not Train 1 — the package
+  compiles into every target and nothing here ships a behaviour).
+  `ArkeUI/Sources/ArkéUI/Models/FeeSchedule.swift`: `calculateFee` on all
+  five structures, the three `getPpm` copies on offboard / lightning-send
+  (the refresh one stays, `isFreeRefresh` calls it), `isFreeBoard`,
+  `isFreeLightningReceive`, `feeDescription(for:)`. Grep 2026-10-19: no
+  caller outside the file, no test in ArkeMobileTests or ArkeUI/Tests;
+  every live fee display already uses bark's `estimate*` FFI calls. Two of
+  the formulas are wrong against `lib/src/fees.rs` at `bark-0.7.1`: offboard
+  omits the destination script length and uses the chain fee rate where
+  bark uses the server's `offboard_feerate` (so it cannot be computed
+  client-side at all); board floors the ppm where bark rounds up. Keep the
+  data structs (`FeeScheduleView`, `ArkInfoModel`), `isFreeRefresh` and
+  `freeRefreshBlocks` (`VTXORefreshService`, `VTXOGraph`). No behaviour
+  change; `BuildProject` on Mobile is the whole check.
+  **Closed 2026-12-19**: `calculateFee` on all five structures, the offboard and Lightning-send `getPpm`, `isFreeBoard`, `isFreeLightningReceive`, `feeDescription(for:)` and the `FeeOperation` enum deleted after a fresh grep (the only other `calculateFee` is BDK's, in `BDKFeeEstimator`). Structs, `RefreshFeeStructure.getPpm`, `isFreeRefresh` and `freeRefreshBlocks` kept. Mobile build green.
+- [x] **`TransactionListModel` has no callers** (`Shared/Views/Activity/
+  TransactionListModel.swift`, 2026-10-14 grep: no `TransactionListModel(`
+  anywhere in Shared, ArkeMobile or ArkeDesktop). It is the old
+  unified-service-backed list model; the iOS list is a SwiftData `@Query`
+  and the desktop list has its own path. Delete it, or if the desktop list
+  turns out to want it, say so in the file header.
+  **Closed 2026-12-19**: file deleted after a fresh grep (no `TransactionListModel(` anywhere; the remaining doc mentions are history). Mobile build green.
+- [x] **`arke-qr-background` in `Shared/Media.xcassets` is referenced
+  nowhere** — delete the imageset. (The emptied `TransactionModel+OnchainAdapter`
+  file was deleted in 34b938a; that half closed 2026-10-09.)
+  **Closed 2026-12-19**: imageset deleted after a grep of Swift sources, asset JSON and both catalogs found no reference; `Theme_System.md` updated.
+- [x] **Address history dead surface**: `AddressGenerationStrategy.discovered`,
+  `AddressError.invalidAddressType`/`.addressNotFound`,
+  `PersistentAddress.hasBeenUsed`/`totalReceivedFormatted`,
+  `AddressService.getUnusedAddressCount`, `validateGapLimit`.
+  **Closed 2026-12-19**: `AddressGenerationStrategy.discovered` (never written; a stored unknown raw value already falls back to `.auto`), `AddressError.invalidAddressType` / `.addressNotFound` with their `AddressHistoryView` handlers, `PersistentAddress.hasBeenUsed` / `totalReceivedFormatted`, `AddressService.getUnusedAddressCount` / `validateGapLimit` deleted; the private `getUnusedAddressCountSync` stays for the gap check. `ContactServiceError.addressNotFound` is a different type and stays. Mobile build green.
+- [x] **Stale comments repeat "unlink needs a row / iOS menu hidden"**:
+  doc comments on `unregisterCurrentDevice`, `otherDeviceReport`,
+  `OtherDeviceReport.mirrorOnly`, `shouldOfferOverride`,
+  `deviceUnregistrationRecord`, the `rowRetained` case, and the desktop
+  `LinkedDevicesView` mirror-only comment. `Development/Contract_Audit_2026_11.md` A.13.
+  **Closed 2026-12-19**: eight comments rewritten against `unlinkDevice` as it is (mirror entries first, a row-less id counts as success; the delete screen offers the unlink per blocker since 2026-11-16; the iOS Devices list unlinks mirror-only rows): the `unregisterCurrentDevice` and `otherDeviceReport` docs, the mirror-only loop comment, `OtherDeviceReport.unlinkable` / `mirrorOnly`, `shouldOfferOverride`, `deviceUnregistrationRecord`, `DeviceUnregistrationRecord.rowRetained`, and the desktop `LinkedDevicesView` comment (desktop still offers no unlink on mirror-only rows; the comment now says that is the parity batch, not a missing row). A.13 in the audit doc marked fixed.
+- [x] **X-Ray VTXO bar reads its inflect markup aloud** — `VTXOGraph`
+  `accessibilityText` builds the label with `String(localized:)` and a
+  `^[… days](inflect: true)` span, which `Text(String)` never inflects; the
+  simulator hierarchy showed the raw `^[1 days](inflect: true)` (seen
+  2026-10-21, signet import session). Use a plural-variation catalog key.
+  **Closed 2026-12-19**: `accessibility_vtxo_graph_bar %@ %lld` carries an English plural variation in the ArkéUI catalog (day / days), written by hand with Xcode's serialisation and intact after the build; the `defaultValue` lost its inflect markup. Simulator hierarchy not re-read yet (owed with the header, Next up).
+- [x] **X-Ray header says "1 VTXOs"** — `VTXOListView_iOS` and the Shared
+  `VTXOListView` interpolate `"\(vtxos.count) VTXOs • …"` unlocalized, so
+  no plural and no translation (seen 2026-10-21). One catalog key with a
+  plural variation, both copies.
+  **Closed 2026-12-19**: both copies call one key, `vtxo_list_header_summary %lld %@`, whose English plural variation (VTXO / VTXOs) was set through `StringCatalogEdit` after the build and survived a second build. de, ja and zh-Hant go through the next translation batch. Simulator look owed (Next up).
+- [x] **Hidden "Refresh now" pill stays in the accessibility tree** (seen
+  2026-12-12 in the step 2 simulator run): `BalanceRefreshTag` hides with
+  `opacity(0)` only, so VoiceOver can still land on "Refresh now" while the
+  card state is `.refused` or `.scheduled`. Add `accessibilityHidden` on
+  the same condition. `Features/Refresh_Pass_Retirement.md` §8.
+  **Closed 2026-12-19**: `.accessibilityHidden(!shouldShow)` beside the `opacity` in `BalanceRefreshTag`; §8 of the plan updated.
+- [x] **Struck-through failed/cancelled amounts are decided in three views**
+  (release review 2026-11-04): `isAmountStruckThrough` and the grey colour
+  rule are repeated in `TransactionListItem`, `TransactionSwipeCard` and
+  `TransactionDetailView_iOS`, and already diverge (only the card carries
+  the dark colour-scheme workaround). One property on `TransactionModel`.
+  **Closed 2026-12-19**: `TransactionModel.isAmountStruckThrough` in `TransactionModel+DisplayHelpers`; `TransactionListItem`, `TransactionSwipeCard` and `TransactionDetailView_iOS` read it (the card keeps its dark-scheme colour workaround, a colour rule, not the struck-through decision). `TransactionAmountStrikethroughTests` pins failed and cancelled against confirmed and pending, and the cancelled-exit precedence. Green.
+- [x] **Faucet error path leftovers** (range `/code-review` for build 29,
+  2026-12-18, three nits and two pre-existing): after a 429 the "Try
+  again in N minutes" line outlives the cooldown because
+  `showingFaucetAlert` outranks the cooldown branch and the message never
+  ticks (`ContactDetailView_iOS`); `cooldownDescription(seconds:)` can
+  never take its seconds branch and says "0 seconds" at the boundary;
+  `SignetFaucetErrorBody.data` typed as `RetryData?` drops the server
+  message when `data` is not an object; `FaucetError.errorDescription`
+  prefixes are English-only; a 2xx with an undecodable body reads as a
+  network error although the sats arrive (`decodeResponse`). Signet,
+  developer-facing. `SignetFaucetService`.
+  **Closed 2026-12-19**: `SignetFaucetErrorBody` decodes `data` leniently so a non-object keeps the message; `cooldownDescription` takes the seconds branch under a minute and never says zero; the English prefixes are `String(localized:defaultValue:)` keys; a 2xx with an undecodable body is `invalidResponse` with copy saying the coins may still arrive; `ContactDetailView_iOS` hides a rate-limited answer when the cooldown ends and re-renders its own countdown every 30 s (`TimelineView`). Three decision tests added; `SignetFaucetDecisionTests` and `SignetFaucetCooldownTests` green. Not driven on the simulator.
+- [x] **`PaymentInfoReceivedSheet` keeps its own BIP-21 parser**
+  (`BIP21URIHelper.parseBIP21URI` extension in the sheet file): strips
+  every `bitcoin:` occurrence and splits on the last `?`, while
+  `AddressValidator` uses the first. The amount trap is gone (shared
+  helper); replace the rest with `AddressValidator.parsePaymentRequest`.
+  **Closed 2026-12-19**: `ParsedBIP21URI.init(uri:)` reads `AddressValidator.parsePaymentRequest` (onchain destination, `ark` alternative, label, amount, message); the private `extension BIP21URIHelper` is gone. Mobile build green; not exercised between two phones.
+- [x] **`BIP21URIHelper.satoshis(fromBTCAmount:)` has no direct unit test**:
+  the helper carries the amount parsing for the BIP-21 parsers (fix
+  `7338733`). Indirect coverage exists — `AddressValidatorTests.swift:155-181`
+  runs `nan`, `inf`, `1e11`, `0x1p-3`, negative, nine fraction digits,
+  21M + 1 sat and `0.57` → 57,000,000 through `parsePaymentRequest`. The
+  nearby-payment sheet's own BIP-21 parser also calls the shared helper
+  (verified 2026-10-09, it is an `extension BIP21URIHelper`), so there is no
+  second trap site. Add the direct test when the helper is next touched.
+  **Closed 2026-12-19**: `BIP21URIHelperTests` in `Tests/Shared`, seven exact conversions and fourteen rejections, green.
+- [x] **BOLT-11 network prefix table is wrong**
+  (`LightningInvoiceParser.parseNetwork`): `lnbcrt` (regtest) matches the
+  `lnbc` check first and reads as mainnet; the parser tests `lnrt` for
+  regtest, which no invoice uses; signet's `lntbs` matches `lntb` and reads
+  as testnet; unknown prefixes default to mainnet. Check against wherever
+  Lightning network compatibility is enforced before changing — signet is
+  the daily network.
+  **Closed 2026-12-19**: `LightningInvoiceArke.Network` gained `signet` (`tbs`) and regtest's raw value is `bcrt`; `parseNetwork` matches the longest `ln` + HRP prefix first and throws `unknownNetwork` instead of defaulting to mainnet; `AddressValidator.parseLightningInvoiceRequest` maps signet to `.signet` and simnet to no network (refused everywhere, instead of masquerading as signet). Where compatibility is enforced, `PaymentDestination.isCompatible` already treats testnet, signet and regtest as one family, so a signet invoice on the signet config was never refused; the gain is the correct label and regtest no longer reading as mainnet. `LightningInvoiceParserTests`: nine prefix cases, three unknown prefixes, green. Ledger line (class 4).
+- [x] **VTXO kind strings: bark-ffi emits Debug names, the app matches
+  kebab-case** (device log 2026-11-20): `Vtxo.kind` is
+  `format!("{:?}", policy_type())`, so HTLC coins arrive as
+  `ServerHtlcRecv` / `ServerHtlcSend` (and `_v0` variants), while
+  `mapFFIKindToVTXOKind` and `VTXOModel+Bark` match `server-htlc-receive`
+  / `serverhtlcreceive` and fall back to `.pubkey` with a warning. Effect:
+  a pending Lightning-receive coin reads as a plain coin in the coin list.
+  Pre-existing, not from the 0.28.0 bump (same formatting at both tags).
+  Fix both sites together: match the Debug names (lowercased
+  `serverhtlcrecv`, `serverhtlcsend`, `serverhtlcrecv_v0`, …) and add a
+  test over bark's `VtxoPolicyKind` variant list.
+  **Closed 2026-12-19**: `VTXOKind(barkKind:)` in `VTXOModel+Bark` normalises the Debug name (case, hyphens, `_v0` suffix) and both sites call it; `.htlc` added to `VTXOKind` for bark-0.9.3's `Htlc` variant (display name "HTLC"); `VTXOKindBarkMappingTests` pins all thirteen Debug names read at `bark-0.9.3`, the app's raw values and the HTLC-receive case. Ledger line (class 4). Not seen on a device yet: a pending Lightning receive should now list as an HTLC coin in X-Ray.
+
 ## Moved from the open list 2026-12-18
 - [x] **Bindings v0.30.1 (bark 0.9.3) bump** (DECIDED 2026-12-18; Tier 3,
   no Swift API change): bark 0.9.3 is a hotpatch for the standalone

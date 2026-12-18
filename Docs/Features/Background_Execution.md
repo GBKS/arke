@@ -325,6 +325,38 @@ Mac push-launch trail is `log show --predicate 'eventMessage CONTAINS
 "pushLaunch.GBKS.Arke"'` plus `runningboardd` lines containing
 `LS launch GBKS.Arke`.
 
+**Writer audit 2026-12-19** (reading only; nothing executed, no crash feed
+re-pulled). The three writers the Tier 0 entry listed as unaudited, plus
+the heartbeat save the November contract audit flagged (A.12). The four
+assertion spans in the code today are `background-wallet-open`,
+`mailbox-push-refresh`, `app-runtime-build` and `device-registration`.
+
+| Writer | Store write | Reached from | Assertion | Verdict |
+|---|---|---|---|---|
+| `DeviceRegistrationService.unregisterCurrentDevice` | `delete` + `save()` of the own registry row | `WalletDataCleanupService` Step 1 of `deleteAllWalletData` only (two call sites, one a wrapper) | none anywhere in the deletion flow | not on a wake path; killable only if the user backgrounds the app mid-deletion, which the flow's CloudKit deletes and backup removal stretch to a window of seconds |
+| `TransactionService.refreshTransactionsAfterWrite` → `performRefreshTransactions` → `upsertTransactionsFromServerData` (two `save()` calls in `TransactionService+Upsert`) | every movement row | `WalletManager.performRefresh` Step 2b; `refreshAfterVTXOChange` (round, exit and refresh-service completions, the FFI's VTXO-change hook) | covered only when the pass runs under `mailbox-push-refresh` (`setupMailboxNotificationObserver` wraps `refresh()`); every foreground refresh and every `refreshAfterVTXOChange` runs bare | the foreground case is the "ordinary backgrounded app mid-commit" shape of five of the eleven kills |
+| `TransactionService.processSingleMovement` → the same upsert and saves | one movement row | `WalletNotificationService.handleMovementCreated` / `handleMovementUpdated`, fed by bark's event stream on the listener `Task` the service starts | never: the listener loop is its own task, so a movement event the sync inside a push wake emits is written after `refresh()` returns and the `mailbox-push-refresh` span has ended | CONFIRMED by reading as an unwrapped writer on a background wake path; the same handler then runs `refreshBalances()`, which is the crash-proven `updateArkBalanceFromResponse` save |
+| `DeviceRegistrationService.updateHeartbeat` | `save()` of the own row | `MainView_iOS` on appear and on foreground return, at most once per 24 h | none | foreground only, small, early in the return; low |
+
+PROPOSED remedies, by coverage per line changed. Tier 0 process applies:
+adversarial pass and a phone soak before any of it is recorded as done.
+
+1. Wrap `WalletNotificationService.handleNotification` in
+   `withBackgroundActivityAssertion("wallet-event")`: covers both movement
+   writers and the balance persist they trigger, on every path including
+   the push wake.
+2. Take an assertion inside `WalletManager.performRefresh` for the whole
+   pass (nested inside `mailbox-push-refresh` on a wake; balanced
+   `beginBackgroundTask` pairs nest), so a foreground refresh the user
+   walks away from is covered as well.
+3. Wrap `WalletDataCleanupService.deleteAllWalletData` as one span; it
+   protects the registry delete and the CloudKit row deletes alike.
+
+Not covered by any of these: CloudKit's own mirroring export commits (two
+of the kills), which only the launch deferral reduces. Launch contract rule
+25 names wake paths only; if remedy 1 is built, the event stream belongs in
+its list.
+
 ## Use cases → primitives
 
 ### Incoming Lightning payments (hardest: latency is seconds)

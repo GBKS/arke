@@ -193,3 +193,26 @@ cold-start and received-payment cases are owed a re-run on the device.
   variant by killing the app first. Log lines: `Notification tap routed:
   <route>` (delegate) and `Consuming notification route` (view).
 - Device: one real received payment tapped from the lock screen.
+
+## 10. Backlog entry relocated 2026-12-19 (verbatim)
+
+Moved from `Open_Follow_Ups.md` Tier 1 › Exits because it ran past the fifteen-line cap; the open file keeps a stub with the owed check. Nothing below is rewritten.
+
+- [ ] **Notification taps go nowhere, and a cold-start tap on the exit
+  check-in is dropped** (DECIDED 2026-11-23, Christoph: "Yes"; built,
+  reviewed and committed the same day): `AppDelegate_iOS.userNotificationCenter(_:didReceive:)`
+  only broadcast events, and on a cold launch `.exitCheckInReceived` ran
+  `userCheckedIn()` against a closed handle. Fix: `NotificationRoute` +
+  `NotificationTapRouter` (state, not a broadcast), consumed by
+  `WalletView_iOS` once `isInitialized`; six destinations,
+  `ActivityDestination.linkedDevices` added; fault-class pass F1–F7 fixed
+  (plan §7); simulator check passed before the review fixes (plan §8).
+  Device 2026-11-23: incoming-Lightning tap opened the claimed receive
+  (route line → `transaction(movement_478)`, hash matched the claim);
+  incoming Ark payment tap opened its detail (Christoph, same day).
+  Owed: one cold-start exit check-in tap on the phone (deferred 2026-11-23;
+  tapped 2026-12-16 but the export came from a later process, so still
+  owed; export before relaunching; the reminder itself was confirmed to
+  fire on the phone 2026-12-18). Log evidence:
+  `Notification tap routed:` (delegate), `Check-in before start` (cold start). Relay `payment_hash` for exact matching is
+  Christoph's, separate. `Features/Notification_Tap_Routing.md`.
