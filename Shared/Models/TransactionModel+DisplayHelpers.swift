@@ -9,7 +9,16 @@ import Foundation
 import ArkeUI
 
 extension TransactionModel {
-    
+
+    /// Failed and cancelled payments moved no money; their amount is struck
+    /// through so a red or negative number doesn't read as a withdrawal.
+    /// The one rule for the list row, the swipe card and the detail view,
+    /// which also colour a struck-through amount secondary before any
+    /// exit-progress check.
+    var isAmountStruckThrough: Bool {
+        transactionStatus == .failed || transactionStatus == .cancelled
+    }
+
     /// Returns a concise user-friendly display text for transaction lists
     /// - Parameter includeStatusPrefix: Whether to include status-aware prefixes (e.g., "Sending to" vs "To")
     /// - Returns: A formatted display string

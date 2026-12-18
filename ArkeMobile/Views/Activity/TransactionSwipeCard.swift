@@ -100,7 +100,7 @@ struct TransactionSwipeCard: View, Equatable {
                     Text(transaction.formattedDisplayAmount)
                         .font(.system(size: isEditingNote ? 26 : 40, weight: .bold, design: .rounded))
                         .foregroundColor(headerAmountColor)
-                        .strikethrough(isAmountStruckThrough, color: headerAmountColor)
+                        .strikethrough(transaction.isAmountStruckThrough, color: headerAmountColor)
                         // The header is always dark; resolve the adaptive
                         // secondary grey for a dark backdrop in light mode too
                         .environment(\.colorScheme, .dark)
@@ -227,14 +227,8 @@ struct TransactionSwipeCard: View, Equatable {
         return (color == .black || color == .primary) ? .white : color
     }
 
-    /// Failed and cancelled payments moved no money; their amount is struck
-    /// through so a red or negative number doesn't read as a withdrawal.
-    private var isAmountStruckThrough: Bool {
-        transaction.transactionStatus == .failed || transaction.transactionStatus == .cancelled
-    }
-
     private var amountColor: Color {
-        if isAmountStruckThrough {
+        if transaction.isAmountStruckThrough {
             return .arkeSecondary
         }
 

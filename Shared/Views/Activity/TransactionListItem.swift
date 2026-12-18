@@ -82,17 +82,11 @@ struct TransactionListItem: View {
         }
     }
     
-    /// Failed and cancelled payments moved no money; their amount is struck
-    /// through so a red or negative number doesn't read as a withdrawal.
-    private var isAmountStruckThrough: Bool {
-        transaction.transactionStatus == .failed || transaction.transactionStatus == .cancelled
-    }
-
     /// Returns the appropriate amount text color based on transaction status
     private var amountTextColor: Color {
         // Failed and cancelled are terminal and win over the exit-progress
         // check below, which would otherwise show a never-completing pending state.
-        if isAmountStruckThrough {
+        if transaction.isAmountStruckThrough {
             return .arkeSecondary
         }
 
@@ -206,7 +200,7 @@ struct TransactionListItem: View {
                         .font(.body)
                         .fontWeight(.medium)
                         .foregroundColor(amountTextColor)
-                        .strikethrough(isAmountStruckThrough, color: amountTextColor)
+                        .strikethrough(transaction.isAmountStruckThrough, color: amountTextColor)
                 }
             }
         }
