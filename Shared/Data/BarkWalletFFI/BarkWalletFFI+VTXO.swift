@@ -547,33 +547,14 @@ extension BarkWalletFFI {
     
     // MARK: - Type Mapping Helpers
     
-    /// Map FFI VTXO kind string to our VTXOKind enum
+    /// Map FFI VTXO kind string to our VTXOKind enum. The string is the Rust
+    /// `Debug` name of `VtxoPolicyKind`; see `VTXOKind.init(barkKind:)`.
     private func mapFFIKindToVTXOKind(_ kindString: String) -> VTXOKind {
-        // FFI kinds from Rust (`VtxoPolicyKind` Display): "pubkey",
-        // "server-htlc-send", "server-htlc-receive", "server-owned",
-        // "checkpoint", "expiry", "hark-leaf", "hark-forfeit".
-        
-        switch kindString.lowercased() {
-        case "pubkey":
-            return .pubkey
-        case "checkpoint":
-            return .checkpoint
-        case "server-htlc-send", "serverhtlcsend":
-            return .serverHTLCSend
-        case "server-htlc-receive", "serverhtlcreceive":
-            return .serverHTLCRecv
-        case "server-owned":
-            return .serverOwned
-        case "expiry":
-            return .expiry
-        case "hark-leaf":
-            return .harkLeaf
-        case "hark-forfeit":
-            return .harkForfeit
-        default:
-            Self.logger.warning("Unknown VTXO kind: '\(kindString)', defaulting to pubkey")
+        guard let kind = VTXOKind(barkKind: kindString) else {
+            Self.logger.warning("Unknown VTXO kind: '\(kindString, privacy: .public)', defaulting to pubkey")
             return .pubkey
         }
+        return kind
     }
     
     /// Map bark's VtxoState onto our VTXOState enum

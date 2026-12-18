@@ -120,8 +120,11 @@ public extension VTXOState {
     }
 }
 
-/// Mirrors bark's `VtxoPolicyKind`. Raw values must match its `Display`
-/// output exactly, since the FFI passes the kind through as a string.
+/// Mirrors bark's `VtxoPolicyKind` (bark-0.9.3, `lib/src/vtxo/policy/mod.rs`).
+/// Raw values are the app's own stable names; the string bark-ffi hands over
+/// is the Rust `Debug` name (`ServerHtlcRecv`, `HarkLeaf_v0`), mapped at the
+/// app boundary by `VTXOKind.init(barkKind:)` in Shared. `_v0` variants fold
+/// into their current kind.
 public enum VTXOKind: String, Codable, CaseIterable, Sendable {
     /// Standard VTXO output protected with a public key.
     case pubkey = "pubkey"
@@ -129,6 +132,8 @@ public enum VTXOKind: String, Codable, CaseIterable, Sendable {
     case serverHTLCSend = "server-htlc-send"
     /// A VTXO that represents an HTLC with the Ark server to receive money.
     case serverHTLCRecv = "server-htlc-receive"
+    /// A VTXO that represents an HTLC between two users.
+    case htlc = "htlc"
     /// Simple VTXO owned by the server key.
     case serverOwned = "server-owned"
     /// A public policy that grants bitcoin back to the server after expiry.
@@ -151,6 +156,8 @@ public extension VTXOKind {
             return "Server HTLC Send"
         case .serverHTLCRecv:
             return "Server HTLC Receive"
+        case .htlc:
+            return "HTLC"
         case .serverOwned:
             return "Server Owned"
         case .checkpoint:
