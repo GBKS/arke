@@ -25,7 +25,7 @@ struct PaymentInfoReceivedSheet: View {
     
     // Parse BIP-21 URI to extract address and label
     private var parsedURI: ParsedBIP21URI {
-        BIP21URIHelper.parseBIP21URI(receivedInfo.bip21URI)
+        ParsedBIP21URI(uri: receivedInfo.bip21URI)
     }
     
     // Check if this address already exists in contacts.
@@ -358,54 +358,25 @@ struct PaymentInfoReceivedSheet: View {
 
 // MARK: - Helper for BIP-21 URI Parsing
 
+/// What the nearby-payment sheet shows from the received URI, read off the
+/// shared parser so the sheet and the send flow agree on what a BIP-21 URI
+/// means (this file used to carry its own parser, which split on `?`
+/// differently and accepted any `bitcoin:` substring). `address` is the
+/// onchain destination, empty when the URI carries only alternatives or
+/// did not parse.
 struct ParsedBIP21URI {
     let address: String
     let arkAddress: String?
     let label: String?
     let amount: Int?
     let message: String?
-}
 
-extension BIP21URIHelper {
-    static func parseBIP21URI(_ uri: String) -> ParsedBIP21URI {
-        // Strip the bitcoin: scheme if present
-        let cleanedURI = uri.replacingOccurrences(of: "bitcoin:", with: "")
-        
-        // Split address from parameters
-        let components = cleanedURI.components(separatedBy: "?")
-        let address = components.first ?? uri
-        
-        var arkAddress: String?
-        var label: String?
-        var amount: Int?
-        var message: String?
-        
-        // Parse query parameters if present
-        if components.count > 1, let queryString = components.last {
-            let params = queryString.components(separatedBy: "&")
-            for param in params {
-                let keyValue = param.components(separatedBy: "=")
-                guard keyValue.count == 2 else { continue }
-                
-                let key = keyValue[0]
-                let value = keyValue[1].removingPercentEncoding ?? keyValue[1]
-                
-                switch key {
-                case "ark":
-                    arkAddress = value
-                case "label":
-                    label = value
-                case "amount":
-                    // BIP-21 amount is in BTC, convert to sats
-                    amount = satoshis(fromBTCAmount: value)
-                case "message":
-                    message = value
-                default:
-                    break
-                }
-            }
-        }
-        
-        return ParsedBIP21URI(address: address, arkAddress: arkAddress, label: label, amount: amount, message: message)
+    init(uri: String) {
+        let request = AddressValidator.parsePaymentRequest(uri)
+        address = request?.firstDestination(for: .bitcoin)?.address ?? ""
+        arkAddress = request?.firstDestination(for: .ark)?.address
+        label = request?.label
+        amount = request?.amount
+        message = request?.message
     }
 }
