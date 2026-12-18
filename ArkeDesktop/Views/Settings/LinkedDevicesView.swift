@@ -72,8 +72,10 @@ struct LinkedDevicesView: View {
                     }
 
                     // Devices the fast mirror knows about but this device's
-                    // registry copy does not. No unlink action: there is no row
-                    // to unlink — see UnsyncedDeviceRow.
+                    // registry copy does not. No unlink action on desktop yet
+                    // (parity batch); `unlinkDevice` clears the mirror entries
+                    // first and treats a row-less ID as success, and the iOS
+                    // list offers it — see UnsyncedDeviceRow.
                     if let mirrorOnly = otherDeviceReport?.mirrorOnly, !mirrorOnly.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text(String(localized: "settings_unsynced_devices",

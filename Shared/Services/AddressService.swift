@@ -220,19 +220,6 @@ class AddressService {
         return (try? modelContext.fetch(descriptor)) ?? []
     }
     
-    /// Get unused address count (for gap limit monitoring)
-    func getUnusedAddressCount(type: AddressType) async -> Int {
-        return getUnusedAddressCountSync(type: type)
-    }
-    
-    /// Validate we haven't exceeded gap limit
-    func validateGapLimit() async throws {
-        let unusedCount = getUnusedAddressCountSync(type: .onchain)
-        if unusedCount >= Self.maxUnusedOnchainAddresses {
-            throw AddressError.gapLimitExceeded(unusedCount: unusedCount)
-        }
-    }
-    
     /// Get address object by string (for transaction linking)
     /// - Parameter address: The address string to look up
     /// - Returns: The PersistentAddress if found, nil otherwise

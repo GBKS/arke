@@ -97,14 +97,4 @@ final class PersistentAddress {
     var strategy: AddressGenerationStrategy {
         return AddressGenerationStrategy(rawValue: generatedBy) ?? .auto
     }
-    
-    /// Whether this address has been used to receive funds
-    var hasBeenUsed: Bool {
-        return isUsed
-    }
-    
-    /// Formatted total received amount
-    var totalReceivedFormatted: String {
-        return BitcoinFormatter.shared.formatAmount(totalReceivedSats)
-    }
 }

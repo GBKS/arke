@@ -11,13 +11,11 @@ import Foundation
 enum AddressGenerationStrategy: String, Codable {
     case auto = "auto"  // System-generated automatically
     case userRequested = "user_request"  // User explicitly requested new address
-    case discovered = "discovered"  // Discovered during wallet sync/restore
-    
+
     var displayName: String {
         switch self {
         case .auto: return "Auto-generated"
         case .userRequested: return "User Requested"
-        case .discovered: return "Discovered"
         }
     }
 }

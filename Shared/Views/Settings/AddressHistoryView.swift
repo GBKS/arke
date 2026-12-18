@@ -200,12 +200,6 @@ struct AddressHistoryView: View {
         case .duplicateAddress:
             errorMessage = "This address already exists in your wallet."
             showError = true
-        case .addressNotFound:
-            errorMessage = "Address not found."
-            showError = true
-        case .invalidAddressType:
-            errorMessage = "Invalid address type."
-            showError = true
         }
     }
 }

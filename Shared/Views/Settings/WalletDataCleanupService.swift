@@ -134,8 +134,8 @@ class WalletDataCleanupService {
     /// mirror — the half with no remedy — is cleared before
     /// anything can fail inside `unregisterCurrentDevice`, and a retained row
     /// is a named blocker that ages out after 30 days and that the other
-    /// devices can unlink (desktop today; the iOS row menu returns with the
-    /// Tier 1 "forget this device" item). Aborting would make the wallet
+    /// devices can unlink from their Devices list or the delete screen.
+    /// Aborting would make the wallet
     /// undeletable from a device whose save keeps failing, and would not
     /// help the other devices either.
     nonisolated static func deviceUnregistrationRecord(
@@ -237,7 +237,7 @@ class WalletDataCleanupService {
     ///
     /// Only when EVERY blocker is *doubtful*, meaning there is no other way
     /// out for any of them: a mirror-only blocker older than the settle
-    /// window (no registry row, so `unlinkDevice` throws `deviceNotFound`),
+    /// window (no registry row, so no name or heartbeat to recognise it by),
     /// a blocker whose registry row is stale and is only still blocking
     /// because the mirror corroborates it, or a registry that couldn't be
     /// read at all (with, at most, doubtful mirror evidence).
@@ -1032,7 +1032,7 @@ nonisolated enum DeviceUnregistrationRecord: Codable, Equatable, Sendable {
     /// Mirror entry and registry row both gone (or never there)
     case complete
     /// Mirror cleared; the CloudKit row could not be deleted. Named blocker
-    /// that ages out after 30 days and can be unlinked (desktop today).
+    /// that ages out after 30 days and that another device can unlink.
     case rowRetained(String)
     /// `unregisterCurrentDevice` threw before it could clear anything (the
     /// device ID was unreadable). A mirror ghost may remain.

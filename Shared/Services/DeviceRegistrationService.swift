@@ -547,11 +547,11 @@ class DeviceRegistrationService {
     /// Unregisters the current device from the device registry.
     ///
     /// Order is the contract (rule 24): the KVS mirror is cleared **first**,
-    /// before anything that can fail, because a mirror entry is the one thing
-    /// nobody can remove afterwards — `unlinkDevice` needs a row, and the
-    /// deletion decision reads the mirror, so a surviving entry blocks every
-    /// *remaining* device's full wipe for the settle window and then needs
-    /// the override. The 2026-09-24 fix made the clear unconditional but left
+    /// before anything that can fail, because the deletion decision reads the
+    /// mirror: a surviving entry blocks every *remaining* device's full wipe
+    /// until someone unlinks it from their Devices list or the delete screen
+    /// (`unlinkDevice` clears mirror entries without a row), or, after the
+    /// settle window, takes the override. The 2026-09-24 fix made the clear unconditional but left
     /// three exits ahead of it (nil context, unreadable device ID, failed
     /// save); the save failure was reachable and the cleanup service swallowed
     /// it (`Features/Wallet_Deletion_Ghost_Hardening.md` §2.2).
@@ -873,8 +873,11 @@ class DeviceRegistrationService {
     /// out would drop live devices. A mirror-only entry therefore blocks the full
     /// wipe indefinitely — the conservative direction. Unlike the boolean it
     /// replaces, this report says *which* devices block and whether each one has
-    /// a registry row, because a mirror-only entry has no remedy in the delete
-    /// flow today: `unlinkDevice` needs a row to delete.
+    /// a registry row (a name and a heartbeat) or only a mirror entry.
+    /// `unlinkDevice` clears either kind — mirror entries first, a row-less ID
+    /// counts as success — and the delete screen offers that unlink per
+    /// blocker (Device_Linking.md §4.4); the override stays for entries nobody
+    /// can name.
     ///
     /// - Parameter walletHash: the wallet to scope the question to. `nil` or empty
     ///   means the account wallet is unknown (KVS detached after an iCloud
@@ -1091,8 +1094,8 @@ class DeviceRegistrationService {
         for deviceId in mirrorIds.subtracting(claimed).sorted() {
             // No active registry row for this wallet: either the CloudKit import
             // hasn't landed (seconds to never, offline) or it never will, because
-            // the row was deleted without its mirror entry. `unlinkDevice` cannot
-            // clear these — there is no row to delete.
+            // the row was deleted without its mirror entry. `unlinkDevice`
+            // clears these too: mirror entries first, a row-less ID is success.
             // A row that knows the name wins; otherwise the entry's own
             // identity (written since 2026-11-14) draws the row
             let rowName = namesByDeviceId[deviceId].flatMap { $0.isEmpty ? nil : $0 }
@@ -1875,11 +1878,12 @@ nonisolated struct OtherDeviceReport: Equatable, Sendable {
     /// Whether anything at all blocks treating this as the last device.
     var hasOthers: Bool { !others.isEmpty }
 
-    /// Blockers with an active registry row — the ones `unlinkDevice` can clear.
+    /// Blockers with an active registry row — a name and a heartbeat.
     var unlinkable: [OtherWalletDevice] { others.filter { $0.source == .registry } }
 
-    /// Blockers that exist only in the mirror. These have no remedy in today's
-    /// delete flow and are why the informed override is load-bearing.
+    /// Blockers that exist only in the mirror. `unlinkDevice` clears these as
+    /// well (mirror entries first, a row-less ID counts as success); the
+    /// informed override remains for entries nobody can name.
     var mirrorOnly: [OtherWalletDevice] { others.filter { $0.source == .kvsOnly } }
 }
 

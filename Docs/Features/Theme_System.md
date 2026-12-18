@@ -52,4 +52,4 @@ All theme imagesets live in `Shared/Media.xcassets`, which both app targets own 
 
 - Per-theme colour palettes (deferred by design).
 - Visual pass of the picker on macOS.
-- `arke-qr-background` in `Media.xcassets` is referenced nowhere; delete if there are no plans for it.
+- `arke-qr-background` in `Media.xcassets` was referenced nowhere; deleted 2026-12-19.

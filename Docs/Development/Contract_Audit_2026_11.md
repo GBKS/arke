@@ -143,7 +143,7 @@ These are the items that may be more than doc drift. Tiering is Christoph's.
     comment, and the desktop `LinkedDevicesView` mirror-only comment. ✔✔
     Two more: the `deviceUnregistrationRecord` doc comment and the
     `rowRetained` case doc in `WalletDataCleanupService`, both "desktop
-    today".
+    today". Fixed 2026-12-19 (Tier 4 close, Done log).
 
 ## B. Launch_Sequence_Contract: doc corrections
 
