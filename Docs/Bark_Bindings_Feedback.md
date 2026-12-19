@@ -717,6 +717,25 @@ debug export, is told the server is unreachable when it is not.
 with the key check) or drop the line and leave connectivity to the
 daemon's own check process, which already logs its result.
 
+### 2.14 The BDK database is created world-readable, then warned about on its first open
+
+Read 2026-12-19 at bark-0.9.3. `SqliteClient::open`
+(`bark/src/persist/sqlite/mod.rs`) calls `fs_perms::warn_if_loose(&path,
+0o600)` and its comment says new wallets are hardened at creation. On an
+iPhone the first open after a wallet import logged
+`bark_common::fs_perms: …/bark-data-ffi/bdk/db.sqlite is accessible by
+other users (mode 644); run chmod 600 …` at warn level, so the onchain
+database under `bdk/` is created with the process umask and checked
+before anything hardens it. Arké tightens every file in the data
+directory after each successful open, which is why later opens are
+quiet, but the first open of every new wallet produces one more
+error-level line in a user's debug export, and the advice to run `chmod`
+means nothing on a phone.
+
+**Ask:** create the BDK database with `create_new_owner_only` (or
+`harden` it right after creation) the way the wallet database is, so
+`warn_if_loose` has nothing to say on a fresh wallet.
+
 ## Priority 3 — ergonomics and polish
 
 **Server info**

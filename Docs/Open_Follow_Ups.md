@@ -231,7 +231,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   archives are the other sources (`Features/Launch_Init_Deferral.md` §13.1).
 
 
-
 ## Tier 1 — What users hit every day
 
 ### Send and fees
@@ -891,7 +890,6 @@ log).
 - [ ] **Toggle icons blink again; no-contacts icon should be white and more
   distinct; animated highlight when parsing the clipboard** (the cropped
   character videos moved to Parked → Themes video sizing 2026-10-09).
-- [ ] **Input field type detection – test thoroughly**.
 - [ ] **Send-metadata tidy-ups**: `SendNoteEditorSheet.maxCharacters = 500`
   declared but never enforced while `PersistentTransaction.notes` says 1000 —
   pick one and enforce it; dead `SendMetadataSection.iconView(systemName:isFilled:)`,
@@ -905,11 +903,6 @@ log).
   stores nil, and every write clears `isSendingMax`; a leading "0" typed after
   Max flips validation mid-entry. PLAUSIBLE, partly by design, code-review
   2026-10-21: decide whether zero clears the amount like the fiat path.
-- [ ] **Empty wallet never shows the over-budget signal** —
-  `SendAmountInput.exceedsBalance` is false whenever `maxSpendableAmount ==
-  0` and overrides the component's own check, so 5,000 sats typed into a
-  zero-balance wallet stays grey. CONFIRMED by reading, code-review
-  2026-10-21; distinguish "balance unknown" from "balance zero".
 
 ### Receive
 
@@ -985,12 +978,6 @@ log).
   Activity rule hides once its status settles, or a row bark later
   replaced. Capture `data/sessions/screenshots/2026-12-18/204347-tool.png`.
   Start by logging which movement ids each publish renders.
-- [ ] **A skipped refresh still ends the loading skeleton** —
-  `WalletManager.performRefresh` sets `hasLoadedOnce` in a `defer` placed
-  above the "database not open yet" and read-only skips, so a mailbox push
-  during launch flips Activity to its empty state before the first real
-  sync. CONFIRMED by reading, code-review 2026-10-21; set it after a
-  completed pass.
 
 ### Balance, board / offboard
 
@@ -1009,13 +996,6 @@ log).
   `ArkInfoModel`. Map both and refuse client-side with the limit shown,
   together with the `maxVtxoAmount` item above.
   `Bark_Bindings_Unadopted_API.md` "New in v0.30.0".
-- [ ] **VoiceOver hears nothing about the running launch load** (filed
-  2026-10-13 from the load-wave item): the activity screen's balance
-  element has a label and value but no "updating" state while
-  `isRefreshingWithData` is true. One string appended to
-  `balanceAccessibilityValue` in `ActivityView_iOS.swift`; read the flag
-  directly, the 1 s arming guard is a flash guard and does not apply to a
-  value read on focus.
 - [ ] **Onboard modal**: add fee info; success message with duration; test
   the error state. **Offboard modal**: add fee info; add data to success
   (claim required?); test the error state. **Boarding**: calculate and
@@ -1066,10 +1046,6 @@ log).
   running.
 
   Tier 0 divergence cluster.
-- [ ] **`RefreshModalView` lacks the `isInitialized` reload hook** (contract
-  rule 7b): it owns a `BalanceRefreshStatusViewModel` and loads once in
-  `.task`, so opened before the wallet handle is set it stays empty. Low
-  exposure, user-opened modal. `Development/Contract_Audit_2026_11.md` A.9.
 
 ### Exits
 
@@ -1083,15 +1059,6 @@ log).
   `ExitStatusDetailView_iOS.loadLinkedTransactions` finds no wallet record
   once a confirmed `ExitTxStatus` drops its CPFP child (assumed, not
   traced). Evidence: `Features/Exit_Cost_Estimate.md` §6, 2026-12-16 block.
-- [ ] **Demotion keeps the exit check-in reminders**: `makeSecondary` (the
-  `isReadOnlyMode = true` path in `WalletManager+Wallet`) cancels the VTXO
-  refresh reminder only; `ExitProgressionNotifications.cancelAllCheckInReminders`
-  runs from deletion alone, so a demoted phone still shows "Forced Move
-  Check-In" for an exit it can no longer drive. Since 2026-11-23 the tap
-  lands on Activity instead of an error (`Features/Notification_Tap_Routing.md`
-  §7 F3-A); the reminders themselves should be cancelled at demotion.
-  Found by the fault-class pass 2026-11-23.
-
 - [ ] **Adopt `cancelExit` from bindings v0.18.0**: the escape hatch for
   fee-blocked exits. Prerequisites: Live Activity `ExitState` lacks terminal
   `canceled`/`vtxoAlreadySpent`; verify the date-freeze workaround covers
@@ -1324,17 +1291,6 @@ survivors.)
   working onchain/bark dedupe of the same receive. Candidates: report the
   hyper line in `Bark_Bindings_Feedback.md` if it recurs in field exports;
   drop the dedupe warning to debug level.
-- [ ] **Fee-rate cache survives a network-config switch** (filed
-  2026-10-19 from the mainnet-ceiling adversarial pass, F4):
-  `feeRateService` is created once in `WalletManager` and never reset, and
-  `currentRates(maxAge:)` serves the cache for up to 300 s, so after a
-  switch the other network's rates (bounded by *its* cap) can be served
-  for up to five minutes — a signet exit override could briefly see up to
-  10,000 sat/vB, mainnet can only be tightened (≤ 50). Not a crash. Fix:
-  clear `feeRates` / `lastUpdated` in the config-update path (or key the
-  cache by Esplora URL). The within-fetch half (URL read before the
-  request, cap after) was fixed the same day. Not executed: whether any
-  fee fetch can run before the pre-open network reconcile (no caller found).
 - [ ] **`TaskDeduplicationManager.cancel`/`cancelAll` have never worked**:
   both cast to `Task<Any, Error>` / `Task<Any, Never>` and `Task` is
   invariant, so `cancel(key:)` is a no-op and `cancelAll()` clears the
@@ -1450,9 +1406,6 @@ survivors.)
   onchain rows stay "unused" forever and the gap counter climbs. Verify what
   bark puts in movement destinations for receives. (Feeds the contact
   assignment mixups in Tier 1.)
-- [ ] **Address history unlocalized strings**: `AddressHistoryView` section
-  titles, gap-limit alert, `effectiveTypeDisplayName`,
-  `AddressError.errorDescription`.
 - [ ] `generateNewAddress` checks duplicates *after* calling bark (a duplicate
   still consumes a revealed index); `AddressService.loadAddresses()` dumps a
   call-stack trace in DEBUG on every call; no unit tests cover
@@ -1581,15 +1534,6 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   never removed and an identifier can be reused by a later view model.
   Replace with stored properties on `SendViewModel`.
   `SendViewModel+FeeEstimation`, `SendViewModel+FeeCalculation`.
-- [ ] **`OnchainTransactionEntity` persistence is dead code**: the model
-  (`Shared/Models/OnchainTransactionEntity.swift`) is not in the schema
-  (`SwiftDataHelper.appSchemaModels` lists `PersistentTransaction` only), so
-  `OnchainTransactionService.persistTransactions` / `loadPersistedTransactions`
-  / `clearPersistedTransactions` throw into a `print` on every refresh and
-  launch. Found 2026-10-14 while fixing the onchain reset (the reset no longer
-  calls the clear). Delete the three methods and the model, or register the
-  model if the cache across launches is wanted.
-
 - [ ] **Field cold launches run 10–20 s, one at 74 s** (mainnet user journal
   2026-10-04..09). Long pole answered 2026-10-12 on Christoph's phone: about
   25 of 27.7 s are Esplora/BDK syncs run twice per launch; the call→execute
@@ -1660,16 +1604,6 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
 
 ### Tooling, CI and process
 
-- [ ] **bark's "VTXO … is uneconomical to exit, should be refreshed" is
-  logged at error level per dust coin per selection** (device log
-  2026-11-20): 1001 of the export's 1011 error entries on a wallet with 37
-  dust coins, which buries real errors in the X-Ray export summary. Same
-  shape 2026-12-19 on Christoph's mainnet phone: 513 of 568 error entries
-  were bark's `warn!` "must be refreshed: expiry … at tip …" for 13 expired
-  coins (derived: the balance's needs-refresh figure was 31 sats, so dust),
-  re-logged on every balance read. Options: downgrade lines from
-  `bark::vtxo::selection` matching either text in the logger bridge, or ask
-  Second to log them at debug. Tooling only.
 Moved out of Tier 1 "Release readiness" 2026-10-09: no user hits these;
 they are the infrastructure `Development/Release_Process.md` assumes.
 
@@ -1716,13 +1650,6 @@ they are the infrastructure `Development/Release_Process.md` assumes.
 
 ### Backup slot binding (`Features/Backup_Restore.md` §2.7–§2.9)
 
-- [ ] **bark's `fs_perms` error fires once per backup-file import** (phone
-  export 2026-12-19): the open after `restoreFromUserBackup` found
-  `bdk/db.sqlite` at mode 644 and logged the `chmod 600` advice at error
-  level; `secureWalletFilePermissions` runs only after a successful open,
-  so bark's check always sees the copied file first. Harmless in the iOS
-  sandbox. Fix: tighten the restored tree right after the copy, before the
-  open, on both restore paths in `WalletBackupService`.
 - [ ] **Hash sidecar, divergence surfacing and the rest of the slot plan**
   (deferred by ruling 2026-12-10, not rejected): identity binding of the
   slot to the wallet hash, the semantic axes and a divergence notice, the

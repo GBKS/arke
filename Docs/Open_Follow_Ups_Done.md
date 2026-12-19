@@ -10,6 +10,91 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-19 (afternoon batch)
+Second unattended batch of the day (Christoph: "continue as you recommend"); one commit per item, left unstaged for review. Eleven Tier 3/4 closes, one of them a test-only item; nothing seed-touching; no device or simulator look.
+- [x] **A skipped refresh still ends the loading skeleton** —
+  `WalletManager.performRefresh` sets `hasLoadedOnce` in a `defer` placed
+  above the "database not open yet" and read-only skips, so a mailbox push
+  during launch flips Activity to its empty state before the first real
+  sync. CONFIRMED by reading, code-review 2026-10-21; set it after a
+  completed pass.
+  **Closed 2026-12-19**: `performRefreshSteps` sets `hasLoadedOnce` after the read-only re-read and, for the full pass, in a `defer` placed after the two skips (no wallet, database not open). A mailbox push during launch no longer ends the skeleton. Self-reviewed by tracing the three exit paths; build and full suite green, no simulator look.
+- [x] **Empty wallet never shows the over-budget signal** —
+  `SendAmountInput.exceedsBalance` is false whenever `maxSpendableAmount ==
+  0` and overrides the component's own check, so 5,000 sats typed into a
+  zero-balance wallet stays grey. CONFIRMED by reading, code-review
+  2026-10-21; distinguish "balance unknown" from "balance zero".
+  **Closed 2026-12-19**: `SendAmountInput.exceedsBalance(sats:maxSpendable:balanceKnown:)` flags against any known balance, zero included; `SendViewModel.isSpendableBalanceKnown` tells a read figure from the stand-in zero (nil total or nil source balance). The raw-sats desktop flows keep the old rule. `SendOverBudgetTests` pins the three decisions.
+- [x] **`OnchainTransactionEntity` persistence is dead code**: the model
+  (`Shared/Models/OnchainTransactionEntity.swift`) is not in the schema
+  (`SwiftDataHelper.appSchemaModels` lists `PersistentTransaction` only), so
+  `OnchainTransactionService.persistTransactions` / `loadPersistedTransactions`
+  / `clearPersistedTransactions` throw into a `print` on every refresh and
+  launch. Found 2026-10-14 while fixing the onchain reset (the reset no longer
+  calls the clear). Delete the three methods and the model, or register the
+  model if the cache across launches is wanted.
+  **Closed 2026-12-19**: the model file, the three persistence methods, `setModelContext` and its two callers in `WalletManager` deleted; the entity timestamp test suite went with it. The list stays in-memory with its 30 s cache; `resetTransactions` doc updated.
+- [x] **Address history unlocalized strings**: `AddressHistoryView` section
+  titles, gap-limit alert, `effectiveTypeDisplayName`,
+  `AddressError.errorDescription`.
+  **Closed 2026-12-19**: the two section titles and hints, the gap-limit and duplicate messages, the generic failure and "Unknown error" in `AddressHistoryView`, and both `AddressError` descriptions use `defaultValue:` keys. `AddressGenerationStrategy.displayName` only feeds a debug print and stays. Catalog extracted by the build; translations owed through the scripts.
+- [x] **bark's "VTXO … is uneconomical to exit, should be refreshed" is
+  logged at error level per dust coin per selection** (device log
+  2026-11-20): 1001 of the export's 1011 error entries on a wallet with 37
+  dust coins, which buries real errors in the X-Ray export summary. Same
+  shape 2026-12-19 on Christoph's mainnet phone: 513 of 568 error entries
+  were bark's `warn!` "must be refreshed: expiry … at tip …" for 13 expired
+  coins (derived: the balance's needs-refresh figure was 31 sats, so dust),
+  re-logged on every balance read. Options: downgrade lines from
+  `bark::vtxo::selection` matching either text in the logger bridge, or ask
+  Second to log them at debug. Tooling only.
+  **Closed 2026-12-19**: the Rust side maps bark's `warn!` to error and cannot be filtered per target from Swift, so `DebugLogExporter.exportLevel` files `bark::vtxo::selection` lines containing "must be refreshed" or "should be refreshed" under DEBUG in the export and its header count; other errors from that target and the same words from app categories keep their level. `DebugLogExporterTests`. The lines still reach Console; only the export changed.
+- [x] **bark's `fs_perms` warning fires once per wallet create or import**
+  (phone export 2026-12-19; premise corrected the same day): `SqliteClient::open`
+  at bark-0.9.3 (`persist/sqlite/mod.rs`) warns when the file is looser than
+  0600 and says new wallets are hardened at creation, but the BDK database
+  under `bdk/db.sqlite` arrived at 644 on the import's first open. Our
+  `secureWalletFilePermissions` runs after that open, so later opens are
+  quiet. Harmless in the iOS sandbox; nothing app-side runs before bark
+  creates the file. Upstream note filed in `Bark_Bindings_Feedback.md` 2.7.
+  **Closed 2026-12-19** as not fixable app-side: bark creates the BDK database and warns in the same open; filed upstream as `Bark_Bindings_Feedback.md` 2.14. Premise correction (restore copy, not creation) in the ledger.
+- [x] **Demotion keeps the exit check-in reminders**: `makeSecondary` (the
+  `isReadOnlyMode = true` path in `WalletManager+Wallet`) cancels the VTXO
+  refresh reminder only; `ExitProgressionNotifications.cancelAllCheckInReminders`
+  runs from deletion alone, so a demoted phone still shows "Forced Move
+  Check-In" for an exit it can no longer drive. Since 2026-11-23 the tap
+  lands on Activity instead of an error (`Features/Notification_Tap_Routing.md`
+  §7 F3-A); the reminders themselves should be cancelled at demotion.
+  Found by the fault-class pass 2026-11-23.
+  **Closed 2026-12-19**: `resetManagerStateForMigration` cancels the check-in reminders beside the refresh reminder, on iOS. No simulator look; the cancel call is the one deletion already uses.
+- [x] **`RefreshModalView` lacks the `isInitialized` reload hook** (contract
+  rule 7b): it owns a `BalanceRefreshStatusViewModel` and loads once in
+  `.task`, so opened before the wallet handle is set it stays empty. Low
+  exposure, user-opened modal. `Development/Contract_Audit_2026_11.md` A.9.
+  **Closed 2026-12-19**: `.onChange(of: manager.isInitialized)` reloads the view model once the handle is set, mirroring the two refresh-status containers.
+- [x] **Fee-rate cache survives a network-config switch** (filed
+  2026-10-19 from the mainnet-ceiling adversarial pass, F4):
+  `feeRateService` is created once in `WalletManager` and never reset, and
+  `currentRates(maxAge:)` serves the cache for up to 300 s, so after a
+  switch the other network's rates (bounded by *its* cap) can be served
+  for up to five minutes — a signet exit override could briefly see up to
+  10,000 sat/vB, mainnet can only be tightened (≤ 50). Not a crash. Fix:
+  clear `feeRates` / `lastUpdated` in the config-update path (or key the
+  cache by Esplora URL). The within-fetch half (URL read before the
+  request, cap after) was fixed the same day. Not executed: whether any
+  fee fetch can run before the pre-open network reconcile (no caller found).
+  **Closed 2026-12-19**: `FeeRateService` remembers the Esplora base URL each fetch came from and `currentRates` treats a different current URL as a miss (`cacheIsFresh`, pinned by three cases in `FeeRateServiceTests`). The within-fetch half was already fixed 2026-10-19. Still not executed: whether a fee fetch can run before the pre-open reconcile.
+- [x] **VoiceOver hears nothing about the running launch load** (filed
+  2026-10-13 from the load-wave item): the activity screen's balance
+  element has a label and value but no "updating" state while
+  `isRefreshingWithData` is true. One string appended to
+  `balanceAccessibilityValue` in `ActivityView_iOS.swift`; read the flag
+  directly, the 1 s arming guard is a flash guard and does not apply to a
+  value read on focus.
+  **Closed 2026-12-19**: `balanceAccessibilityValue` appends ", updating" (`accessibility_balance_updating`) while `isRefreshingWithData` is true. Not heard on a device yet.
+- [x] **Input field type detection – test thoroughly**.
+  **Closed 2026-12-19**: `PaymentInputDetectionTests` is the decision table: seventeen input kinds with their network claim, trimming and case, the unreadable-invoice fallback, ten rejected strings, BIP-21 composition (order of alternatives, addressless URI, amount and description taken from the Lightning alternative, scheme case, bad primary), `lightning:` wrapping, and the network filter including a mixed URI. All passed on the first run; nothing in the parsers changed.
+
 ## Moved from the open list 2026-12-19
 Hygiene batch run unattended on 2026-12-19 (Christoph picked the batch; one commit per item, left unstaged for review). Fifteen Tier 3/4 closes; nothing seed-touching.
 - [x] **Inflect markup renders raw wherever it passes through
@@ -27,7 +112,7 @@ Hygiene batch run unattended on 2026-12-19 (Christoph picked the batch; one comm
   per key, like the VTXO bar fix of the same day. PROPOSAL: amend the
   CLAUDE.md strings rule so hand-built plurals never pass through
   `String(localized:)`.
-  **Closed 2026-12-19** (Christoph: go with the recommendations): all four sites, `TagsView_iOS` included for uniformity, now build `Text(AttributedString(localized:defaultValue:))`; the `Label` in `MetadataBackupSectionView` takes a title closure. Catalog values untouched: en keeps the markup, which `AttributedString` inflects at runtime, and de already carried plural variations for two of the keys. CLAUDE.md strings rule amended (DECIDED 2026-12-19). Mobile build green; the probe that proved the cause ran on macOS Foundation, no simulator look at the rows.
+  **Closed 2026-12-19** (Christoph: go with the recommendations): all four sites, `TagsView_iOS` included for uniformity, now build `Text(AttributedString(localized:defaultValue:))`; the `Label` in `MetadataBackupSectionView` takes a title closure. Catalog values untouched: en keeps the markup, which `AttributedString` inflects at runtime, and de already carried plural variations for two of the keys. CLAUDE.md strings rule amended (DECIDED 2026-12-19). Mobile build green; the probe that proved the cause ran on macOS Foundation. Phone check passed 2026-12-19 (Christoph: X-Ray Refresh History rows read "2 inputs").
 - [x] **Mark every network-name log interpolation `privacy: .public`**
   (DECIDED 2026-10-10): ~30 sites, found with `rg` for `networkConfig.name`
   / `network.name` / `networkName` inside `logger.` calls; mechanical, no
