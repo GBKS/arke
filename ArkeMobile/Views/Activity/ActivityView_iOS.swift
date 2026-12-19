@@ -49,14 +49,21 @@ struct ActivityView_iOS: View {
             return String(localized: "accessibility_balance_loading", defaultValue: "Loading")
         }
         let bitcoin = BitcoinFormatter.shared.formatAmount(total.grandTotalSat)
-        guard let fiat = FiatAmountText.spoken(
+        let amount: String
+        if let fiat = FiatAmountText.spoken(
             sats: total.grandTotalSat,
             ratesService: ratesService,
             storedCurrency: fiatCurrency
-        ) else {
-            return bitcoin
+        ) {
+            amount = String(localized: "accessibility_balance_with_fiat", defaultValue: "\(bitcoin), \(fiat)")
+        } else {
+            amount = bitcoin
         }
-        return String(localized: "accessibility_balance_with_fiat", defaultValue: "\(bitcoin), \(fiat)")
+        // The card shows an amount while a refresh runs; sighted users see
+        // the loading wave, VoiceOver hears this. Read on focus, so the
+        // 1 s arming guard the wave uses against flashes does not apply.
+        guard manager.isRefreshingWithData else { return amount }
+        return String(localized: "accessibility_balance_updating", defaultValue: "\(amount), updating")
     }
     
     // Grace period to avoid showing connection status during initial app startup
