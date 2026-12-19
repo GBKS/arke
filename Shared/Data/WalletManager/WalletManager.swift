@@ -1142,10 +1142,13 @@ class WalletManager {
             Self.logger.debug("      \(index): \(symbol)")
         }
         #endif
-        
-        defer {
-            hasLoadedOnce = true
-        }
+
+        // `hasLoadedOnce` ends Activity's loading skeleton, so it flips only
+        // after a pass that read data: the read-only re-read below, or the
+        // full pass past the two skips. It used to sit in a `defer` above
+        // them, and a mailbox push during launch (skipped, database not
+        // open) showed the empty state before the first sync (code review
+        // 2026-10-21, fixed 2026-12-19).
 
         // A read-only device has no server session: every step below would fail
         // and leave an error banner behind. Its data arrives over CloudKit, so
@@ -1154,6 +1157,7 @@ class WalletManager {
             Self.logger.info("🔒 [Refresh] Read-only mode — re-reading CloudKit-synced data")
             readOnlyBalanceService?.refreshBalances()
             await readOnlyAddressService?.loadAddresses()
+            hasLoadedOnce = true
             return
         }
 
@@ -1170,6 +1174,10 @@ class WalletManager {
         if let ffiWallet = wallet as? BarkWalletFFI, !ffiWallet.isWalletOpen {
             Self.logger.notice("⏭️ [Refresh] Skipped — wallet database not open yet")
             return
+        }
+
+        defer {
+            hasLoadedOnce = true
         }
 
         // Track if any server communication succeeded
