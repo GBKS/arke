@@ -71,8 +71,23 @@ struct SendAmountInput: View {
         Int(amount) ?? 0
     }
 
+    /// Whether the balance behind `maxSpendableAmount` has been read. The
+    /// view model knows (a nil total or a nil source balance is "not yet");
+    /// the raw-sats desktop flows pass only the number, where zero still
+    /// has to mean "unknown".
+    private var isBalanceKnown: Bool {
+        viewModel?.isSpendableBalanceKnown ?? (maxSpendableAmount > 0)
+    }
+
     private var exceedsBalance: Bool {
-        maxSpendableAmount > 0 && sats > maxSpendableAmount
+        Self.exceedsBalance(sats: sats, maxSpendable: maxSpendableAmount, balanceKnown: isBalanceKnown)
+    }
+
+    /// Over budget only against a balance that was actually read: a known
+    /// zero flags every amount, an unknown one flags nothing (code review
+    /// 2026-10-21, fixed 2026-12-19; pinned by `SendOverBudgetTests`).
+    nonisolated static func exceedsBalance(sats: Int, maxSpendable: Int, balanceKnown: Bool) -> Bool {
+        balanceKnown && sats > maxSpendable
     }
 
     private var fiatFractionDigits: Int {

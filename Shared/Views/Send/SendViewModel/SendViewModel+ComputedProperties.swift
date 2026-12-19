@@ -135,6 +135,15 @@ extension SendViewModel {
         return PaymentDestinationSelector.availableBalance(source: source, context: paymentContext) ?? 0
     }
 
+    /// Whether `maxSpendableAmount` is a read figure rather than the zero
+    /// that stands in for "not loaded yet"
+    var isSpendableBalanceKnown: Bool {
+        guard let source = selectedSource else {
+            return walletManager.totalBalance != nil
+        }
+        return PaymentDestinationSelector.availableBalance(source: source, context: paymentContext) != nil
+    }
+
     /// Returns the appropriate balance text based on the selected destination
     var availableBalanceText: String {
         guard let balanceSource = selectedSource else {
