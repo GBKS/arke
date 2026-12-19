@@ -97,7 +97,7 @@ nonisolated enum DebugLogExporter {
         for entry in entries {
             guard let log = entry as? OSLogEntryLog else { continue }
             let timestamp = formatter.string(from: log.date)
-            let level = levelLabel(log.level)
+            let level = exportLevel(category: log.category, message: log.composedMessage, level: levelLabel(log.level))
             levelCounts[level, default: 0] += 1
             let category = log.category.isEmpty ? "-" : log.category
             lines.append("\(timestamp)  [\(level)]  [\(category)]  \(log.composedMessage)")
@@ -107,6 +107,18 @@ nonisolated enum DebugLogExporter {
             return LogBody(text: "(no log entries found for this session)\n", entryCount: 0, levelCounts: [:])
         }
         return LogBody(text: lines.joined(separator: "\n") + "\n", entryCount: lines.count, levelCounts: levelCounts)
+    }
+
+    /// bark logs its per-coin refresh verdicts at warn (bridged as error),
+    /// once per coin per balance read; on a wallet with dust they were about
+    /// nine in ten of every export's error entries (2026-11-20, 2026-12-19).
+    /// The export files them under DEBUG so the header's error count means
+    /// something. Target and texts read at bark-0.9.3 (`vtxo/selection/mod.rs`:
+    /// "must be refreshed", "should be refreshed on next opportunity").
+    static func exportLevel(category: String, message: String, level: String) -> String {
+        guard level == "ERROR", category.hasPrefix("bark::vtxo::selection") else { return level }
+        let demoted = ["must be refreshed", "should be refreshed"]
+        return demoted.contains(where: { message.contains($0) }) ? "DEBUG" : level
     }
 
     private static func levelLabel(_ level: OSLogEntryLog.Level) -> String {
