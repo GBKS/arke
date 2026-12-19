@@ -15,9 +15,10 @@ enum AddressError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .gapLimitExceeded(let count):
-            return "Gap limit exceeded: \(count) unused addresses. Please use an existing address before generating more."
+            return String(localized: "error_address_gap_limit",
+                          defaultValue: "Gap limit exceeded: \(count) unused addresses. Please use an existing address before generating more.")
         case .duplicateAddress(let address):
-            return "Address already exists: \(address)"
+            return String(localized: "error_address_duplicate", defaultValue: "Address already exists: \(address)")
         }
     }
 }

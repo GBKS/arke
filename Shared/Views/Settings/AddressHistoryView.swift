@@ -49,8 +49,8 @@ struct AddressHistoryView: View {
                         }
                     } header: {
                         sectionHeader(
-                            title: "Payments Addresses (Ark)",
-                            description: "Re-usable for many payments.",
+                            title: String(localized: "address_history_section_ark", defaultValue: "Payments Addresses (Ark)"),
+                            description: String(localized: "address_history_section_ark_hint", defaultValue: "Re-usable for many payments."),
                             isGenerating: isGeneratingArk,
                             onAdd: { generateAddress(type: .ark) }
                         )
@@ -70,8 +70,8 @@ struct AddressHistoryView: View {
                         }
                     } header: {
                         sectionHeader(
-                            title: "Savings Addresses (Bitcoin)",
-                            description: "Use once to preserve your privacy.",
+                            title: String(localized: "address_history_section_bitcoin", defaultValue: "Savings Addresses (Bitcoin)"),
+                            description: String(localized: "address_history_section_bitcoin_hint", defaultValue: "Use once to preserve your privacy."),
                             isGenerating: isGeneratingBitcoin,
                             onAdd: { generateAddress(type: .onchain) }
                         )
@@ -107,7 +107,7 @@ struct AddressHistoryView: View {
         .alert(L10n.errorTitle, isPresented: $showError) {
             Button(L10n.buttonOk) { }
         } message: {
-            Text(errorMessage ?? "Unknown error")
+            Text(errorMessage ?? String(localized: "address_history_unknown_error", defaultValue: "Unknown error"))
         }
     }
 
@@ -175,7 +175,7 @@ struct AddressHistoryView: View {
             } catch let error as AddressError {
                 handleAddressError(error, type: type)
             } catch {
-                errorMessage = "Failed to generate address: \(error.localizedDescription)"
+                errorMessage = String(localized: "address_history_generate_failed", defaultValue: "Failed to generate address: \(error.localizedDescription)")
                 showError = true
             }
 
@@ -191,14 +191,11 @@ struct AddressHistoryView: View {
     private func handleAddressError(_ error: AddressError, type: AddressType) {
         switch error {
         case .gapLimitExceeded(let unusedCount):
-            errorMessage = """
-            Cannot generate new Bitcoin address. You have \(unusedCount) unused addresses.
-
-            For privacy and wallet recovery, please use your existing unused addresses before generating new ones.
-            """
+            errorMessage = String(localized: "address_history_gap_limit",
+                                  defaultValue: "Cannot generate new Bitcoin address. You have \(unusedCount) unused addresses.\n\nFor privacy and wallet recovery, please use your existing unused addresses before generating new ones.")
             showError = true
         case .duplicateAddress:
-            errorMessage = "This address already exists in your wallet."
+            errorMessage = String(localized: "address_history_duplicate", defaultValue: "This address already exists in your wallet.")
             showError = true
         }
     }

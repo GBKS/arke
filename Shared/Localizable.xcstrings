@@ -989,6 +989,17 @@
         }
       }
     },
+    "accessibility_balance_updating" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@, updating"
+          }
+        }
+      }
+    },
     "accessibility_balance_with_fiat" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4718,6 +4729,94 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "查看聯絡人"
+          }
+        }
+      }
+    },
+    "address_history_duplicate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This address already exists in your wallet."
+          }
+        }
+      }
+    },
+    "address_history_gap_limit" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cannot generate new Bitcoin address. You have %lld unused addresses.\n\nFor privacy and wallet recovery, please use your existing unused addresses before generating new ones."
+          }
+        }
+      }
+    },
+    "address_history_generate_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Failed to generate address: %@"
+          }
+        }
+      }
+    },
+    "address_history_section_ark" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Payments Addresses (Ark)"
+          }
+        }
+      }
+    },
+    "address_history_section_ark_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Re-usable for many payments."
+          }
+        }
+      }
+    },
+    "address_history_section_bitcoin" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Savings Addresses (Bitcoin)"
+          }
+        }
+      }
+    },
+    "address_history_section_bitcoin_hint" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Use once to preserve your privacy."
+          }
+        }
+      }
+    },
+    "address_history_unknown_error" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unknown error"
           }
         }
       }
@@ -14626,6 +14725,28 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Your iCloud account's wallet changed since this screen was shown. Arké is checking again."
+          }
+        }
+      }
+    },
+    "error_address_duplicate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Address already exists: %@"
+          }
+        }
+      }
+    },
+    "error_address_gap_limit" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Gap limit exceeded: %lld unused addresses. Please use an existing address before generating more."
           }
         }
       }
