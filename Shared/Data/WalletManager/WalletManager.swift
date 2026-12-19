@@ -577,7 +577,6 @@ class WalletManager {
     /// service gets the context too, for parity with launch.
     private func wireModelContextIntoRebuiltServices() {
         guard let context = modelContext else { return }
-        onchainTransactionService?.setModelContext(context)
         unifiedTransactionService?.setModelContext(context)
         Self.logger.info("🔧 [WalletManager] Model context re-applied to rebuilt wallet services")
     }
@@ -613,7 +612,6 @@ class WalletManager {
         transactionService?.setAddressService(addressService)  // ✅ Phase 3: Wire address service
         balanceService?.setModelContext(context)
         processStateService?.setModelContext(context)
-        onchainTransactionService?.setModelContext(context)
         unifiedTransactionService?.setModelContext(context)  // Set context on unified service
         // Services are configured through ServiceContainer
         ServiceContainer.shared.configureServices(with: context)
