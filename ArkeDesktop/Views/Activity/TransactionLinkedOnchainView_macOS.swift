@@ -109,7 +109,8 @@ struct LinkedOnchainCard_macOS: View {
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             } else {
-                                Text(String(localized: "activity_confirmation_count %lld", defaultValue: "^[\(Int(confirmations)) confirmations](inflect: true)"))
+                                // AttributedString, not String: only it applies the inflect markup
+                                Text(AttributedString(localized: "activity_confirmation_count %lld", defaultValue: "^[\(Int(confirmations)) confirmations](inflect: true)"))
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }

@@ -176,8 +176,10 @@ is history and loses to a living doc.
   `L10n` accessor (`Shared/Helpers/L10n.swift`) when reused three or more
   times. Components take localized `String` parameters, never
   `LocalizedStringKey`. Each ternary branch is localized separately.
-  Hand-built plurals use `^[…](inflect: true)` inside the default value;
-  plural-variation keys stay catalog-managed.
+  Hand-built plurals use `^[…](inflect: true)` inside the default value
+  and reach the view as `Text(AttributedString(localized:defaultValue:))`,
+  never through `String(localized:)`, which renders the markup raw
+  (DECIDED 2026-12-19); plural-variation keys stay catalog-managed.
 - In the ArkéUI package every string passes `bundle: .module`, including
   accessibility labels (`Text("key", bundle: .module)`), or the raw key
   renders. When a package key already exists in `Shared/Localizable.xcstrings`,

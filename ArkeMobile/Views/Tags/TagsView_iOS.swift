@@ -257,7 +257,8 @@ private struct TagRow: View {
                             .foregroundColor(.secondary)
                     }
                 } else {
-                    Text(String(localized: "tags_transaction_count", defaultValue: "^[\(statistic.transactionCount) transaction](inflect: true)"))
+                    // AttributedString, not String: only it applies the inflect markup
+                    Text(AttributedString(localized: "tags_transaction_count", defaultValue: "^[\(statistic.transactionCount) transaction](inflect: true)"))
                         .font(.body)
                         .foregroundColor(.secondary)
                     

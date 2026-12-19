@@ -300,9 +300,13 @@ private struct MetadataImportPreviewSheet: View {
             }
 
             if preview.rejectedAddresses > 0 {
-                Label(String(localized: "metadata_import_rejected_addresses",
-                             defaultValue: "Skips ^[\(preview.rejectedAddresses) invalid address](inflect: true)."),
-                      systemImage: "info.circle")
+                // AttributedString, not String: only it applies the inflect markup
+                Label {
+                    Text(AttributedString(localized: "metadata_import_rejected_addresses",
+                                          defaultValue: "Skips ^[\(preview.rejectedAddresses) invalid address](inflect: true)."))
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
                     .font(.callout)
                     .foregroundColor(.secondary)
             }

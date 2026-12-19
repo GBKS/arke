@@ -141,7 +141,8 @@ private struct RefreshHistoryRow: View {
                         .cornerRadius(4)
                 }
 
-                Text(String(
+                // AttributedString, not String: only it applies the inflect markup
+                Text(AttributedString(
                     localized: "data_refresh_row_inputs %lld",
                     defaultValue: "^[\(refresh.inputVtxoIds.count) input](inflect: true)"
                 ))
