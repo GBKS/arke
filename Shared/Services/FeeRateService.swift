@@ -37,6 +37,12 @@ class FeeRateService {
         lastUpdated != nil
     }
 
+    /// The Esplora base URL the cached rates came from. The service outlives
+    /// a network-config switch, so a cache hit must also mean "same
+    /// network"; otherwise the other network's rates, bounded by its cap,
+    /// served for up to five minutes (adversarial pass 2026-10-19, F4).
+    private var cachedBaseURL: String?
+
     // MARK: - Dependencies
 
     private let taskManager: TaskDeduplicationManager
@@ -92,7 +98,8 @@ class FeeRateService {
     /// Never throws: on fetch failure the last-known-good rates (or the
     /// fallback defaults) are returned.
     func currentRates(maxAge: TimeInterval = 300) async -> OnchainFeeRates {
-        if let lastUpdated, Date().timeIntervalSince(lastUpdated) < maxAge {
+        if Self.cacheIsFresh(lastUpdated: lastUpdated, maxAge: maxAge,
+                             cachedBaseURL: cachedBaseURL, currentBaseURL: esploraBaseURL()) {
             return feeRates
         }
         await refresh()
@@ -105,6 +112,19 @@ class FeeRateService {
         await taskManager.execute(key: "feeRates") {
             await self.fetchAndStore()
         }
+    }
+
+    /// A cache hit needs both a recent fetch and the same Esplora base URL
+    /// as the one the config answers now; pinned by `FeeRateServiceTests`.
+    nonisolated static func cacheIsFresh(
+        lastUpdated: Date?,
+        maxAge: TimeInterval,
+        cachedBaseURL: String?,
+        currentBaseURL: String?,
+        now: Date = Date()
+    ) -> Bool {
+        guard let lastUpdated, now.timeIntervalSince(lastUpdated) < maxAge else { return false }
+        return cachedBaseURL == currentBaseURL
     }
 
     // MARK: - Fetching
@@ -139,6 +159,7 @@ class FeeRateService {
 
             feeRates = rates
             lastUpdated = Date()
+            cachedBaseURL = baseURL
             Self.logger.info("Fee rates updated: fast \(rates.fast), medium \(rates.medium), slow \(rates.slow) sat/vB")
             if rates.fast == maxRate {
                 // Routine on signet under fee spam; on mainnet it means the

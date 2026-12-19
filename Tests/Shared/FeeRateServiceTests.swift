@@ -19,6 +19,34 @@ import ArkeUI
 @Suite("Fee Rate Service Tests")
 struct FeeRateServiceTests {
 
+    // MARK: - Cache validity
+
+    // The service outlives a network-config switch, so a fresh timestamp
+    // alone is not a cache hit: the rates must also come from the Esplora
+    // the config answers now (adversarial pass 2026-10-19, F4).
+
+    @Test("A recent fetch from the same Esplora is a cache hit")
+    func sameEsploraRecentHit() {
+        let now = Date()
+        #expect(FeeRateService.cacheIsFresh(lastUpdated: now.addingTimeInterval(-60), maxAge: 300,
+                                            cachedBaseURL: "https://a", currentBaseURL: "https://a", now: now))
+    }
+
+    @Test("A recent fetch from another Esplora is a miss")
+    func esploraSwitchMisses() {
+        let now = Date()
+        #expect(!FeeRateService.cacheIsFresh(lastUpdated: now.addingTimeInterval(-60), maxAge: 300,
+                                             cachedBaseURL: "https://signet", currentBaseURL: "https://mainnet", now: now))
+    }
+
+    @Test("Nothing fetched yet, or a stale fetch, is a miss")
+    func staleOrEmptyMisses() {
+        let now = Date()
+        #expect(!FeeRateService.cacheIsFresh(lastUpdated: nil, maxAge: 300, cachedBaseURL: nil, currentBaseURL: "https://a", now: now))
+        #expect(!FeeRateService.cacheIsFresh(lastUpdated: now.addingTimeInterval(-301), maxAge: 300,
+                                             cachedBaseURL: "https://a", currentBaseURL: "https://a", now: now))
+    }
+
     // MARK: - Tier Mapping
 
     @Test("Exact targets 1/3/6 map to fast/medium/slow")
