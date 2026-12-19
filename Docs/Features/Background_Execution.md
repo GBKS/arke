@@ -338,24 +338,72 @@ assertion spans in the code today are `background-wallet-open`,
 | `TransactionService.processSingleMovement` → the same upsert and saves | one movement row | `WalletNotificationService.handleMovementCreated` / `handleMovementUpdated`, fed by bark's event stream on the listener `Task` the service starts | never: the listener loop is its own task, so a movement event the sync inside a push wake emits is written after `refresh()` returns and the `mailbox-push-refresh` span has ended | CONFIRMED by reading as an unwrapped writer on a background wake path; the same handler then runs `refreshBalances()`, which is the crash-proven `updateArkBalanceFromResponse` save |
 | `DeviceRegistrationService.updateHeartbeat` | `save()` of the own row | `MainView_iOS` on appear and on foreground return, at most once per 24 h | none | foreground only, small, early in the return; low |
 
-PROPOSED remedies, by coverage per line changed. Tier 0 process applies:
-adversarial pass and a phone soak before any of it is recorded as done.
+Remedies, by coverage per line changed (PROPOSED 2026-12-19, DECIDED and
+built the same day; Tier 0 process applies: adversarial pass done, phone
+soak owed before any of it is recorded as done):
 
-1. Wrap `WalletNotificationService.handleNotification` in
+1. `WalletNotificationService.handleNotification` runs under
    `withBackgroundActivityAssertion("wallet-event")`: covers both movement
    writers and the balance persist they trigger, on every path including
    the push wake.
-2. Take an assertion inside `WalletManager.performRefresh` for the whole
-   pass (nested inside `mailbox-push-refresh` on a wake; balanced
-   `beginBackgroundTask` pairs nest), so a foreground refresh the user
-   walks away from is covered as well.
-3. Wrap `WalletDataCleanupService.deleteAllWalletData` as one span; it
-   protects the registry delete and the CloudKit row deletes alike.
+2. `WalletManager.performRefresh` takes `"wallet-refresh"` for the whole
+   pass (the steps moved to `performRefreshSteps`); nested inside
+   `mailbox-push-refresh` on a wake, so a foreground refresh the user walks
+   away from is covered as well.
+3. `WalletDataCleanupService.deleteWalletData` wraps
+   `performDeleteWalletData` in `"wallet-deletion"`; it protects the
+   registry delete and the CloudKit row deletes alike. The two aborts
+   before the destructive span (scope invalidated, refresh in progress)
+   throw before any assertion begins.
+4. Added from the adversarial pass (F3 below):
+   `WalletManager.refreshAfterVTXOChange` runs under
+   `"vtxo-change-refresh"`, covering the same upsert and balance saves
+   when a round, a VTXO refresh, an exit step or the FFI post-transaction
+   hook completes.
+
+Claims the build rests on:
+
+| Claim | Label |
+|---|---|
+| `withBackgroundActivityAssertion` is `@MainActor`, non-escaping, `rethrows`, best-effort (`.invalid` runs the work bare), no-op off iOS | verified (read `BackgroundActivityAssertion.swift`) |
+| All four wrapped types are `@MainActor` (`WalletNotificationService`, `WalletManager`, `WalletDataCleanupService`) | verified (read the declarations) |
+| Independent `beginBackgroundTask` pairs may overlap; each call returns its own identifier | derived from the UIKit API contract; not executed |
+| The dedup manager's stored task type and joiners are unchanged by wrapping inside `performRefresh` | verified by the reviewer (`TaskDeduplicationManager.execute`, `Task<Void, Never>`) |
+| The expiration handler's `end()` cannot race the closure's `defer { end() }` | verified by reading: handler is main-actor, `end()` idempotent, no suspension point between `beginBackgroundTask` and the identifier assignment |
+| bark emits movement events after `refresh()` has returned on a push wake, so the handler ran outside `mailbox-push-refresh` | derived (listener is its own Task); the timing half needs a device log with both span names |
+| Nested assertions extend the window on a phone and the kill rate moves | assumed; only Organizer shows it |
+
+Adversarial pass 2026-12-19 (`fault-class-reviewer`, uncommitted diff;
+build green on the test simulator): F1 PLAUSIBLE, the `wallet-refresh`
+span lengthens the overlap between a running bark sync and the
+`backupWallet()` copy `ArkeMobile` starts on the same background
+transition; pre-existing hazard, filed under Tier 1 Data safety. F2
+CONFIRMED, class 5: the `performRefresh` comment attributed "five of the
+eleven kills" to the foreground walk-away shape, which the evidence tables
+above do not support (six are launch kills, two are CloudKit's own
+commits, three have an idle main thread and an unidentified holder);
+comment rewritten, ledger line added. F3 PLAUSIBLE, class 2: the
+`refreshAfterVTXOChange` callers the audit table lists as bare stayed
+bare under remedies 1–3; remedy 4 added. Classes 1, 3 and 4 clean (scope
+unchanged, no cancellation or ordering change, no Sendable gap, `UIApplication.shared`
+never compiles into the widget). Still bare after remedy 4 and filed with
+F1: `BalanceService.refreshArkBalance` / `refreshAfterTransaction` called
+directly from UI flows, and the exit-cache `save()` reached from the
+launch path and `invalidateExitCache()`.
+
+First device session on the spans (Christoph's mainnet phone, export
+2026-12-19, build 29 header): two foreground launch refreshes of about
+30 s under `wallet-refresh`, a wallet deletion under `wallet-deletion`
+and a backup-file import in the same process, all in the foreground; no
+"not granted" or "expired" assertion line, which is the only trace a span
+leaves, and no bark movement event, so `wallet-event` never ran. The
+assertion class logs nothing on the normal path, so an export cannot show
+a span was held; the soak is read from Organizer kill stacks, not logs.
 
 Not covered by any of these: CloudKit's own mirroring export commits (two
 of the kills), which only the launch deferral reduces. Launch contract rule
-25 names wake paths only; if remedy 1 is built, the event stream belongs in
-its list.
+25's list now names the event stream, the refresh pass, the VTXO-change
+refresh and the deletion span.
 
 ## Use cases → primitives
 

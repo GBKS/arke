@@ -335,7 +335,17 @@ class WalletDataCleanupService {
                 throw WalletCleanupError.refreshInProgress
             }
 
-            return try await self.performDeleteWalletData(includeCloudData: includeCloudData)
+            // One task assertion over the destructive span: the CloudKit row
+            // deletes, the registry delete in Step 1 and the keychain and
+            // file removals take seconds, and a user who backgrounds the app
+            // in that window would have the process killed mid-commit
+            // (0xdead10cc; launch contract rule 25,
+            // `Features/Background_Execution.md` §4 writer audit, DECIDED
+            // 2026-12-19). Best-effort: a refused assertion runs the
+            // deletion unprotected, as before.
+            return try await withBackgroundActivityAssertion("wallet-deletion") {
+                try await self.performDeleteWalletData(includeCloudData: includeCloudData)
+            }
         }
     }
     

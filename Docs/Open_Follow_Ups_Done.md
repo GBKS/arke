@@ -12,6 +12,22 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-19
 Hygiene batch run unattended on 2026-12-19 (Christoph picked the batch; one commit per item, left unstaged for review). Fifteen Tier 3/4 closes; nothing seed-touching.
+- [x] **Inflect markup renders raw wherever it passes through
+  `String(localized:)`** (Christoph, 2026-12-19, X-Ray Refresh History
+  "^[2 input](inflect: true)"): Foundation leaves `^[…](inflect: true)`
+  verbatim in `String(localized:)` and inflects it only in
+  `AttributedString(localized:)` and SwiftUI `Text(LocalizedStringKey)`
+  (probe 2026-12-19, macOS Foundation). Three sites wrap the markup in
+  `String(localized:)`: `RefreshHistorySectionView_iOS` (`data_refresh_row_inputs`),
+  `MetadataBackupSectionView` (`metadata_import_rejected_addresses`) and
+  the desktop `TransactionLinkedOnchainView_macOS` (`activity_confirmation_count`);
+  their catalog values carry the markup too. `TagsView_iOS` has the same
+  shape but its key already holds a plural variation, which wins. Fix:
+  `Text(AttributedString(localized:defaultValue:))` or a plural variation
+  per key, like the VTXO bar fix of the same day. PROPOSAL: amend the
+  CLAUDE.md strings rule so hand-built plurals never pass through
+  `String(localized:)`.
+  **Closed 2026-12-19** (Christoph: go with the recommendations): all four sites, `TagsView_iOS` included for uniformity, now build `Text(AttributedString(localized:defaultValue:))`; the `Label` in `MetadataBackupSectionView` takes a title closure. Catalog values untouched: en keeps the markup, which `AttributedString` inflects at runtime, and de already carried plural variations for two of the keys. CLAUDE.md strings rule amended (DECIDED 2026-12-19). Mobile build green; the probe that proved the cause ran on macOS Foundation, no simulator look at the rows.
 - [x] **Mark every network-name log interpolation `privacy: .public`**
   (DECIDED 2026-10-10): ~30 sites, found with `rg` for `networkConfig.name`
   / `network.name` / `networkName` inside `logger.` calls; mechanical, no

@@ -72,28 +72,31 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 | — (no bump in git) | 2026-11-04 | `34bba59..22829b1` | send onchain from Payments, recovery phrase exposure, Ark server selection, foreign-server address + nothing-payable form | `/code-review` high, eight findings: four fixed same day, four filed | not recorded | — |
 | 27 | 2026-11-11 | `22829b1..99ed3ef` | backlog hygiene relocation, test containers off CloudKit, payment sound + haptics, de/ja/zh-Hant debt batch and review pass | per-change self-review (Tier 3/4 and translations) | not recorded | — |
 | 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc. Closed at the build 29 cut, pull 2026-12-18 (TestFlight feed, 14 days): three signatures on three devices, builds 27 and 28 (2026-11-09, 2026-12-14, 2026-12-16), every one `RUNNINGBOARD 0xdead10cc` with a CoreData/CloudKit SQLite thread live at the kill; nothing new. TestFlight feedback: Christoph's look owed |
-| 29 | pending (planned 2026-12-19; fill at upload) | `f7ffb5c..538fa10` (last code commit; later docs commits carry no code) | bark 0.9.1 bump steps 1–2 (delegated auto-refresh, app scheduling pass retired), bark 0.9.2 and 0.9.3 bumps, notification taps route to their screen, launch init deferral, exit cost estimate from bark's fee estimate, backup slot restore tenure rule, deletion abort reorder and keychain-read override, metadata import hardening, send input resolution, faucet 429/503, expiry notice when notifications are denied, What's new sheet | per-change adversarial passes on the Tier 0/1 changes; range `/code-review` medium 2026-12-18: eight findings, two fixed before upload (notification-tap launch vs What's new sheet, refresh explainer catalog value), six filed | no `@Model` change since 28 | signet users on 0.9.3 see the server's "client version not recognised" handshake notice until Second deploys 0.9.3 (cosmetic) |
+| 29 | pending (planned 2026-12-19; fill at upload) | `f7ffb5c..538fa10` (last code commit; later docs commits carry no code) | bark 0.9.1 bump steps 1–2 (delegated auto-refresh, app scheduling pass retired), bark 0.9.2 and 0.9.3 bumps, notification taps route to their screen, launch init deferral, exit cost estimate from bark's fee estimate, backup slot restore tenure rule, deletion abort reorder and keychain-read override, metadata import hardening, send input resolution, faucet 429/503, expiry notice when notifications are denied, What's new sheet | per-change adversarial passes on the Tier 0/1 changes; range `/code-review` medium 2026-12-18: eight findings, two fixed before upload (notification-tap launch vs What's new sheet, refresh explainer catalog value), six filed | no `@Model` change since 28 | both servers answer 0.9.3 with the "client version not recognised" handshake notice until Second deploys 0.9.3 (mainnet too, phone export 2026-12-19; sync and balance reads succeed, so cosmetic) |
 
 Owed on the current build: one cold-start exit check-in tap on the phone
 (Tier 1 Exits, deferred to the next exit Christoph runs; the 2026-12-16
 tap's process was not the one exported). The exit cost estimate's owed forced move
 was done 2026-12-16 (`Features/Exit_Cost_Estimate.md` §6). Owed from the
-2026-12-19 hygiene batch (uncommitted at writing): a device export showing
-`Network config loaded` with the network name rather than `<private>`, a
-simulator look at X-Ray's VTXO header ("1 VTXO") and the VTXO bar's
-VoiceOver label, and a pending Lightning receive listing as an HTLC coin.
+2026-12-19 hygiene batch: a device export showing `Network config loaded`
+with the network name rather than `<private>` (the 2026-12-19 phone export
+could not settle it: the line was info-level and info entries from the
+launch window are absent from exports by design; logged at notice since
+2026-12-19, DECIDED, so the next export can), a simulator look at X-Ray's VTXO
+header ("1 VTXO") and the VTXO bar's VoiceOver label, and a pending
+Lightning receive listing as an HTLC coin.
 
 ### Queue (rewritten 2026-12-19)
 
 1. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
    2026-12-19 after the audit): wrap `WalletNotificationService.handleNotification`,
    `WalletManager.performRefresh` and `WalletDataCleanupService.deleteAllWalletData`
-   in background activity assertions, as PROPOSED in
-   `Features/Background_Execution.md` §4 (writer audit table). Plan with
-   labelled claims, adversarial pass, phone soak through the next Organizer
-   pull; the Tier 0 entry closes only when a pull shows the event-stream
-   writers gone from the kill stacks. The claimed-exit funds gap stays the
-   other candidate.
+   in background activity assertions (DECIDED and built 2026-12-19, plus
+   `refreshAfterVTXOChange` from the adversarial pass;
+   `Features/Background_Execution.md` §4). Left: phone soak through the
+   next Organizer pull; the Tier 0 entry closes only when a pull shows the
+   event-stream writers gone from the kill stacks. The claimed-exit funds
+   gap stays the other candidate.
 
 Picked and closed 2026-12-17 (Christoph) for the next cut: the "What's
 new" sheet with a feedback link (Tier 3; built, simulator-checked and
@@ -216,11 +219,11 @@ needs a ruling or a sentence of reasoning before it can become work.
   Christoph's phone, last re-pull 2026-11-23) are this kill; the Organizer
   signature names are noise. Crash-proven unwrapped writers: the balance
   persist in `BalanceService.updateArkBalanceFromResponse`, and CloudKit's
-  own mirroring export and save commits. Writer audit 2026-12-19 (reading,
-  plan §4 table): `processSingleMovement` and the balance persist it triggers
-  run on bark's event stream outside every assertion span, no foreground
-  `performRefresh` holds one, `unregisterCurrentDevice` is user-driven only;
-  three remedies PROPOSED there (`Features/Background_Execution.md` §4).
+  own mirroring export and save commits. Writer audit 2026-12-19 (plan §4
+  table): the event-stream writers and the foreground `performRefresh`
+  ran outside every assertion span. Four spans built and reviewed
+  2026-12-19 (`wallet-event`, `wallet-refresh`, `vtxo-change-refresh`,
+  `wallet-deletion`; plan §4); phone soak owed before close.
   2026-12-10, secondary iPhone 11 Pro log archive: a kill 37 s into a
   backgrounding for CoreData's re-submitted CloudKit import/export
   assertions, `reportType:None` — **these kills write no crash report, so
@@ -298,6 +301,26 @@ needs a ruling or a sentence of reasoning before it can become work.
 
 (The metadata-import name-merge item moved to Tier 0 on 2026-10-09.)
 
+- [ ] **Background backup copies `db.sqlite` while a refresh may still be
+  writing it** (adversarial pass 2026-12-19, F1 PLAUSIBLE): `ArkeMobile`
+  starts `backupWallet()` on every background transition, and the
+  `wallet-refresh` span now keeps a pass the user walked away from running
+  for the whole window, so bark's sync and the `FileManager.copyItem` of
+  the database overlap by design. bark sets no journal pragma (rollback
+  journal, read at bark-0.8.0; not re-read at 0.9.3), and
+  `WalletBackupService` has no refresh-in-progress check. A torn slot copy
+  would surface only on a promoted secondary's restore. Settle with a
+  device run that backgrounds mid-refresh and `PRAGMA integrity_check` on
+  the slot file; fix candidates: skip or defer the copy while
+  `isRefreshing`, or copy journal and database together.
+- [ ] **Writers still outside every assertion span** (adversarial pass
+  2026-12-19 sweep): `BalanceService.refreshArkBalance` and
+  `refreshAfterTransaction` called straight from UI flows, and the
+  exit-cache `save()` reached from the launch path after `refresh()`
+  returns and from `invalidateExitCache()`. Same shape as the four spans
+  built 2026-12-19 (`Features/Background_Execution.md` §4); wrap at the
+  writer (`BalanceService` persist, `WalletManager+Exits` cache save)
+  rather than per caller once the soak says the spans help.
 - [ ] **Metadata import keys per-payment notes and tags by `movement_<id>`,
   which restarts from 1 after a seed import** — `MetadataImportService.apply`
   matches `transactionsByTxid` by string equality and Ark rows carry
@@ -654,6 +677,14 @@ names the fix it verifies; the write-ups are in the Done log.
   moved from row to list), check a tag-filtered and a contact-filtered list.
 ### Exits and refresh
 
+- [ ] **Do pending round states restored from a backup file ever clear?**
+  (phone export 2026-12-19): the import's first open logged bark's "Round
+  failed: server reports round participation not found", then
+  `RoundProgressionService` found the same 5 pending round states on every
+  60 s check and "progressed" all 5 each time for the rest of the session,
+  with 0 pending round input VTXOs. `Features/Refresh_Deduplication.md` F9
+  says lingering states have no self-healing. Look: X-Ray's pending rounds
+  list on that wallet a day later; if still 5, file the cleanup under Tier 1.
 - [ ] **Exit check-in reminders under a denied notification permission**
   (sweep 2026-12-16, `Features/Expiry_Reminder_Permission_Banner.md` §4):
   `ExitProgressionNotifications.scheduleCheckInSequence` skips with a log
@@ -1014,21 +1045,6 @@ log).
   the post-settlement refresh made four in three seconds. Options: debounce
   movement-triggered refreshes, or skip them while a send is in flight.
   `Features/Lightning_Send_Settlement.md` §9a.
-- [ ] **Inflect markup renders raw wherever it passes through
-  `String(localized:)`** (Christoph, 2026-12-19, X-Ray Refresh History
-  "^[2 input](inflect: true)"): Foundation leaves `^[…](inflect: true)`
-  verbatim in `String(localized:)` and inflects it only in
-  `AttributedString(localized:)` and SwiftUI `Text(LocalizedStringKey)`
-  (probe 2026-12-19, macOS Foundation). Three sites wrap the markup in
-  `String(localized:)`: `RefreshHistorySectionView_iOS` (`data_refresh_row_inputs`),
-  `MetadataBackupSectionView` (`metadata_import_rejected_addresses`) and
-  the desktop `TransactionLinkedOnchainView_macOS` (`activity_confirmation_count`);
-  their catalog values carry the markup too. `TagsView_iOS` has the same
-  shape but its key already holds a plural variation, which wins. Fix:
-  `Text(AttributedString(localized:defaultValue:))` or a plural variation
-  per key, like the VTXO bar fix of the same day. PROPOSAL: amend the
-  CLAUDE.md strings rule so hand-built plurals never pass through
-  `String(localized:)`.
 - [ ] **X-Ray: list local notifications** (requested 2026-09-27): show
   `pendingNotificationRequests()` (id, title, category, `nextTriggerDate`)
   and `deliveredNotifications()` next to the Background Activity rows, plus
@@ -1647,9 +1663,13 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
 - [ ] **bark's "VTXO … is uneconomical to exit, should be refreshed" is
   logged at error level per dust coin per selection** (device log
   2026-11-20): 1001 of the export's 1011 error entries on a wallet with 37
-  dust coins, which buries real errors in the X-Ray export summary. Options:
-  downgrade lines from `bark::vtxo::selection` matching that text in the
-  logger bridge, or ask Second to log it at debug. Tooling only.
+  dust coins, which buries real errors in the X-Ray export summary. Same
+  shape 2026-12-19 on Christoph's mainnet phone: 513 of 568 error entries
+  were bark's `warn!` "must be refreshed: expiry … at tip …" for 13 expired
+  coins (derived: the balance's needs-refresh figure was 31 sats, so dust),
+  re-logged on every balance read. Options: downgrade lines from
+  `bark::vtxo::selection` matching either text in the logger bridge, or ask
+  Second to log them at debug. Tooling only.
 Moved out of Tier 1 "Release readiness" 2026-10-09: no user hits these;
 they are the infrastructure `Development/Release_Process.md` assumes.
 
@@ -1696,6 +1716,13 @@ they are the infrastructure `Development/Release_Process.md` assumes.
 
 ### Backup slot binding (`Features/Backup_Restore.md` §2.7–§2.9)
 
+- [ ] **bark's `fs_perms` error fires once per backup-file import** (phone
+  export 2026-12-19): the open after `restoreFromUserBackup` found
+  `bdk/db.sqlite` at mode 644 and logged the `chmod 600` advice at error
+  level; `secureWalletFilePermissions` runs only after a successful open,
+  so bark's check always sees the copied file first. Harmless in the iOS
+  sandbox. Fix: tighten the restored tree right after the copy, before the
+  open, on both restore paths in `WalletBackupService`.
 - [ ] **Hash sidecar, divergence surfacing and the rest of the slot plan**
   (deferred by ruling 2026-12-10, not rejected): identity binding of the
   slot to the wallet hash, the semantic axes and a divergence notice, the

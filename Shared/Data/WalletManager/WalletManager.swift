@@ -405,7 +405,9 @@ class WalletManager {
             // (`NetworkConfigPersistence.reapplyDecision`)
             networkConfigResolvedFromCacheAtLaunch = NetworkConfigPersistence.localCacheResolves()
             config = NetworkConfigPersistence.load()
-            Self.logger.info("Network config loaded: \(config.name, privacy: .public) (resolved from cache: \(self.networkConfigResolvedFromCacheAtLaunch))")
+            // Notice, not info: a launch marker the debug export must keep
+            // (info entries from the launch window are purged first)
+            Self.logger.notice("Network config loaded: \(config.name, privacy: .public) (resolved from cache: \(self.networkConfigResolvedFromCacheAtLaunch, privacy: .public))")
         }
         
         setupWallet(useMock: shouldUseMock, networkConfig: config)
@@ -1114,9 +1116,25 @@ class WalletManager {
         Self.logger.info("🔄 [REFRESH STATE] refresh() #\(refreshNumber) returning")
     }
     
+    /// The whole pass under one task assertion. Step 2b and Step 3 save
+    /// movement rows and the balance cache, and bark's own sync writes its
+    /// database; a foreground refresh the user walks away from used to run
+    /// those writes bare, and a process suspended mid-commit is killed
+    /// (0xdead10cc). No kill on record is traced to this path; the span
+    /// closes the shape the writer audit found open. On a push wake this
+    /// nests inside the `mailbox-push-refresh` span; independent begin/end
+    /// pairs are allowed to overlap. Best-effort, like every assertion: a
+    /// refused one runs the pass unprotected, as before
+    /// (`Features/Background_Execution.md` §4 writer audit, DECIDED 2026-12-19).
     private func performRefresh() async {
+        await withBackgroundActivityAssertion("wallet-refresh") {
+            await performRefreshSteps()
+        }
+    }
+
+    private func performRefreshSteps() async {
         Self.logger.info("WalletManager.performRefresh")
-        
+
         #if DEBUG
         Self.logger.debug("📍 [ADDRESS TRACE] WalletManager.performRefresh() starting address load")
         Self.logger.debug("   📞 Called from:")

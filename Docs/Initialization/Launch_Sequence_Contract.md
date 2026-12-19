@@ -584,14 +584,20 @@ to a terminated app launched it, the root view's `onAppear` fired in the
 background state, and the guard built nothing.
 Enforced: `BackgroundActivityAssertion.swift`,
 `DeviceRegistrationService.swift` (`registerCurrentDevice`),
-`WalletManager+Notifications.swift` (background wallet open),
-`BarkWalletFFI.swift` (`getWalletDirectory`), `AppRuntime.obtain`,
+`WalletManager+Notifications.swift` (background wallet open, mailbox push
+refresh), `BarkWalletFFI.swift` (`getWalletDirectory`), `AppRuntime.obtain`,
 `AppRootView_iOS.buildRuntimeIfForeground`,
-`BackgroundTaskCoordinator.walletManager(for:)`. Narrower than the title
-(audit 2026-11-12): the assertion has those two call sites plus the runtime
-build, and `getWalletDirectory` still creates the directory and runs the
-`.test` probe when the directory is missing — now on first demand, not in
-`App.init`.
+`BackgroundTaskCoordinator.walletManager(for:)`, and since 2026-12-19
+(`Features/Background_Execution.md` §4 writer audit) the writers that run
+outside a wake span: `WalletNotificationService.handleNotification`
+(bark's event stream, `wallet-event`), `WalletManager.performRefresh`
+(`wallet-refresh`), `WalletManager.refreshAfterVTXOChange`
+(`vtxo-change-refresh`) and `WalletDataCleanupService.deleteWalletData`
+(`wallet-deletion`). Wider than the title since then: the event stream and
+the foreground refresh are not wake paths, but they are the writers a
+backgrounding suspends mid-commit. `getWalletDirectory` still creates the
+directory and runs the `.test` probe when the directory is missing — on
+first demand, not in `App.init`.
 Test: `AppRuntimeOwnershipTests` (one runtime per process, whichever
 trigger asks first); the kill itself is only observable in Organizer.
 

@@ -237,25 +237,33 @@ class WalletNotificationService {
 
     // MARK: - Notification Handling
 
-    /// Handle an incoming wallet notification
+    /// Handle an incoming wallet notification.
+    ///
+    /// The whole handler runs under one task assertion: every case below
+    /// writes SwiftData rows (the movement upsert, the balance persist), and
+    /// this loop is its own Task, so a movement event emitted by the sync
+    /// inside a push wake is handled after `refresh()` has returned and the
+    /// wake's `mailbox-push-refresh` span has ended. A process suspended
+    /// mid-write is killed (0xdead10cc; launch contract rule 25,
+    /// `Features/Background_Execution.md` §4 writer audit, DECIDED 2026-12-19).
     private func handleNotification(_ notification: WalletNotification) async {
-        
-        
-        switch notification {
-        case .movementCreated(let movement):
-            logger.info("Movement created: ID \(movement.id)")
-            await handleMovementCreated(movement)
+        await withBackgroundActivityAssertion("wallet-event") {
+            switch notification {
+            case .movementCreated(let movement):
+                logger.info("Movement created: ID \(movement.id)")
+                await handleMovementCreated(movement)
 
-        case .movementUpdated(let movement):
-            logger.info("Movement updated: ID \(movement.id)")
-            await handleMovementUpdated(movement)
+            case .movementUpdated(let movement):
+                logger.info("Movement updated: ID \(movement.id)")
+                await handleMovementUpdated(movement)
 
-        case .channelLagging:
-            logger.warning("Channel lagging - triggering full refresh")
-            await handleChannelLagging()
-            
-        @unknown default:
-            logger.warning("Unrecognized notification received: \(String(describing: notification))")
+            case .channelLagging:
+                logger.warning("Channel lagging - triggering full refresh")
+                await handleChannelLagging()
+
+            @unknown default:
+                logger.warning("Unrecognized notification received: \(String(describing: notification))")
+            }
         }
     }
 
