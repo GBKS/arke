@@ -963,12 +963,17 @@ extension WalletManager {
         Self.logger.info("🔄 [WalletManager] Resetting state for migration (preserving SwiftData)...")
         
         // Stop all background services. A demoted device no longer holds the
-        // wallet that a pending "Time to Refresh" reminder was scheduled for,
-        // so drop the reminder along with the service (deletion does the same
-        // in clearLocalNotificationsAndLiveActivities).
+        // wallet that a pending "Time to Refresh" reminder or an exit
+        // check-in reminder was scheduled for, so drop both along with the
+        // services (deletion does the same in
+        // clearLocalNotificationsAndLiveActivities; the check-in half was
+        // missing until 2026-12-19, fault-class pass 2026-11-23).
         exitProgressionService?.stop()
         roundProgressionService?.stop()
         vtxoRefreshService?.cancelScheduledNotification()
+        #if os(iOS)
+        await ExitProgressionNotifications.shared.cancelAllCheckInReminders()
+        #endif
         vtxoRefreshService?.stop()
         lightningClaimService?.stop()
         walletNotificationService?.stop()
