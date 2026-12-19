@@ -125,6 +125,12 @@ struct RefreshModalView: View {
                 dismiss()
             }
         }
+        .onChange(of: manager.isInitialized) { _, isInitialized in
+            // Opened before the wallet handle was set (contract rule 7b):
+            // the one-shot `.task` load found nothing, so load again now
+            guard isInitialized else { return }
+            Task { await viewModel?.loadData() }
+        }
         .task {
             if viewModel == nil {
                 viewModel = BalanceRefreshStatusViewModel(walletManager: manager)
