@@ -178,18 +178,23 @@ struct SwiftDataHelper {
             }
             
             if shouldDeleteStore {
-                print("🗑️ Deleting existing store and creating new one...")
+                print("🗑️ Moving the existing store aside and creating a new one...")
                 
-                // Delete existing store files
-                deleteExistingStore()
+                // Move the store files aside rather than deleting them: the
+                // error may be transient, and what was written but not yet
+                // exported to CloudKit (or lives in a local-only container)
+                // has no other copy. The previous set-aside is dropped, so
+                // disk use stays bounded (Tier 1 "SwiftDataHelper deletes
+                // the store on any load error", 2026-12-20).
+                setAsideExistingStore()
                 
                 // Try creating container again
                 do {
                     let container = try ModelContainer(for: schema, configurations: configuration)
-                    print("✅ ModelContainer created successfully after store deletion")
+                    print("✅ ModelContainer created successfully after setting the store aside")
                     return container
                 } catch {
-                    print("❌ Failed to create ModelContainer even after deleting store: \(error)")
+                    print("❌ Failed to create ModelContainer even after setting the store aside: \(error)")
                     fatalError("Could not create ModelContainer: \(error)")
                 }
             } else {
@@ -198,6 +203,85 @@ struct SwiftDataHelper {
         }
     }
     
+    /// Folder, under Application Support, that holds the store files set
+    /// aside by the last failed load. One generation is kept.
+    static let setAsideFolderName = "SwiftDataStore-SetAside"
+
+    /// Moves every `*.store`, `-shm` and `-wal` file in Application Support
+    /// into `setAsideFolderName`, replacing the previous set-aside. Falls
+    /// back to deleting a file that cannot be moved, so the rebuild below
+    /// still gets a clean directory.
+    static func setAsideExistingStore(in directory: URL? = nil) {
+        let fileManager = FileManager.default
+        guard let appSupportURL = directory ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            print("❌ Could not find application support directory")
+            return
+        }
+        let setAsideURL = appSupportURL.appendingPathComponent(setAsideFolderName, isDirectory: true)
+        guard fileManager.fileExists(atPath: appSupportURL.path) else { return }
+        let storeFiles: [URL]
+        do {
+            storeFiles = try fileManager.contentsOfDirectory(at: appSupportURL, includingPropertiesForKeys: nil)
+                .filter { isStoreFile($0.lastPathComponent) }
+        } catch {
+            print("⚠️ Could not list the store directory: \(error)")
+            return
+        }
+        guard !storeFiles.isEmpty else { return }
+
+        // Prepare the set-aside folder; if that fails, fall back to deleting
+        // the files one by one, as before, rather than leaving the broken
+        // store in place for the rebuild to hit again (review 2026-12-20 F6)
+        var folderReady = false
+        do {
+            if fileManager.fileExists(atPath: setAsideURL.path) {
+                try fileManager.removeItem(at: setAsideURL)
+            }
+            try fileManager.createDirectory(at: setAsideURL, withIntermediateDirectories: true)
+            folderReady = true
+        } catch {
+            print("⚠️ Could not prepare the set-aside folder, deleting the store files instead: \(error)")
+        }
+        for fileURL in storeFiles {
+            if folderReady {
+                let target = setAsideURL.appendingPathComponent(fileURL.lastPathComponent)
+                do {
+                    try fileManager.moveItem(at: fileURL, to: target)
+                    print("📦 Set aside: \(fileURL.lastPathComponent)")
+                    continue
+                } catch {
+                    print("⚠️ Could not set aside \(fileURL.lastPathComponent), deleting it: \(error)")
+                }
+            }
+            do {
+                try fileManager.removeItem(at: fileURL)
+                print("🗑️ Deleted: \(fileURL.lastPathComponent)")
+            } catch {
+                print("⚠️ Failed to delete \(fileURL.lastPathComponent): \(error)")
+            }
+        }
+    }
+
+    /// Removes the set-aside copy. Called by `WalletDataCleanupService` on
+    /// every deletion: the copy holds the deleted wallet's payment metadata.
+    static func removeSetAsideStore(in directory: URL? = nil) {
+        let fileManager = FileManager.default
+        guard let appSupportURL = directory ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
+        let setAsideURL = appSupportURL.appendingPathComponent(setAsideFolderName, isDirectory: true)
+        guard fileManager.fileExists(atPath: setAsideURL.path) else { return }
+        do {
+            try fileManager.removeItem(at: setAsideURL)
+            print("🗑️ Removed the set-aside store copy")
+        } catch {
+            print("⚠️ Could not remove the set-aside store copy: \(error)")
+        }
+    }
+
+    /// The SwiftData store file and its SQLite sidecars.
+    nonisolated static func isStoreFile(_ fileName: String) -> Bool {
+        fileName.hasSuffix(".store") || fileName.hasSuffix(".store-shm") || fileName.hasSuffix(".store-wal")
+    }
+
     /// Deletes existing SwiftData store files from the app support directory
     private static func deleteExistingStore() {
         guard let appSupportURL = FileManager.default.urls(for: .applicationSupportDirectory, 
@@ -226,9 +310,7 @@ struct SwiftDataHelper {
             // Delete all .store files and their associated files
             for fileURL in contents {
                 let fileName = fileURL.lastPathComponent
-                if fileName.hasSuffix(".store") || 
-                   fileName.hasSuffix(".store-shm") || 
-                   fileName.hasSuffix(".store-wal") {
+                if isStoreFile(fileName) {
                     do {
                         try fileManager.removeItem(at: fileURL)
                         print("🗑️ Deleted: \(fileName)")

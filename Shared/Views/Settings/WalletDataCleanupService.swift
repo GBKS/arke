@@ -509,7 +509,10 @@ class WalletDataCleanupService {
             #endif
         }
 
-        // Step 4: Clear UserDefaults
+        // Step 4: Clear UserDefaults, and the store files a failed load set
+        // aside (plaintext payment metadata of this wallet; review
+        // 2026-12-20 F3)
+        SwiftDataHelper.removeSetAsideStore()
         updateProgress(.clearingUserDefaults, message: "Clearing user preferences...")
         clearUserDefaults()
         summary.userDefaultsCleared = true
@@ -1269,6 +1272,10 @@ enum SharedStateWipeCoverage {
         // Server refresh-rejection back-off (RefreshRejectionBackoff); a
         // cache of server verdicts about this wallet's VTXOs
         Entry(key: "com.arke.refresh.rejectedInputs",      store: "UserDefaults",    scope: .deviceLocal),
+        // Store files a failed SwiftData load moved aside (SwiftDataHelper,
+        // 2026-12-20): this wallet's payment metadata, removed on every
+        // deletion
+        Entry(key: "SwiftDataStore-SetAside/",             store: "Application Support", scope: .deviceLocal),
         // What the user did with the denied-permission expiry notice
         // (ExpiryNoticeDismissals): about this device's permission
         Entry(key: "com.arke.refresh.expiryNoticeDismissals", store: "UserDefaults", scope: .deviceLocal),
