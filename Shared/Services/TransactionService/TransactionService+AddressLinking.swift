@@ -44,10 +44,13 @@ extension TransactionService {
         
         // Handle received transactions: mark address as used
         if transaction.type == "received" {
-            await addressService.markAddressAsUsed(
+            let marked = await addressService.markAddressAsUsed(
                 address: address,
                 transaction: transaction
             )
+            if !marked {
+                unlinkedReceiveCount += 1
+            }
             
             // Link the address to transaction
             if let persistentAddr = await addressService.getAddressByString(address) {

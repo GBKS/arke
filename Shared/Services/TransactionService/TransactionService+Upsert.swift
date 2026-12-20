@@ -74,6 +74,7 @@ extension TransactionService {
             var updatedCount = 0
             var preservedTagCount = 0
             var autoAssignedCount = 0
+            unlinkedReceiveCount = 0
             // Newest date among the rows inserted in this pass. The row date is
             // bark's `completed_at ?? created_at`, stamped with the local clock
             // when bark wrote it, so the age at save is the bark-to-screen lag
@@ -191,6 +192,9 @@ extension TransactionService {
             }
             if autoAssignedCount > 0 {
                 Self.logger.info("🔗 Auto-assigned \(autoAssignedCount) transaction(s) to contacts based on address matching")
+            }
+            if unlinkedReceiveCount > 0 {
+                Self.logger.info("ℹ️ \(self.unlinkedReceiveCount) received row(s) had no address in the history (expected after a wipe or import)")
             }
             Self.logger.info("🏷️ Preserved \(preservedTagCount) tag assignments across updates")
 

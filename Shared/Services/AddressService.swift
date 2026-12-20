@@ -164,11 +164,16 @@ class AddressService {
     
     // MARK: - Internal Address Management
     
-    /// Mark address as used when transaction is detected
-    func markAddressAsUsed(address: String, transaction: PersistentTransaction?) async {
+    /// Mark address as used when transaction is detected.
+    /// - Returns: `false` when the address is not in the history, which is
+    ///   routine after a wipe (the history goes with the wallet, the
+    ///   movements come back from bark); the caller counts those and logs
+    ///   once per pass instead of one line per movement (319 lines in the
+    ///   2026-11-13 export).
+    @discardableResult
+    func markAddressAsUsed(address: String, transaction: PersistentTransaction?) async -> Bool {
         guard let persistentAddress = await getAddressByString(address) else {
-            print("⚠️ Address not found in database: \(address)")
-            return
+            return false
         }
         
         // Update usage statistics
@@ -190,6 +195,7 @@ class AddressService {
         } catch {
             print("❌ Failed to mark address as used: \(error)")
         }
+        return true
     }
     
     /// Check if an address belongs to this wallet

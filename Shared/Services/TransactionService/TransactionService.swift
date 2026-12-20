@@ -78,6 +78,10 @@ class TransactionService {
     
     // Internal use by extensions only.
     var modelContext: ModelContext?
+    /// Received rows whose address is not in the address history, counted
+    /// by `linkTransactionToAddress` and logged once per upsert pass
+    /// (routine after a wipe: the history goes with the wallet).
+    var unlinkedReceiveCount = 0
     /// Both upsert paths (full list and single notification movement)
     /// serialize on this key, so a notification cannot insert a row inside
     /// a full pass's suspension points and have the pass insert it again
