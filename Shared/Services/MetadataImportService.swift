@@ -48,11 +48,19 @@ enum MetadataImportPolicy {
         value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
+    /// Name matching for tags and contacts: the app-wide look-alike key
+    /// (`NameComparisonKey`), so a Cyrillic "Alice" or "Alice\u{200B}" is the
+    /// same name as "Alice". Addresses keep `normalize`; a look-alike
+    /// character in an address is simply a different (invalid) address.
+    static func normalizeName(_ value: String) -> String {
+        NameComparisonKey.make(value)
+    }
+
     /// Local tag the imported tag merges into, if any: UUID first, then name
     static func matchTag(importedId: UUID, importedName: String,
                          localIds: Set<UUID>, localIdsByName: [String: UUID]) -> UUID? {
         if localIds.contains(importedId) { return importedId }
-        return localIdsByName[normalize(importedName)]
+        return localIdsByName[normalizeName(importedName)]
     }
 
     /// Local contact the imported contact merges into, if any: UUID first,
@@ -114,15 +122,15 @@ enum MetadataImportPolicy {
     ///   takes nothing, since nothing written to it could be undone.
     /// - No match but a name the user already uses: skipped. Contact names
     ///   are unique in the app (ContactValidation), and a same-name contact
-    ///   next to a trusted one is how a payment gets misdirected. The check is
-    ///   exact after trimming and lowercasing, so it doesn't catch look-alike
-    ///   spellings.
+    ///   next to a trusted one is how a payment gets misdirected. Names
+    ///   compare by `NameComparisonKey` (case, width, diacritics, invisible
+    ///   characters and common Cyrillic/Greek look-alikes folded).
     /// - Otherwise the contact is created.
     static func planContacts(_ imported: [ExportedContact],
                              local: MetadataImportContactSnapshot) -> MetadataImportContactPlan {
         var plan = MetadataImportContactPlan()
         var knownAddresses = Set(local.idsByAddress.keys)
-        var usedNames = Set(local.namesById.values.map { normalize($0) })
+        var usedNames = Set(local.namesById.values.map { normalizeName($0) })
         var seenIds: Set<UUID> = []
 
         for contact in imported {
@@ -139,8 +147,8 @@ enum MetadataImportPolicy {
                 } else {
                     let addresses = planAddresses(contact.addresses, existingNormalized: knownAddresses)
                     plan.rejectedAddresses += addresses.rejectedCount
-                    let newName = normalize(contact.name)
-                    let renamesOntoUsedName = newName != normalize(local.namesById[localId] ?? "")
+                    let newName = normalizeName(contact.name)
+                    let renamesOntoUsedName = newName != normalizeName(local.namesById[localId] ?? "")
                         && usedNames.contains(newName)
                     let overwrite = localId == contact.id
                         && !renamesOntoUsedName
@@ -149,12 +157,12 @@ enum MetadataImportPolicy {
                     if overwrite { usedNames.insert(newName) }
                     action = .merge(localId: localId, overwriteFields: overwrite, additions: addresses.accepted)
                 }
-            } else if usedNames.contains(normalize(contact.name)) {
+            } else if usedNames.contains(normalizeName(contact.name)) {
                 action = .skipNameMatch
             } else {
                 let addresses = planAddresses(contact.addresses, existingNormalized: knownAddresses)
                 plan.rejectedAddresses += addresses.rejectedCount
-                usedNames.insert(normalize(contact.name))
+                usedNames.insert(normalizeName(contact.name))
                 action = .create(addresses: addresses.accepted)
             }
 
@@ -426,7 +434,7 @@ struct MetadataImportService {
         // imported id's assignments (no timestamp to arbitrate fields with).
         let localTags = try context.fetch(FetchDescriptor<PersistentTag>())
         var tagsById = Dictionary(localTags.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        var tagsByName = Dictionary(localTags.map { (MetadataImportPolicy.normalize($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+        var tagsByName = Dictionary(localTags.map { (MetadataImportPolicy.normalizeName($0.name), $0) }, uniquingKeysWith: { first, _ in first })
 
         var tagForImportedId: [UUID: PersistentTag] = [:]
         for imported in file.tags {
@@ -435,7 +443,7 @@ struct MetadataImportService {
                 byId.colorHex = imported.colorHex
                 byId.emoji = imported.emoji
                 tagForImportedId[imported.id] = byId
-            } else if let byName = tagsByName[MetadataImportPolicy.normalize(imported.name)] {
+            } else if let byName = tagsByName[MetadataImportPolicy.normalizeName(imported.name)] {
                 tagForImportedId[imported.id] = byName
             } else {
                 let tag = PersistentTag(id: imported.id, name: imported.name, colorHex: imported.colorHex,
@@ -443,7 +451,7 @@ struct MetadataImportService {
                                         isSystemTag: imported.isSystemTag)
                 context.insert(tag)
                 tagsById[tag.id] = tag
-                tagsByName[MetadataImportPolicy.normalize(tag.name)] = tag
+                tagsByName[MetadataImportPolicy.normalizeName(tag.name)] = tag
                 tagForImportedId[imported.id] = tag
                 createdTags += 1
             }
@@ -576,7 +584,7 @@ struct MetadataImportService {
         init(context: ModelContext) throws {
             let tags = try context.fetch(FetchDescriptor<PersistentTag>())
             tagIds = Set(tags.map(\.id))
-            tagIdsByName = Dictionary(tags.map { (MetadataImportPolicy.normalize($0.name), $0.id) }, uniquingKeysWith: { first, _ in first })
+            tagIdsByName = Dictionary(tags.map { (MetadataImportPolicy.normalizeName($0.name), $0.id) }, uniquingKeysWith: { first, _ in first })
 
             let transactions = try context.fetch(FetchDescriptor<PersistentTransaction>())
             txids = Set(transactions.map(\.txid))

@@ -10102,6 +10102,17 @@
         }
       }
     },
+    "contact_name_unknown" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unknown"
+          }
+        }
+      }
+    },
     "contacts_add_addresses_help" : {
       "localizations" : {
         "de" : {
@@ -29240,6 +29251,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已刪除：%@"
+          }
+        }
+      }
+    },
+    "settings_devices_check_failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This device’s own identity couldn’t be read, so your other devices can’t be listed right now."
           }
         }
       }

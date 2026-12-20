@@ -22,10 +22,14 @@ struct ContactValidation {
         return !trimmedName.isEmpty && trimmedName.count <= 50
     }
     
+    /// Compared by `NameComparisonKey`, so a look-alike spelling (Cyrillic
+    /// letters, invisible characters, stray punctuation) counts as the same
+    /// name: a second "Alice" next to a trusted one is how a payment gets
+    /// misdirected.
     var nameExists: Bool {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = NameComparisonKey.make(name)
         return existingContacts.contains { existingContact in
-            existingContact.cachedName.lowercased() == trimmedName.lowercased() &&
+            NameComparisonKey.make(existingContact.cachedName) == key &&
             existingContact.id != editingContactId
         }
     }

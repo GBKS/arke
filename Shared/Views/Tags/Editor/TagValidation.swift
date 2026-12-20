@@ -28,9 +28,12 @@ struct TagValidation {
         !trimmedName.isEmpty && name.count <= 30
     }
     
+    /// Compared by `NameComparisonKey` (look-alike spellings count as the
+    /// same name), like contact names.
     var nameExists: Bool {
-        existingTags.contains { existingTag in
-            existingTag.name.lowercased() == trimmedName.lowercased() && 
+        let key = NameComparisonKey.make(name)
+        return existingTags.contains { existingTag in
+            NameComparisonKey.make(existingTag.name) == key &&
             existingTag.id != editingTagId
         }
     }

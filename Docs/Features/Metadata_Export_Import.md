@@ -271,9 +271,12 @@ Christoph: both Tier 1, the residuals kept as one entry):
 - Two local rows with the same contact UUID (CloudKit has no unique
   constraint): the snapshot sorts, `contactsById` keeps the first fetched,
   so preview and apply could name different rows. Not traced.
-- Look-alike names (Cyrillic letters, trailing punctuation, zero-width
-  characters) pass the name skip, and new contacts appear only as a count.
-  The same gap exists in `PaymentInfoReceivedSheet.createContact`.
+- ~~Look-alike names (Cyrillic letters, trailing punctuation, zero-width
+  characters) pass the name skip~~ — fixed 2026-12-20: `NameComparisonKey`
+  is the comparison for `MetadataImportPolicy.normalizeName` (every name
+  site; addresses keep `normalize`), both editors and
+  `PaymentInfoReceivedSheet.createContact` (`uniqueDisplayName`). Still
+  open: new contacts appear only as a count.
 
 **Not verified:** the CloudKit-during-preview path on a device, and the
 desktop build (parked, not built). The sheet itself was tested by

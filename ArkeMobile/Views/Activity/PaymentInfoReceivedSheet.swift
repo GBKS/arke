@@ -203,8 +203,15 @@ struct PaymentInfoReceivedSheet: View {
         isCreatingContact = true
         
         do {
-            // Create contact model with data from received payment info
-            let contactName = parsedURI.label ?? "Unknown"
+            // Create contact model with data from received payment info.
+            // The name comes from the other device's label: strip invisible
+            // characters and never collide with an existing contact by
+            // look-alike spelling (Tier 1 "Look-alike contact names")
+            let contactName = NameComparisonKey.uniqueDisplayName(
+                from: parsedURI.label,
+                existing: manager.contacts.map(\.cachedName),
+                fallback: String(localized: "contact_name_unknown", defaultValue: "Unknown")
+            )
             let newContactModel = ContactModel(
                 cachedName: contactName,
                 avatarData: receivedInfo.avatarData,

@@ -50,12 +50,10 @@ struct TagEditor: View {
         )
     }
     
+    /// Through `TagValidation`, so the editor and the import agree on what
+    /// a duplicate is (look-alike spellings included; review 2026-12-20 F1)
     private var nameExists: Bool {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return tagService.tags.contains { existingTag in
-            existingTag.name.lowercased() == trimmedName.lowercased() && 
-            existingTag.id != editingTag?.id
-        }
+        validation.nameExists
     }
     
     private var isValidName: Bool {
