@@ -609,6 +609,11 @@ class WalletDataCleanupService {
         // Reset initial sync completion marker
         UserDefaults.standard.removeObject(forKey: UserDefaults.initialSyncCompletedKey)
 
+        // Reset the fiat currency choice (a preference of this wallet's
+        // user); the rates cache file is kept, it is public market data
+        // (DECIDED 2026-10-10)
+        UserDefaults.standard.removeObject(forKey: UserDefaults.fiatCurrencyKey)
+
         // Forget this device's demotion breadcrumb: a verdict about a wallet
         // this device no longer has. Left in place it blocks the next create
         // or import on this device as "demoted" at every launch (device run
@@ -1272,6 +1277,12 @@ enum SharedStateWipeCoverage {
         // Server refresh-rejection back-off (RefreshRejectionBackoff); a
         // cache of server verdicts about this wallet's VTXOs
         Entry(key: "com.arke.refresh.rejectedInputs",      store: "UserDefaults",    scope: .deviceLocal),
+        // The fiat currency choice: wiped on every deletion, the next wallet
+        // chooses again (DECIDED 2026-10-10)
+        Entry(key: "fiatCurrency",                         store: "UserDefaults",    scope: .deviceLocal),
+        // Deliberately survives deletion: public market data, not wallet
+        // state, and re-fetched on its own schedule (DECIDED 2026-10-10)
+        Entry(key: "Rates/rates-cache.json",               store: "Application Support", scope: .deviceLocal),
         // Store files a failed SwiftData load moved aside (SwiftDataHelper,
         // 2026-12-20): this wallet's payment metadata, removed on every
         // deletion
