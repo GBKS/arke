@@ -576,7 +576,9 @@ the two-device ghost run the Tier 1 entry still owes.
 **Status: DONE 2026-12-05.** Built and reviewed 2026-12-04; simplified
 2026-12-05 after a second look (below); both rulings DECIDED 2026-12-05:
 keep the dead end, and close on the pure suite plus the two review passes,
-since nothing can induce the fault on a device.
+since nothing can induce the fault on a device. Follow-up 2026-12-20: both
+Devices screens now say why the list is empty under the fault
+(`settings_devices_check_failed`), matching the delete screen's copy.
 
 **Item.** Tier 0 "A device-ID keychain read failure makes the delete
 override appear" (CONFIRMED by trace, code review 2026-10-21; queue item 3).

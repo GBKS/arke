@@ -97,6 +97,14 @@ struct LinkedDevicesView: View {
                         }
                     }
 
+                    // Say why the list is empty under that fault, as the
+                    // delete screen does (`Wallet_Deletion_Ghost_Hardening.md` §11)
+                    if otherDeviceReport?.ownIdentityUnknown == true {
+                        Text(String(localized: "settings_devices_check_failed", defaultValue: "This device’s own identity couldn’t be read, so your other devices can’t be listed right now."))
+                            .font(.system(size: 12))
+                            .foregroundColor(.secondary)
+                    }
+
                     // Danger zone
                     if !otherDevices.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {

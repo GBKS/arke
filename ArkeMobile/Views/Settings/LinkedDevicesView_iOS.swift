@@ -80,6 +80,15 @@ struct LinkedDevicesView_iOS: View {
                         showingUnlinkConfirmation = true
                     })
                 }
+
+                // Say why the list is empty under that fault, as the delete
+                // screen does (`Wallet_Deletion_Ghost_Hardening.md` §11)
+                if otherDeviceReport?.ownIdentityUnknown == true {
+                    Text(String(localized: "settings_devices_check_failed", defaultValue: "This device’s own identity couldn’t be read, so your other devices can’t be listed right now."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .listRowBackground(Color.clear)
+                }
             }
             
             // One action by role (Device_Linking.md §5.1). A secondary always
