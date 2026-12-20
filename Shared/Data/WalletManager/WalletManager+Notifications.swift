@@ -213,9 +213,10 @@ extension WalletManager {
             }
         }
 
-        // Clear the dedupe state so this registration isn't skipped as an
-        // unchanged duplicate (mirrors what the in-process timer does before
-        // calling onNeedsRefresh)
+        // Mark the registration as forced so it is neither skipped as an
+        // unchanged duplicate nor as "not yet due" (mirrors what the
+        // in-process timer does before calling onNeedsRefresh); the stored
+        // record stays until the mint replaces it
         relayRegistrationService?.forceRefresh()
 
         return await mintAndRegisterWithRelay(trigger: trigger) ? .refreshed : .failed
@@ -282,8 +283,8 @@ extension WalletManager {
         // or the token is past the midpoint of its 30-day life. Otherwise a
         // launch, a foreground return or the APNs token observer (which all
         // fire every launch) would each mint a new token the hash dedupe
-        // can't catch. forceRefresh() (timer/BGTask/wake-push paths) clears
-        // the state so those always re-register. Skips aren't journaled -
+        // can't catch. forceRefresh() (timer/BGTask/wake-push paths) marks
+        // the registration forced so those always re-register. Skips aren't journaled -
         // the journal records actual relay traffic only.
         let currentToken = UserDefaults.standard.string(forKey: "apns_device_token")
         if let relayService = relayRegistrationService,

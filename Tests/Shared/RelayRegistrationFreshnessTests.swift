@@ -114,6 +114,39 @@ struct RelayRegistrationRenewalTests {
         #expect(needsRenewal(elapsed: 60, registeredToken: nil))
         #expect(needsRenewal(elapsed: 60, registeredMailbox: nil))
     }
+
+    // MARK: - Skip decision (solicited renewals keep the old record)
+
+    // The timer, BGTask and wake-push paths used to clear the stored record
+    // so `registerDevice` would not skip the mint as an unchanged duplicate;
+    // an offline mint failure then left `renewalDate` nil until a later
+    // foreground mint (code-review 2026-10-21). They now set a forced flag
+    // and the record stands until replaced.
+
+    @Test("An unchanged, live token is skipped unless forced")
+    func unchangedLiveTokenIsSkipped() {
+        let now = Date()
+        #expect(RelayRegistrationService.shouldSkipRegistration(
+            forced: false, storedAuthHash: "h1", newAuthHash: "h1",
+            expiresAt: now.addingTimeInterval(day), now: now))
+        #expect(!RelayRegistrationService.shouldSkipRegistration(
+            forced: true, storedAuthHash: "h1", newAuthHash: "h1",
+            expiresAt: now.addingTimeInterval(day), now: now))
+    }
+
+    @Test("A changed, expired or unknown token is never skipped")
+    func changedOrExpiredTokenIsNotSkipped() {
+        let now = Date()
+        #expect(!RelayRegistrationService.shouldSkipRegistration(
+            forced: false, storedAuthHash: "h1", newAuthHash: "h2",
+            expiresAt: now.addingTimeInterval(day), now: now))
+        #expect(!RelayRegistrationService.shouldSkipRegistration(
+            forced: false, storedAuthHash: "h1", newAuthHash: "h1",
+            expiresAt: now, now: now))
+        #expect(!RelayRegistrationService.shouldSkipRegistration(
+            forced: false, storedAuthHash: nil, newAuthHash: "h1",
+            expiresAt: nil, now: now))
+    }
 }
 
 /// Pins the UserDefaults round trip of the persisted registration: what a

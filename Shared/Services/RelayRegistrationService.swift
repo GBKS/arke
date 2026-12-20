@@ -159,7 +159,11 @@ class RelayRegistrationService {
     /// `forceRefresh()` first and never consult this — they only run when
     /// the relay or the scheduler asked for a refresh.
     func needsRenewal(currentDeviceToken: String?, currentMailboxId: String) -> Bool {
-        Self.needsRenewal(
+        // A solicited path asked for a fresh registration and the mint has
+        // not replaced the record yet (a wake push can arrive before the
+        // midpoint; the old record is kept on purpose, see `renewalForced`)
+        if renewalForced { return true }
+        return Self.needsRenewal(
             registeredAt: registration.registeredAt,
             expiresAt: registration.expiresAt,
             registeredDeviceToken: registration.deviceToken,
@@ -235,6 +239,29 @@ class RelayRegistrationService {
     /// re-register it.
     var onNeedsRefresh: (() async -> Void)?
 
+    /// Set by the solicited paths (timer, BGTask, wake push) so the next
+    /// `registerDevice` is never skipped as an unchanged duplicate. Replaces
+    /// clearing `registration`: wiping the record left `renewalDate` nil
+    /// after an offline mint failure, so the BGTask was submitted undated
+    /// and X-Ray showed no expiry until a later mint succeeded (code-review
+    /// 2026-10-21). The old record now stands until the mint replaces it.
+    /// In-memory only: after a relaunch the dates decide on their own.
+    private var renewalForced = false
+
+    /// Whether `registerDevice` may skip the relay call: the same token the
+    /// relay already holds, still live, and no solicited path asked for a
+    /// fresh registration.
+    nonisolated static func shouldSkipRegistration(
+        forced: Bool,
+        storedAuthHash: String?,
+        newAuthHash: String,
+        expiresAt: Date?,
+        now: Date
+    ) -> Bool {
+        guard !forced, let expiresAt, storedAuthHash == newAuthHash else { return false }
+        return now < expiresAt
+    }
+
     // MARK: - Initialization
 
     init(
@@ -306,7 +333,13 @@ class RelayRegistrationService {
     ) async throws {
         // Check if we need to re-register based on auth hash
         let authHash = hashAuthorization(authorizationHex)
-        if authHash == registration.authHash, let expiresAt = registration.expiresAt, Date() < expiresAt {
+        if Self.shouldSkipRegistration(
+            forced: renewalForced,
+            storedAuthHash: registration.authHash,
+            newAuthHash: authHash,
+            expiresAt: registration.expiresAt,
+            now: Date()
+        ) {
             Self.logger.info("ℹ️ Skipping registration - auth unchanged and not expired")
             return
         }
@@ -353,6 +386,7 @@ class RelayRegistrationService {
                 deviceToken: deviceToken,
                 mailboxId: mailboxId
             )
+            renewalForced = false
 
             // Schedule the in-process renewal timer
             scheduleAuthRefresh()
@@ -468,12 +502,14 @@ class RelayRegistrationService {
             Self.logger.notice("🔄 Auto-refreshing authorization (foreground timer fired)")
             BackgroundEventJournal.record(.foregroundTimerFired)
 
-            // Clear cached state so the upcoming registerDevice() call (made
-            // by the handler with access to the wallet) isn't skipped as a
-            // no-op duplicate, then mint + send a fresh authorization. Not
-            // forceRefresh(): that cancels this very task, and a cancelled
-            // task's URLSession call throws before it reaches the relay.
-            self.registration = .empty
+            // Ask for a fresh registration so the upcoming registerDevice()
+            // call (made by the handler with access to the wallet) isn't
+            // skipped as a no-op duplicate, then mint + send a fresh
+            // authorization. The stored record stays until the mint replaces
+            // it. Not forceRefresh(): that cancels this very task, and a
+            // cancelled task's URLSession call throws before it reaches the
+            // relay.
+            self.renewalForced = true
             await self.onNeedsRefresh?()
         }
     }
@@ -482,7 +518,7 @@ class RelayRegistrationService {
     /// push, auth errors) call this so the next mint is never skipped as
     /// fresh or as an unchanged duplicate.
     func forceRefresh() {
-        registration = .empty
+        renewalForced = true
         refreshTimer?.cancel()
     }
     
