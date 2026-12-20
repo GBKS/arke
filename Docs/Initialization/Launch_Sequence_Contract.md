@@ -215,11 +215,11 @@ Reminders used to be scheduled only at exit start and cancelled on launch,
 so any relaunch mid-exit permanently disarmed them; re-arming before the
 first pass arms them for replayed already-finished exits.
 Enforced: `ExitProgressionService+LiveActivity.swift`
-(`rescheduleCheckInRemindersIfNeeded`), `ArkeMobile.swift` (scene phase).
-Not covered: `NotificationsSettingView_iOS` arms the sequence on `isActive`,
-`userCheckedIn` re-arms unconditionally, and its foreground gate
-`hasActiveExits()` tests for a Live Activity, not an exit (audit
-2026-11-12, filed in Tier 3 Exits). Test: none.
+(`rescheduleCheckInRemindersIfNeeded`, also the tail of `userCheckedIn`;
+`hasActiveExits()` is true for a Live Activity or an in-flight exit in the
+manager's cache), `ArkeMobile.swift` (scene phase),
+`NotificationsSettingView_iOS` (arms on `isInFlight`). The three gaps the
+2026-11-12 audit listed (A.6) closed 2026-12-20. Test: none.
 
 **13a. The exit path depends on the same operator as the Ark server (known limit, DECIDED 2026-10-10).**
 Exit progression reads the chain through the configured Esplora, and on

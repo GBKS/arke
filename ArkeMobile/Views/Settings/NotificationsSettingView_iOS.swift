@@ -197,8 +197,10 @@ struct NotificationsSettingView_iOS: View {
                 await readSystemPermission()
 
                 // One global setting: restore exit check-in reminders
-                // if a forced move is underway
-                if let exits = try? await manager.getExitVtxos(), exits.contains(where: { $0.isActive }) {
+                // if a forced move is underway. `isInFlight`, not
+                // `isActive`: cancelled exits linger in bark's list and
+                // must not arm reminders (contract rules 9 and 13).
+                if let exits = try? await manager.getExitVtxos(), exits.contains(where: { $0.isInFlight }) {
                     await ExitProgressionNotifications.shared.scheduleCheckInSequence()
                 }
 

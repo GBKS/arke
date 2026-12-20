@@ -275,7 +275,9 @@ extension ExitProgressionService {
         await checkAndProgressExits()
         await walletManager?.refreshAfterVTXOChange()
         await updateAllLiveActivities()
-        await ExitProgressionNotifications.shared.scheduleCheckInSequence()
+        // Re-arm only while exits are still in flight; the pass above may
+        // have claimed the last one (contract rule 13).
+        await rescheduleCheckInRemindersIfNeeded()
     }
 
     // MARK: - Cleanup
@@ -290,9 +292,15 @@ extension ExitProgressionService {
         }
     }
 
-    /// Whether there is currently a Live Activity running.
+    /// Whether a foreground check-in has anything to do: an exit is in
+    /// flight in the manager's exit cache, or a Live Activity is still up
+    /// (its final update after the last claim is also check-in work).
+    /// The cache keeps this off the FFI on every foreground with no exits;
+    /// the Live Activity alone missed exits on devices with activities
+    /// turned off (contract rule 13, audit 2026-11-12 A.6).
     func hasActiveExits() async -> Bool {
-        return Self.activeActivity != nil
+        if Self.activeActivity != nil { return true }
+        return walletManager?.hasActiveUnilateralExits ?? false
     }
 
     // MARK: - Content State Building
