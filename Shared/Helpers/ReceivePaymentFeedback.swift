@@ -11,13 +11,15 @@ import Bark
 import ArkeUI
 
 /// Plays `PaymentFeedback.paymentReceived` for incoming movements while
-/// `isActive` is true.
+/// `isActive` is true, and for onchain deposits a refresh brings in.
 ///
 /// Meant for the views where the user is waiting for money: the Receive tab,
 /// the tilt share overlay and the Lightning invoice sheet. The activity list
 /// refreshing, a push wake or a cold-launch catch-up never trigger it: the
 /// movement stream only runs in the foreground, and this subscription only
-/// exists while the view is in front.
+/// exists while the view is in front. Onchain deposits have no stream; the
+/// `OnchainTransactionService` notes txids first seen after the session's
+/// initial load, and the view chimes for those while active.
 struct ReceivePaymentFeedbackModifier: ViewModifier {
     let isActive: Bool
 
@@ -41,6 +43,12 @@ struct ReceivePaymentFeedbackModifier: ViewModifier {
                 unsubscribe()
                 if isActive {
                     subscribe()
+                }
+            }
+            .onChange(of: walletManager.onchainTransactionService?.incomingArrivalVersion) { _, _ in
+                guard isActive, let service = walletManager.onchainTransactionService else { return }
+                for txid in service.latestArrivals {
+                    PaymentFeedback.shared.paymentReceived(onchainTxid: txid)
                 }
             }
             .onDisappear {

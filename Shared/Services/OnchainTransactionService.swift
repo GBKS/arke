@@ -26,6 +26,20 @@ class OnchainTransactionService {
     
     /// Whether transactions have been loaded at least once
     var hasLoadedTransactions: Bool = false
+
+    /// Incoming onchain txids first seen by the latest refresh (after the
+    /// initial load of this wallet session). Replaced, not appended, on
+    /// every bump of `incomingArrivalVersion`, so a view that was not in
+    /// front for an earlier arrival does not replay it later (review
+    /// 2026-12-20 F4). Lets a view chime on a deposit the way it does on an
+    /// Ark movement (`ReceivePaymentFeedbackModifier`); the movement stream
+    /// never carries onchain receives (Tier 3 "Onchain receives do not play
+    /// the received-payment sound", filed 2026-11-07).
+    private(set) var latestArrivals: [String] = []
+    private(set) var incomingArrivalVersion = 0
+    /// Txids known from the previous refresh; nil until the first load, so a
+    /// launch or a reopened wallet never announces history as arrivals.
+    private var knownTxids: Set<String>?
     
     // MARK: - Dependencies
     
@@ -114,6 +128,7 @@ class OnchainTransactionService {
             // Update cache and state
             cacheManager.setValue(transactions)
             onchainTransactions = transactions
+            noteArrivals(in: transactions)
             
             hasLoadedTransactions = true
             error = nil
@@ -137,6 +152,7 @@ class OnchainTransactionService {
             if transactions != onchainTransactions {
                 cacheManager.setValue(transactions)
                 onchainTransactions = transactions
+                noteArrivals(in: transactions)
                 print("🔄 [OnchainTxService] Background refresh updated \(transactions.count) transactions")
             }
         } catch {
@@ -145,6 +161,26 @@ class OnchainTransactionService {
         }
     }
     
+    /// Records incoming txids that were not in the previous list. The first
+    /// list of a session only seeds `knownTxids`.
+    private func noteArrivals(in transactions: [OnchainTransactionModel]) {
+        let current = Set(transactions.map(\.txid))
+        defer { knownTxids = current }
+        guard let known = knownTxids else { return }
+        let arrivals = Self.newIncomingTxids(in: transactions, known: known)
+        guard !arrivals.isEmpty else { return }
+        latestArrivals = arrivals
+        incomingArrivalVersion += 1
+    }
+
+    /// Incoming txids in `transactions` that `known` does not contain, in
+    /// list order. Self-transfers are not deposits (the BDK wallet paying
+    /// itself); an exit claim that bark does not flag as one is a known gap,
+    /// not verified against a claim on this bark version. Pure, for the tests.
+    nonisolated static func newIncomingTxids(in transactions: [OnchainTransactionModel], known: Set<String>) -> [String] {
+        transactions.filter { $0.isIncoming && !$0.isSelfTransfer && !known.contains($0.txid) }.map(\.txid)
+    }
+
     /// Reset all in-memory transaction state. Called from
     /// `WalletManager.resetManagerState()` on deletion and close: the list
     /// and the 30 s cache otherwise outlive the wallet, and the next
@@ -158,6 +194,8 @@ class OnchainTransactionService {
         onchainTransactions = []
         error = nil
         hasLoadedTransactions = false
+        knownTxids = nil
+        latestArrivals = []
         isLoading = false
         cacheManager.clear()
     }

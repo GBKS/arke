@@ -38,8 +38,9 @@ final class PaymentFeedback {
     }
 
     private let player = SoundPlayer()
-    private var announcedMovementIds: [UInt32] = []
-    private let announcedMovementLimit = 16
+    /// "movement:<id>" and "onchain:<txid>", newest last
+    private var announcedKeys: [String] = []
+    private let announcedLimit = 16
 
     private init() {}
 
@@ -61,10 +62,21 @@ final class PaymentFeedback {
     /// announced. Returns whether anything played.
     @discardableResult
     func paymentReceived(movementId: UInt32) -> Bool {
-        guard !announcedMovementIds.contains(movementId) else { return false }
-        announcedMovementIds.append(movementId)
-        if announcedMovementIds.count > announcedMovementLimit {
-            announcedMovementIds.removeFirst(announcedMovementIds.count - announcedMovementLimit)
+        announceReceived(key: "movement:\(movementId)")
+    }
+
+    /// The same for an onchain deposit, keyed by txid: a refresh that sees
+    /// it again (confirmation) does not play twice.
+    @discardableResult
+    func paymentReceived(onchainTxid: String) -> Bool {
+        announceReceived(key: "onchain:\(onchainTxid)")
+    }
+
+    private func announceReceived(key: String) -> Bool {
+        guard !announcedKeys.contains(key) else { return false }
+        announcedKeys.append(key)
+        if announcedKeys.count > announcedLimit {
+            announcedKeys.removeFirst(announcedKeys.count - announcedLimit)
         }
         Task { await player.play(.received) }
         notify(.success)
