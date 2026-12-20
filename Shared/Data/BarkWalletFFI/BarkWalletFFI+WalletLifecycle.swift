@@ -326,8 +326,10 @@ extension BarkWalletFFI {
     ///
     /// The daemon performs periodic syncs, exit progression and other background work.
     /// It uses the onchain wallet bound at `Wallet.open()` (via `WalletOpenArgs.onchain`).
-    /// It is stopped automatically when the wallet is dropped.
-    /// Calling this multiple times stops the previous daemon and starts a new one.
+    /// It is stopped automatically when the wallet is dropped. `Wallet.open`
+    /// already starts it (`WalletOpenArgs.runDaemon` defaults to true), and a
+    /// second start is a no-op with a warning at bark-0.9.3, so the app no
+    /// longer calls this on the launch path; `wakeDaemon` is the restart.
     func runDaemon() async throws {
         // Ensure wallet is initialized
         guard let wallet = wallet else {

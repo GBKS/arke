@@ -60,7 +60,7 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
 
 ## 2. The redundant explicit daemon start
 
-- [ ] **Explicit daemon start is redundant and logs a bark error** (B6
+- [x] **Explicit daemon start is redundant and logs a bark error** (B6
   re-verified at bark 0.8.0, 2026-10-25: `Wallet::open` calls
   `start_daemon()` when `WalletOpenArgs.run_daemon` is set, and the Swift
   `WalletOpenArgs` has had `runDaemon: Bool = true` all along — so the fix is
@@ -78,6 +78,15 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   own esplora sync at open, Step 2's, and the two Step 3 history rounds.
   (The Tier 4 concurrency line "Daemon auto-start on `Wallet.open()` (bark
   0.7.0)" said the same thing and was merged here 2026-10-19.)
+  **Closed 2026-12-20**: re-verified at bark-0.9.3 (`Wallet::open` runs
+  `start_daemon()` when `args.run_daemon`, and fails the open if that
+  fails; a second start only warns) and in the bindings at v0.30.1
+  (`runDaemon: Bool = true`). The launch `runDaemon()` call is removed
+  from `initializePrimaryMode`; `stopDaemonWait` runs only from shutdown
+  and the import rollback that deletes the database, so nothing needs a
+  restart. The misleading "daemon started successfully" line went with the
+  call. Adversarial pass 2026-12-20 agreed (its (e)). One BDK sync per
+  launch less is not measured yet; the next device export is the check.
 
 ## 3. Baseline after the launch init deferral (2026-12-10)
 

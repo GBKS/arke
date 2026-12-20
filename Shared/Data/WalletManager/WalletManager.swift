@@ -893,14 +893,16 @@ class WalletManager {
                 return
             }
             
-            // Start the daemon for background operations (syncs, exit progression, etc.)
-            do {
-                try await ffiWallet.runDaemon()
-                Self.logger.info("🤖 Wallet daemon started")
-            } catch {
-                Self.logger.warning("⚠️ Failed to start wallet daemon: \(error.localizedDescription)")
-                // Non-fatal - continue with manual background services
-            }
+            // The daemon is already running: every `Wallet.open` in the app
+            // leaves `WalletOpenArgs.runDaemon` at its default `true`, and
+            // bark starts the daemon inside `open` (bark-0.9.3 `lib.rs`,
+            // `if args.run_daemon { ret.start_daemon() }`). A second
+            // `runDaemon()` here hit bark's "already running" warning on
+            // every launch while the wrapper logged success. No path stops
+            // the daemon and keeps the handle: `stopDaemonWait` runs only
+            // from shutdown and from the import rollback that deletes the
+            // database (`Initialization/Launch_Performance.md` §2).
+            Self.logger.info("🤖 Wallet daemon running (started by Wallet.open)")
         }
         
         // Step 2: Check wallet existence using SecurityService (Keychain)
