@@ -230,7 +230,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   the Organizer count is a floor**; relay counters and `log collect`
   archives are the other sources (`Features/Launch_Init_Deferral.md` §13.1).
 
-
 ## Tier 1 — What users hit every day
 
 ### Send and fees
@@ -336,13 +335,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   invalid. Data safety, not funds; Tier 1 as one entry DECIDED 2026-12-09
   (Christoph). `Features/Metadata_Export_Import.md` "Import hardening",
   Residuals.
-- [ ] **Look-alike contact names** (filed 2026-12-09) — the import's name
-  skip and `ContactValidation.nameExists` compare trimmed, lowercased names
-  only, so Cyrillic letters, punctuation or zero-width characters make a
-  second "Alice"; `PaymentInfoReceivedSheet.createContact` names contacts
-  from a remote label. Misdirection needs the user to pick the wrong one,
-  so Tier 1, DECIDED 2026-12-09 (Christoph). Likely fix: fold compatibility
-  forms and strip invisible characters before comparing. Same plan section.
 - [ ] **Savings funds invisible after a launch-time iCloud restore** —
   `BarkWalletFFI.restoreWalletFromBackup` (and `importWalletWithBackup`'s
   restore) copy only `db.sqlite`; the BDK store under `bdk/` starts empty
@@ -351,23 +343,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   since 2026-10-25 (0.26 Track A); the launch-time restore does not yet.
   Same class as feedback ask 7c. Rework ledger 2026-10-25.
 
-- [ ] **The transaction upsert deletes duplicate `PersistentTransaction`
-  rows itself** (`TransactionService+Upsert.swift`,
-  `buildExistingTransactionDictionary`): a repeated txid is deleted and
-  saved on both upsert paths; the row is CloudKit-mirrored and cascades to
-  tag and contact assignments, against contract rule 23. Sources (a)
-  notification/full-list interleave (PLAUSIBLE), (b) two-device merge. Fix
-  shape, settling test: `Features/Transaction_Upsert_Duplicates.md`.
-- [ ] **`SwiftDataHelper` deletes the store on any load error**
-  (`SwiftDataHelper.createModelContainer`): any `SwiftDataError` or Cocoa
-  codes 134110/134100/134060 delete every `*.store`, `-shm`, `-wal` in
-  Application Support (`deleteExistingStore`) and rebuild. Nuance
-  2026-10-09: the store is built with `cloudKitDatabase:` when enabled, so
-  tags, contacts and assignments come back from CloudKit;
-  what cannot come back is whatever was written but not yet exported, and
-  anything in a local-only container. Still a wipe on a transient error.
-  Narrow the condition to confirmed migration failures, or back up the store
-  files before deleting them.
 - [ ] **A full wipe can leave payment rows on the server that the next
   wallet imports** (Christoph, 2026-11-16 device run): a wallet created on
   A right after the signet wallet's full wipe showed the old wallet's
@@ -381,13 +356,6 @@ needs a ruling or a sentence of reasoning before it can become work.
   the export event before the store is torn down, scope rows by wallet hash
   (a new `@Model` field, permanent once deployed), or purge on the next
   open when the hash differs.
-
-- [ ] **Tag and contact lookups answer by txid, not by row** —
-  `liveTagAssignments` / `liveContactAssignments` fetch
-  `transaction?.txid == txid`, so two rows sharing a txid (item above, cause
-  (b)) see each other's assignments and `hasTag` / `hasContact` skip
-  inserting their own; the dedupe then drops the only copy. PLAUSIBLE,
-  code-review 2026-10-21; key the fetch on `persistentModelID`.
 
 - [ ] **The regular wallet open relies on the bindings' `createIfNotExists: true`
   default** (`WalletOpenArgs` in `BarkWalletFFI+WalletLifecycle`
@@ -423,14 +391,6 @@ check). The security-check matrix is still its own Tier 0 item.
   restarts it, so live unlink, duplicate-primary reconcile and new-device
   notices are silent until relaunch. Desktop does not stop it.
   `Features/Device_Linking.md` §17.1.
-- [ ] **Linked Devices is silently empty while this device's own ID is
-  unreadable** (review 2026-12-04, class 2): the registry list filters with
-  `getOrCreateDeviceId()` inside a `try`, and the mirror-only rows are hidden
-  under `OtherDeviceReport.ownIdentityUnknown` (DECIDED 2026-12-05), so the
-  screen shows no devices and no reason, while the delete screen at least
-  says the devices "couldn't be checked". Fix: a one-line note on the Devices
-  screen under the same flag; desktop likewise.
-  `Features/Wallet_Deletion_Ghost_Hardening.md` §11.
 - [ ] **A payment on the primary does not promptly update the secondary's
   balance**, while tags and activity do. Narrowed 2026-09-23: the re-read
   path is proven (`ReadOnlySyncedDataTests/balancePicksUpInPlaceUpdate`), so
@@ -575,13 +535,6 @@ check). The security-check matrix is still its own Tier 0 item.
   delete-or-revive for the service, then surface pending receives with
   state, show a repeating claim error, offer cancel / exit. Pair with
   "Invoice request timeout" above. Trace: `Features/Lightning_Receive_State.md`.
-
-- [ ] **Relay renewal timer wipes the stored registration before the mint**
-  — `RelayRegistrationService.scheduleAuthRefresh` sets `registration =
-  .empty`, then calls `onNeedsRefresh`; an offline mint failure leaves
-  `renewalDate` nil until a later foreground mint succeeds, so the BGTask is
-  submitted undated and X-Ray shows no expiry. CONFIRMED by reading, not
-  reproduced, code-review 2026-10-21; keep the old record until replaced.
 
 ### Release readiness
 
@@ -763,12 +716,6 @@ names the fix it verifies; the write-ups are in the Done log.
 
 ### Diagnostics and notification path
 
-- [ ] **Two noise sources in log exports** (2026-11-13 deletion + import
-  export): the post-wipe link pass logs `Address not found in database` once
-  per movement (319 lines; the address history is wiped with the wallet, so
-  no link is possible, log once per pass or at debug), and CloudKit's own
-  export activity logs `BGSystemTaskSchedulerErrorDomain Code=3` a few times
-  per session (system-side, noted so it is not re-investigated).
 - [ ] **Debug export can come back empty or miss the first seconds**
   (2026-10-14; CONFIRMED by the `OSLogType` docs: info-level entries live
   in a purged memory buffer, the noisy launch is what gets evicted). Fix
@@ -915,12 +862,6 @@ log).
 - [ ] **Test scanning from a laptop camera; ensure amount and memo input
   interactions work properly**.
 - [ ] **QR network indicators not showing?**
-- [ ] **Onchain receives do not play the received-payment sound** (filed
-  2026-11-07): `ReceivePaymentFeedbackModifier` listens to bark's movement
-  stream, which carries Ark and Lightning receives only. A payment to the
-  onchain address shown on the Receive tab surfaces when a refresh pulls it
-  from the BDK wallet, so there is no event to chime on. Needs a
-  new-incoming-onchain signal from `OnchainTransactionService`.
 
 - [ ] **QR brightness: `boost()` during a restore ramp saves the mid-ramp
   level** — `ScreenBrightnessBooster.boost` reads `screen.brightness` while a
@@ -1079,12 +1020,6 @@ log).
   broadcast; round-replacement VTXO fails signature validation. Both are
   written up in `Bark_Bindings_Feedback.md` §1.6 — tick once Christoph
   confirms that doc reached Second.
-- [ ] **Check-in reminders armed on `isActive`, not `isInFlight`**:
-  `NotificationsSettingView_iOS` schedules the sequence when any exit
-  `isActive` (cancelled ones included), and `userCheckedIn` re-arms without
-  an in-flight check; its foreground gate `hasActiveExits()` only tests
-  whether a Live Activity exists. Contract rules 9 and 13 require
-  `isInFlight`. Cleared by the next launch or backgrounding pass. `Development/Contract_Audit_2026_11.md` A.6.
 
 ### Settings, devices, deletion
 
@@ -1332,25 +1267,12 @@ survivors.)
   download gates are the mitigation. A retry would need a signal that the
   slot was never applied. `Features/Backup_Restore.md` §2.15.
 
-- [ ] **Deletion clears the fiat currency preference, keeps the rates
-  cache** (DECIDED 2026-10-10): add `UserDefaults.fiatCurrencyKey` to the
-  preference wipe in `WalletDataCleanupService` and both keys to
-  `SharedStateWipeCoverage` with their scope (preference wiped, cache kept);
-  the coverage test pins it.
-
 - [ ] **Ghost-device hardening (2)–(4)**: re-run the device assessment and
   refresh Linked Devices on `NSUbiquitousKeyValueStore.didChangeExternallyNotification`
   (today the primary needs a relaunch to see a cleared ghost); log each
   blocker's device-ID prefix and `registeredAt` in the "Other-device check"
   line; debug-only override of `mirrorSettleWindow` (a test ghost blocks for
   two days by design).
-- [ ] **"Device has been demoted" logged for a routine secondary**: right
-  after "🔒 Read-only: this device is registered as a secondary (iCloud KV
-  mirror)" the caller logs "⚠️ [WalletManager] Device has been demoted -
-  switching to read-only mode" for a device that was never primary
-  (`Docs/debug_logs.txt:131-132`, 2026-10-19). The 2026-09-24 fix corrected
-  the layer-2 line but not this follow-up line; same shape. Reword to the
-  actual verdict.
 - [ ] **SwiftUI warning at deletion teardown**: "`navigationDestination`
   modifier only works inside a `NavigationStack`… presenting
   `DeletePhraseConfirmationView`… It will be ignored" is logged once while
@@ -1391,7 +1313,9 @@ survivors.)
 - [ ] **Rule 23 sweep: multi-row deletes outside the cleanup service**:
   `TransactionService.cleanupOldPendingMetadata` (age-based, a mirrored
   model), the dedups `dedupeOwnRecords`,
-  `buildExistingTransactionDictionary` (duplicate-txid rows, every upsert)
+  `buildExistingTransactionDictionary` (duplicate-txid rows, every upsert;
+  since 2026-12-20 it merges assignments onto the survivor first, still a
+  delete outside the service)
   and `BackupStatus.getSingleton`, the dead
   `OnchainTransactionService.clearPersistedTransactions` and
   `SwiftDataHelper.cleanupDuplicateBackupStatus`, and `TagService.deleteAllTags`
@@ -1541,13 +1465,6 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   instead of two (DECIDED 2026-10-12 Train 2, needs its own design pass
   because the second sync is the balance-overcount guard) and the
   "Ark-fresh ends the wave" revisit (DECIDED 2026-10-14: wait). `Initialization/Launch_Performance.md`.
-- [ ] **Explicit daemon start is redundant and logs a bark error** (B6
-  re-verified at bark 0.8.0, 2026-10-25): `Wallet::open` starts the daemon
-  when `WalletOpenArgs.runDaemon` is set, and the Swift default is `true`, so
-  `initializePrimaryMode`'s `runDaemon()` logs "already running" at error
-  level on every launch while the wrapper claims success. Fix: drop or guard
-  the launch call, or open with `runDaemon: false`; check create/import and
-  post-`stopDaemonWait` paths. Detail: `Initialization/Launch_Performance.md`.
 - [ ] **Startup wallet detection review follow-ups**: 8 items in
   `Initialization/Startup_Wallet_Detection_Plan.md`; optional Phase 5
   refactor. **Next pure-logic extraction**: wallet-detection decisions

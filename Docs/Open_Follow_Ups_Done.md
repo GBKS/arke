@@ -10,6 +10,102 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-20
+Third unattended batch (Christoph, 2026-12-20: "If none of the calls affect the next batch, start it"). Twelve closes: six Tier 1 (relay renewal, look-alike names, upsert duplicates, row-keyed lookups, store set-aside, Devices note), one Tier 2, two Tier 3, three Tier 4. Nothing seed-touching; no device or simulator look; the Tier 1 items had the fresh-context adversarial pass on the working-tree diff before the full suite. Left in the shortlist for another day: the backup-copy overlap (needs a device run), the writers outside spans (gated on the soak), the listener start order (needs the replay semantics read at the bindings tag), the notification-permission plan, the dedup cancel (per-key review) and the reinstall CoreData flood (no log evidence).
+- [x] **Explicit daemon start is redundant and logs a bark error** (B6
+  re-verified at bark 0.8.0, 2026-10-25): `Wallet::open` starts the daemon
+  when `WalletOpenArgs.runDaemon` is set, and the Swift default is `true`, so
+  `initializePrimaryMode`'s `runDaemon()` logs "already running" at error
+  level on every launch while the wrapper claims success. Fix: drop or guard
+  the launch call, or open with `runDaemon: false`; check create/import and
+  post-`stopDaemonWait` paths. Detail: `Initialization/Launch_Performance.md`.
+  **Closed 2026-12-20**: verified at bark-0.9.3 `lib.rs` (`Wallet::open` runs `start_daemon()` when `args.run_daemon`; a second start only warns "already running") and in the bindings (`WalletOpenArgs.runDaemon` defaults to true; all four app `WalletOpenArgs` sites leave it). The launch `runDaemon()` call in `initializePrimaryMode` is removed and a log line notes the daemon came up with the open. `stopDaemonWait` runs only from shutdown and from the import rollback that deletes the database, so no path needs a restart; `wakeDaemonAfterForeground` is unchanged. Not yet seen on a device export (the "already running" ERROR line should be gone from the next one).
+- [x] **"Device has been demoted" logged for a routine secondary**: right
+  after "🔒 Read-only: this device is registered as a secondary (iCloud KV
+  mirror)" the caller logs "⚠️ [WalletManager] Device has been demoted -
+  switching to read-only mode" for a device that was never primary
+  (`Docs/debug_logs.txt:131-132`, 2026-10-19). The 2026-09-24 fix corrected
+  the layer-2 line but not this follow-up line; same shape. Reword to the
+  actual verdict.
+  **Closed 2026-12-20**: the quoted line no longer exists. `performInitialization` logs "Wallet access blocked (<reason>) - switching to read-only mode" with the verdict's reason, and the layer-2 line says "registered as a secondary". The only remaining "demoted" lines are `MainView`'s, which fire on a KVS change of this device's own primary flag. No code change.
+- [x] **Check-in reminders armed on `isActive`, not `isInFlight`**:
+  `NotificationsSettingView_iOS` schedules the sequence when any exit
+  `isActive` (cancelled ones included), and `userCheckedIn` re-arms without
+  an in-flight check; its foreground gate `hasActiveExits()` only tests
+  whether a Live Activity exists. Contract rules 9 and 13 require
+  `isInFlight`. Cleared by the next launch or backgrounding pass. `Development/Contract_Audit_2026_11.md` A.6.
+  **Closed 2026-12-20**: `NotificationsSettingView_iOS` arms on `isInFlight`; `userCheckedIn` ends with `rescheduleCheckInRemindersIfNeeded()` (re-arms only while exits are in flight, cancels otherwise); the foreground gate `hasActiveExits()` is true when a Live Activity is up or the manager's exit cache holds an in-flight exit, so devices with Live Activities off get the check-in too. Contract rule 13's "Not covered" moved to Enforced. Build and scoped suites; no device look (the foreground path needs an exit in flight).
+- [x] **Relay renewal timer wipes the stored registration before the mint**
+  — `RelayRegistrationService.scheduleAuthRefresh` sets `registration =
+  .empty`, then calls `onNeedsRefresh`; an offline mint failure leaves
+  `renewalDate` nil until a later foreground mint succeeds, so the BGTask is
+  submitted undated and X-Ray shows no expiry. CONFIRMED by reading, not
+  reproduced, code-review 2026-10-21; keep the old record until replaced.
+  **Closed 2026-12-20**: a `renewalForced` flag replaces `registration = .empty` in the timer and in `forceRefresh()`; `registerDevice` consults it through `shouldSkipRegistration` (pure, two tests in `RelayRegistrationFreshnessTests`) and `needsRenewal` answers true while it is set, so a wake push before the midpoint still mints; the flag clears when a mint succeeds. The stored record, `renewalDate` and the BGTask date stand until replaced; the `.unauthorized` clear stays. Adversarial pass 2026-12-20: sound, no finding. Not reproduced on a device (an offline mint at the timer).
+- [x] **Look-alike contact names** (filed 2026-12-09) — the import's name
+  skip and `ContactValidation.nameExists` compare trimmed, lowercased names
+  only, so Cyrillic letters, punctuation or zero-width characters make a
+  second "Alice"; `PaymentInfoReceivedSheet.createContact` names contacts
+  from a remote label. Misdirection needs the user to pick the wrong one,
+  so Tier 1, DECIDED 2026-12-09 (Christoph). Likely fix: fold compatibility
+  forms and strip invisible characters before comparing. Same plan section.
+  **Closed 2026-12-20**: `NameComparisonKey.make` (invisible characters dropped, NFKC, case/diacritic/width fold, a Cyrillic/Greek homoglyph table, edge punctuation trimmed, whitespace collapsed) is the comparison in `ContactValidation.nameExists`, `TagValidation.nameExists`, every name site of `MetadataImportPolicy` (`normalizeName`; addresses keep `normalize`) and the tag merge in `apply`; `PaymentInfoReceivedSheet.createContact` names the contact through `uniqueDisplayName` (cleaned label, "(2)" suffix on a collision). `NameComparisonKeyTests` (8 tests). The import preview still shows new contacts as a count (residuals entry). Adversarial pass 2026-12-20: F1 CONFIRMED (`TagEditor` kept a private exact check beside its unused `TagValidation`; now reads the validation) and F2 CONFIRMED (edge-trimming symbols folded every emoji-only name to the empty key; symbols stay, punctuation-only names keep themselves) fixed before the suite; ledger lines.
+- [x] **The transaction upsert deletes duplicate `PersistentTransaction`
+  rows itself** (`TransactionService+Upsert.swift`,
+  `buildExistingTransactionDictionary`): a repeated txid is deleted and
+  saved on both upsert paths; the row is CloudKit-mirrored and cascades to
+  tag and contact assignments, against contract rule 23. Sources (a)
+  notification/full-list interleave (PLAUSIBLE), (b) two-device merge. Fix
+  shape, settling test: `Features/Transaction_Upsert_Duplicates.md`.
+  **Closed 2026-12-20**: cause (a) closed by serializing both upsert paths on `TransactionService.upsertTaskKey` (`executeFresh` drains the in-flight pass before running); cause (b) handled by `mergeDuplicate(_:into:)`: the earliest row by date survives, the other row's tag and contact assignments the survivor lacks are re-pointed and its notes fill an empty survivor before the delete. Still a mirrored-row delete inside the upsert (the Tier 4 rule 23 sweep entry says so); only the primary runs the upsert, so no two devices fold the same pair. `TransactionDuplicateRowTests`; plan doc §2 has the fix and the not-verified list. Adversarial pass 2026-12-20: (a) key independence and FIFO chaining confirmed, (b) iteration safe; F5 PLAUSIBLE (an assignment whose tag reads nil mid-import was left to the cascade) → such assignments move too.
+- [x] **Tag and contact lookups answer by txid, not by row** —
+  `liveTagAssignments` / `liveContactAssignments` fetch
+  `transaction?.txid == txid`, so two rows sharing a txid (item above, cause
+  (b)) see each other's assignments and `hasTag` / `hasContact` skip
+  inserting their own; the dedupe then drops the only copy. PLAUSIBLE,
+  code-review 2026-10-21; key the fetch on `persistentModelID`.
+  **Closed 2026-12-20**: `liveTagAssignments` / `liveContactAssignments` fetch on `transaction?.persistentModelID == self.persistentModelID`; pinned by the row-keyed test in `TransactionDuplicateRowTests`.
+- [x] **`SwiftDataHelper` deletes the store on any load error**
+  (`SwiftDataHelper.createModelContainer`): any `SwiftDataError` or Cocoa
+  codes 134110/134100/134060 delete every `*.store`, `-shm`, `-wal` in
+  Application Support (`deleteExistingStore`) and rebuild. Nuance
+  2026-10-09: the store is built with `cloudKitDatabase:` when enabled, so
+  tags, contacts and assignments come back from CloudKit;
+  what cannot come back is whatever was written but not yet exported, and
+  anything in a local-only container. Still a wipe on a transient error.
+  Narrow the condition to confirmed migration failures, or back up the store
+  files before deleting them.
+  **Closed 2026-12-20**: `setAsideExistingStore` moves the `*.store`, `-shm` and `-wal` files into `Application Support/SwiftDataStore-SetAside/` (one generation kept; a file that cannot be moved is deleted so the rebuild still gets a clean directory) before the container is rebuilt; the trigger condition is unchanged. Nothing reads the set-aside copy; it exists for a manual recovery. Adversarial pass 2026-12-20: F3 CONFIRMED (the copy survived wallet deletion) → `removeSetAsideStore` runs in the cleanup service's Step 4 and the folder is in `SharedStateWipeCoverage`; F6 PLAUSIBLE (a failed folder prep left the broken store in place for the rebuild) → the per-file loop now falls back to deleting. Not exercised: no fixture induces the load error.
+- [x] **Linked Devices is silently empty while this device's own ID is
+  unreadable** (review 2026-12-04, class 2): the registry list filters with
+  `getOrCreateDeviceId()` inside a `try`, and the mirror-only rows are hidden
+  under `OtherDeviceReport.ownIdentityUnknown` (DECIDED 2026-12-05), so the
+  screen shows no devices and no reason, while the delete screen at least
+  says the devices "couldn't be checked". Fix: a one-line note on the Devices
+  screen under the same flag; desktop likewise.
+  `Features/Wallet_Deletion_Ghost_Hardening.md` §11.
+  **Closed 2026-12-20**: both Devices screens show "This device's own identity couldn't be read, so your other devices can't be listed right now." (`settings_devices_check_failed`) under `ownIdentityUnknown`. Not seen on a device: nothing induces the fault (§11's ruling).
+- [x] **Deletion clears the fiat currency preference, keeps the rates
+  cache** (DECIDED 2026-10-10): add `UserDefaults.fiatCurrencyKey` to the
+  preference wipe in `WalletDataCleanupService` and both keys to
+  `SharedStateWipeCoverage` with their scope (preference wiped, cache kept);
+  the coverage test pins it.
+  **Closed 2026-12-20**: `fiatCurrencyKey` removed in `clearUserDefaults`; `SharedStateWipeCoverage` lists `fiatCurrency` (wiped) and `Rates/rates-cache.json` (kept, stated in the comment as for `selfWroteIsPrimary`); the inventory test covers it.
+- [x] **Two noise sources in log exports** (2026-11-13 deletion + import
+  export): the post-wipe link pass logs `Address not found in database` once
+  per movement (319 lines; the address history is wiped with the wallet, so
+  no link is possible, log once per pass or at debug), and CloudKit's own
+  export activity logs `BGSystemTaskSchedulerErrorDomain Code=3` a few times
+  per session (system-side, noted so it is not re-investigated).
+  **Closed 2026-12-20**: `AddressService.markAddressAsUsed` returns false instead of printing a line per movement; `TransactionService.unlinkedReceiveCount` counts those per upsert pass and logs one info line. The CloudKit `BGSystemTaskSchedulerErrorDomain Code=3` lines are system-side; this note is the record.
+- [x] **Onchain receives do not play the received-payment sound** (filed
+  2026-11-07): `ReceivePaymentFeedbackModifier` listens to bark's movement
+  stream, which carries Ark and Lightning receives only. A payment to the
+  onchain address shown on the Receive tab surfaces when a refresh pulls it
+  from the BDK wallet, so there is no event to chime on. Needs a
+  new-incoming-onchain signal from `OnchainTransactionService`.
+  **Closed 2026-12-20**: `OnchainTransactionService` keeps the previous list's txids and, after the session's first load, reports incoming txids first seen (`newIncomingTxids`, `incomingArrivalVersion`); `ReceivePaymentFeedbackModifier` chimes for them while active through `PaymentFeedback.paymentReceived(onchainTxid:)`, once per txid, so the confirmation refresh is silent. `OnchainArrivalTests`. Adversarial pass 2026-12-20 F4 CONFIRMED: the modifier replayed every retained txid and nothing excluded self-transfers → `latestArrivals` holds the latest refresh's arrivals only and `isSelfTransfer` rows are skipped; whether bark flags an exit claim as a self-transfer is not verified, so a claim landing on the Receive tab may still chime. Not verified with a real deposit; the next signet onchain receive on the Receive tab is the check.
+
 ## Moved from the open list 2026-12-19 (afternoon batch)
 Second unattended batch of the day (Christoph: "continue as you recommend"); one commit per item, left unstaged for review. Eleven Tier 3/4 closes, one of them a test-only item; nothing seed-touching; no device or simulator look.
 - [x] **A skipped refresh still ends the loading skeleton** —
