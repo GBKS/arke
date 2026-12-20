@@ -202,7 +202,16 @@ extension TransactionService {
     
     // MARK: Private Helpers
     
-    /// Build dictionary of existing transactions, removing duplicates
+    /// Build dictionary of existing transactions, folding duplicate rows.
+    ///
+    /// Two rows can share a txid after a CloudKit merge of two devices'
+    /// inserts (the in-process interleave is closed by `upsertTaskKey`).
+    /// The survivor is the earliest row by date, first fetched on a tie; the
+    /// other row's tag and contact assignments and notes move onto the
+    /// survivor before it is deleted, so the dedupe no longer drops one
+    /// side's assignments with the row's cascade
+    /// (`Features/Transaction_Upsert_Duplicates.md`). Only the primary
+    /// device runs the upsert, so no two devices fold the same pair.
     private func buildExistingTransactionDictionary(
         from existingTransactions: [PersistentTransaction],
         modelContext: ModelContext
@@ -210,11 +219,11 @@ extension TransactionService {
         var existingTransactionDict: [String: PersistentTransaction] = [:]
         var duplicateCount = 0
         
-        for transaction in existingTransactions {
-            if existingTransactionDict[transaction.txid] != nil {
+        for transaction in existingTransactions.sorted(by: { $0.date < $1.date }) {
+            if let survivor = existingTransactionDict[transaction.txid] {
                 duplicateCount += 1
-                Self.logger.warning("⚠️ Found duplicate txid in database: \(transaction.txid)")
-                // Delete the duplicate from the database
+                Self.logger.warning("⚠️ Found duplicate txid in database: \(transaction.txid) — merging onto the earlier row")
+                Self.mergeDuplicate(transaction, into: survivor)
                 modelContext.delete(transaction)
             } else {
                 existingTransactionDict[transaction.txid] = transaction
@@ -222,11 +231,32 @@ extension TransactionService {
         }
         
         if duplicateCount > 0 {
-            Self.logger.info("🗑️ Removed \(duplicateCount) duplicate transactions from database")
+            Self.logger.info("🗑️ Folded \(duplicateCount) duplicate transaction row(s)")
             try modelContext.save()
         }
         
         return existingTransactionDict
+    }
+
+    /// Moves what the user attached to `duplicate` onto `survivor`: tag and
+    /// contact assignments the survivor does not already have are re-pointed
+    /// (the rest go with the duplicate's cascade), and notes fill an empty
+    /// survivor. Row-keyed live accessors, so each row sees only its own.
+    static func mergeDuplicate(_ duplicate: PersistentTransaction, into survivor: PersistentTransaction) {
+        // An assignment whose tag or contact reads nil (its row may still be
+        // on its way in from CloudKit) moves too; dropping it with the
+        // cascade would lose it for good (review 2026-12-20 F5)
+        for assignment in duplicate.liveTagAssignments {
+            if let tag = assignment.tag, survivor.hasTag(tag) { continue }
+            assignment.transaction = survivor
+        }
+        for assignment in duplicate.liveContactAssignments {
+            if let contact = assignment.contact, survivor.hasContact(contact) { continue }
+            assignment.transaction = survivor
+        }
+        if (survivor.notes ?? "").isEmpty, let notes = duplicate.notes, !notes.isEmpty {
+            survivor.notes = notes
+        }
     }
     
     /// Update existing transaction with new data

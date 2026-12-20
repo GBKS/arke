@@ -220,9 +220,14 @@ final class PersistentTransaction {
             return tagAssignments ?? []
         }
 
-        let txid = self.txid
+        // Keyed on this row, not its txid: two rows can share a txid (a
+        // CloudKit merge of two devices' inserts), and a txid-keyed fetch
+        // let them see each other's assignments, so `hasTag` skipped
+        // inserting the second row's own and the dedupe then dropped the
+        // only copy (code-review 2026-10-21).
+        let rowID = self.persistentModelID
         var descriptor = FetchDescriptor<TransactionTagAssignment>(
-            predicate: #Predicate { $0.transaction?.txid == txid }
+            predicate: #Predicate { $0.transaction?.persistentModelID == rowID }
         )
         // Assignment order, so tag labels don't reshuffle between renders
         descriptor.sortBy = [SortDescriptor(\.assignedDate, order: .forward)]
@@ -262,9 +267,9 @@ final class PersistentTransaction {
             return contactAssignments ?? []
         }
 
-        let txid = self.txid
+        let rowID = self.persistentModelID
         var descriptor = FetchDescriptor<TransactionContactAssignment>(
-            predicate: #Predicate { $0.transaction?.txid == txid }
+            predicate: #Predicate { $0.transaction?.persistentModelID == rowID }
         )
         descriptor.sortBy = [SortDescriptor(\.assignedDate, order: .forward)]
 

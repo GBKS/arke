@@ -78,6 +78,11 @@ class TransactionService {
     
     // Internal use by extensions only.
     var modelContext: ModelContext?
+    /// Both upsert paths (full list and single notification movement)
+    /// serialize on this key, so a notification cannot insert a row inside
+    /// a full pass's suspension points and have the pass insert it again
+    /// (`Features/Transaction_Upsert_Duplicates.md`, cause (a)).
+    static let upsertTaskKey = "movement-upsert"
     var addressService: AddressService?
     var linkingService: TransactionLinkingService?
     let wallet: BarkWalletProtocol
@@ -172,7 +177,9 @@ class TransactionService {
         do {
             let output = try await wallet.getMovements()
             Self.logger.debug("Transactions output: \(output)")
-            await upsertTransactionsFromServerData(output)
+            await taskManager.executeFresh(key: Self.upsertTaskKey) {
+                await self.upsertTransactionsFromServerData(output)
+            }
             hasLoadedTransactions = true
         } catch {
             Self.logger.error("Failed to get transactions: \(error.localizedDescription)")
@@ -195,8 +202,11 @@ class TransactionService {
         
         // Reuse existing upsert pipeline. One movement is not the complete
         // list, so orphan detection must not run here (every other row would
-        // count as orphaned).
-        await upsertTransactionsFromServerData(wrappedJson, isCompleteMovementList: false)
+        // count as orphaned). Serialized with the full pass (see
+        // `upsertTaskKey`); `executeFresh` drains an in-flight upsert first.
+        await taskManager.executeFresh(key: Self.upsertTaskKey) {
+            await self.upsertTransactionsFromServerData(wrappedJson, isCompleteMovementList: false)
+        }
         
         Self.logger.info("Processed single movement from notification")
     }
