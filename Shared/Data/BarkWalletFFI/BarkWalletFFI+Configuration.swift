@@ -193,6 +193,7 @@ extension BarkWalletFFI {
             requiredBoardConfirmations: Int(ffiArkInfo.requiredBoardConfirmations),
             maxUserInvoiceCltvDelta: Int(ffiArkInfo.maxUserInvoiceCltvDelta),
             minBoardAmount: Int(ffiArkInfo.minBoardAmountSats),
+            maxBoardAmount: ffiArkInfo.maxBoardAmountSats.map { Int($0) },
             maxVtxoExitDepth: ffiArkInfo.maxVtxoExitDepth,
             lnReceiveAntiDosRequired: ffiArkInfo.lnReceiveAntiDosRequired,
             feeSchedule: feeSchedule

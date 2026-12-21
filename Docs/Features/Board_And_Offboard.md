@@ -29,8 +29,10 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   form only by `minBoardAmount` although `ArkInfo.maxVtxoAmount` is parsed
   (`BarkWalletFFI+Configuration.swift:192`; `BoardingModalFormView` has no
   maximum parameter while `OffboardingModalFormView` does), so a user can
-  trigger exactly that refusal. Now: pass the maximum into the boarding form
-  and refuse client-side; disable boarding while the server is unreachable
+  trigger exactly that refusal. Done 2026-12-21: `BoardAmountLimits` carries
+  the minimum, the tighter of the two caps and the disabled flag into
+  `BoardingModalFormView`, which refuses client-side with the limit shown.
+  Still open from this line: disable boarding while the server is unreachable
   (also on the Tier 1 offline feature's disable list). Real fix: the
   bindings bump that carries `f85ca92ac` (Tier 4 "Bindings adoption"). Both
   upstream commits are only on `origin/master`; the local `~/workspace/arke/upstream/bark`

@@ -11,6 +11,9 @@ import SwiftUI
 /// - Parameter Input: The type of input used to estimate the fee (e.g., UInt64 for amount, [String] for vtxoIds)
 public struct FeeEstimateView<Input: Equatable & Sendable>: View {
     let input: Input?
+    /// Appends "+ network fee" to the estimate, for forms whose quoted fee
+    /// excludes the onchain fee (boarding); the pending dash stays bare
+    let plusNetworkFee: Bool
     let estimateFee: @Sendable (Input) async throws -> UInt64
     
     @State private var estimatedFee: UInt64?
@@ -20,8 +23,9 @@ public struct FeeEstimateView<Input: Equatable & Sendable>: View {
     
     private let debounceDelay: TimeInterval = 0.5
 
-    public init(input: Input?, estimateFee: @escaping @Sendable (Input) async throws -> UInt64) {
+    public init(input: Input?, plusNetworkFee: Bool = false, estimateFee: @escaping @Sendable (Input) async throws -> UInt64) {
         self.input = input
+        self.plusNetworkFee = plusNetworkFee
         self.estimateFee = estimateFee
     }
 
@@ -37,6 +41,18 @@ public struct FeeEstimateView<Input: Equatable & Sendable>: View {
                 .foregroundColor(.secondary)
             } else if hasError {
                 Text(String(localized: "status_fee_unavailable", defaultValue: "Fee: Not available", bundle: .module))
+                    .font(.body)
+                    .foregroundColor(.secondary)
+            } else if let fee = estimatedFee, plusNetworkFee, fee == 0 {
+                // No Ark-side fee: only the onchain fee remains, which bark
+                // picks when it builds the funding transaction, so no number
+                Text(String(localized: "format_fee_network_only", defaultValue: "Fee: network fee only.", bundle: .module))
+                    .font(.body)
+                    .foregroundColor(.secondary)
+            } else if let fee = estimatedFee, plusNetworkFee {
+                Text(String(localized: "format_fee_estimate_plus_network",
+                            defaultValue: "Fee: ~\(BitcoinFormatter.shared.formatAmount(Int(fee))) + network fee.",
+                            bundle: .module))
                     .font(.body)
                     .foregroundColor(.secondary)
             } else if let fee = estimatedFee {
@@ -71,6 +87,12 @@ public struct FeeEstimateView<Input: Equatable & Sendable>: View {
             return String(localized: "status_loading", defaultValue: "Loading", bundle: .module)
         } else if hasError {
             return String(localized: "accessibility_value_fee_unavailable", defaultValue: "Not available", bundle: .module)
+        } else if let fee = estimatedFee, plusNetworkFee, fee == 0 {
+            return String(localized: "accessibility_value_fee_network_only", defaultValue: "network fee only", bundle: .module)
+        } else if let fee = estimatedFee, plusNetworkFee {
+            return String(localized: "format_fee_approximate_plus_network",
+                          defaultValue: "approximately \(BitcoinFormatter.shared.formatAmount(Int(fee))) plus the network fee",
+                          bundle: .module)
         } else if let fee = estimatedFee {
             return String(localized: "format_fee_approximate",
                           defaultValue: "approximately \(BitcoinFormatter.shared.formatAmount(Int(fee)))",

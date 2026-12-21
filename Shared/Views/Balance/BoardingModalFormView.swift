@@ -12,7 +12,8 @@ import Bark
 struct BoardingModalFormView: View {
     @Environment(WalletManager.self) private var walletManager
     @State private var amountText: String = ""
-    let minimumAmount: Int?
+    /// The server's board limits, nil until `ArkInfo` has loaded
+    let limits: BoardAmountLimits?
     let onConfirm: (Int) -> Void
     let onCancel: () -> Void
     
@@ -21,14 +22,34 @@ struct BoardingModalFormView: View {
     private var enteredAmount: Int? {
         Int(amountText.trimmingCharacters(in: .whitespacesAndNewlines))
     }
+
+    /// The server-side check run here, with the limit shown, instead of a
+    /// rejection after the fact (`BoardAmountLimits`)
+    private var verdict: BoardAmountLimits.Verdict? {
+        guard let amount = enteredAmount, let limits else { return nil }
+        return limits.verdict(for: amount)
+    }
     
     private var isValidAmount: Bool {
-        guard let amount = enteredAmount, let minimum = minimumAmount else { return false }
-        return amount >= minimum
+        verdict == .ok
     }
     
     private var isFormEnabled: Bool {
-        minimumAmount != nil
+        limits != nil && limits?.boardsDisabled != true
+    }
+
+    private var exceedsMaximum: Bool {
+        if case .aboveMaximum? = verdict { return true }
+        return false
+    }
+
+    /// The cap is worth a line only when the Savings balance can reach it
+    /// (Christoph, 2026-12-21); below that the balance is the real limit.
+    /// It still appears, in orange, when a typed amount is over it.
+    private var maximumToShow: Int? {
+        guard let maximum = limits?.maximumSats else { return nil }
+        let savings = walletManager.onchainBalance?.totalSat ?? 0
+        return (savings >= maximum || exceedsMaximum) ? maximum : nil
     }
     
     var body: some View {
@@ -102,25 +123,33 @@ struct BoardingModalFormView: View {
                             }
                         
                         VStack(alignment: .leading, spacing: 4) {
-                            if let minimum = minimumAmount {
-                                Text(String(localized: "boarding_minimum_amount %@", defaultValue: "\(BitcoinFormatter.shared.formatAmount(minimum)) minimum."))
+                            if let limits, limits.boardsDisabled {
+                                Text(String(localized: "boarding_disabled_by_server", defaultValue: "The server isn't accepting moves to Payments right now."))
+                                    .font(.body)
+                                    .foregroundColor(Color.Arke.orange)
+                            } else if let limits {
+                                Text(String(localized: "boarding_minimum_amount %@", defaultValue: "\(BitcoinFormatter.shared.formatAmount(limits.minimumSats)) minimum."))
                                     .font(.body)
                                     .foregroundColor(.secondary)
+                                if let maximum = maximumToShow {
+                                    // Named in orange once the typed amount is over it
+                                    Text(String(localized: "boarding_maximum_amount %@", defaultValue: "\(BitcoinFormatter.shared.formatAmount(maximum)) maximum."))
+                                        .font(.body)
+                                        .foregroundColor(exceedsMaximum ? Color.Arke.orange : .secondary)
+                                }
                             } else {
                                 Text(String(localized: "status_loading_minimum", defaultValue: "Loading minimum amount..."))
                                     .font(.body)
                                     .foregroundColor(.secondary)
                             }
                             
-                            // Always show fee estimate to prevent layout reflow
-                            FeeEstimateView(input: isValidAmount ? enteredAmount.map { UInt64($0) } : nil) { amountSats in
+                            // One fee line, always present so the layout does not
+                            // reflow: a dash until the estimate lands, then
+                            // "Fee: ~X + network fee." (Christoph, 2026-12-21)
+                            FeeEstimateView(input: isValidAmount ? enteredAmount.map { UInt64($0) } : nil, plusNetworkFee: true) { amountSats in
                                 let estimate = try await walletManager.estimateBoardFee(amountSats: amountSats)
                                 return estimate.feeSats
                             }
-                            
-                            Text(String(localized: "balance_plus_network_fee", defaultValue: "Plus network fee."))
-                                .font(.body)
-                                .foregroundColor(.secondary)
                         }
                     }
                     

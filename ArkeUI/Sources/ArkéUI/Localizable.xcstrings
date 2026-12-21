@@ -651,6 +651,17 @@
         }
       }
     },
+    "accessibility_value_fee_network_only" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "network fee only"
+          }
+        }
+      }
+    },
     "accessibility_value_fee_pending" : {
       "localizations" : {
         "de" : {
@@ -1691,7 +1702,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Amounts this small can only be moved with the server's help. Refresh while it is available."
+            "value" : "Below the exit threshold. The scheduled refresh handles amounts this small."
           }
         }
       }
@@ -1791,7 +1802,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your %@ are in amounts too small to move without the server's help. Refresh while it is available."
+            "value" : "Your %@ are below the exit threshold. The scheduled refresh handles amounts this small."
           }
         }
       }
@@ -4325,6 +4336,17 @@
         }
       }
     },
+    "format_fee_approximate_plus_network" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "approximately %@ plus the network fee"
+          }
+        }
+      }
+    },
     "format_fee_estimate" : {
       "localizations" : {
         "de" : {
@@ -4349,6 +4371,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "手續費：約 %@"
+          }
+        }
+      }
+    },
+    "format_fee_estimate_plus_network" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fee: ~%@ + network fee."
+          }
+        }
+      }
+    },
+    "format_fee_network_only" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fee: network fee only."
           }
         }
       }
@@ -5613,6 +5657,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "付款金額："
+          }
+        }
+      }
+    },
+    "send_note_characters_left %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%lld characters](inflect: true) left"
           }
         }
       }

@@ -65,6 +65,13 @@ struct ArkInfoSectionView: View {
                         value: arkInfoData.minBoardAmountBTC.formatted(.number.precision(.fractionLength(8)))
                     )
                     LabeledValueRow(
+                        String(localized: "data_max_board_amount_label", defaultValue: "Max Board Amount (BTC)"),
+                        value: arkInfoData.maxBoardAmount == 0
+                            ? String(localized: "data_value_boards_disabled", defaultValue: "Boards disabled")
+                            : arkInfoData.maxBoardAmountBTC.map { $0.formatted(.number.precision(.fractionLength(8))) }
+                                ?? String(localized: "data_value_not_set", defaultValue: "Not set")
+                    )
+                    LabeledValueRow(
                         String(localized: "data_vtxo_exit_delta_label", defaultValue: "VTXO Exit Delta (blocks)"),
                         value: "\(arkInfoData.vtxoExitDelta)"
                     )

@@ -22,6 +22,10 @@ public struct ArkInfoModel: Codable, Sendable, Equatable {
     public let requiredBoardConfirmations: Int
     public let maxUserInvoiceCltvDelta: Int
     public let minBoardAmount: Int
+    /// The largest board the server cosigns, if it sets a limit; zero means
+    /// boards are disabled (`ArkInfo.maxBoardAmountSats`, bindings v0.30.0).
+    /// Optional in the export format: older exports and caches lack the key.
+    public let maxBoardAmount: Int?
     public let maxVtxoExitDepth: UInt16  // New in v0.6.3: maximum genesis chain length before server refuses to cosign OOR transactions
     public let lnReceiveAntiDosRequired: Bool
     public let feeSchedule: FeeSchedule?
@@ -39,12 +43,13 @@ public struct ArkInfoModel: Codable, Sendable, Equatable {
         case requiredBoardConfirmations = "required_board_confirmations"
         case maxUserInvoiceCltvDelta = "max_user_invoice_cltv_delta"
         case minBoardAmount = "min_board_amount"
+        case maxBoardAmount = "max_board_amount"
         case maxVtxoExitDepth = "max_vtxo_exit_depth"
         case lnReceiveAntiDosRequired = "ln_receive_anti_dos_required"
         case feeSchedule = "fee_schedule"
     }
 
-    public init(network: String, serverPubkey: String, roundInterval: String, nbRoundNonces: Int, vtxoExitDelta: Int, vtxoExpiryDelta: Int, htlcSendExpiryDelta: Int, htlcExpiryDelta: Int, maxVtxoAmount: Int?, requiredBoardConfirmations: Int, maxUserInvoiceCltvDelta: Int, minBoardAmount: Int, maxVtxoExitDepth: UInt16, lnReceiveAntiDosRequired: Bool, feeSchedule: FeeSchedule?) {
+    public init(network: String, serverPubkey: String, roundInterval: String, nbRoundNonces: Int, vtxoExitDelta: Int, vtxoExpiryDelta: Int, htlcSendExpiryDelta: Int, htlcExpiryDelta: Int, maxVtxoAmount: Int?, requiredBoardConfirmations: Int, maxUserInvoiceCltvDelta: Int, minBoardAmount: Int, maxBoardAmount: Int? = nil, maxVtxoExitDepth: UInt16, lnReceiveAntiDosRequired: Bool, feeSchedule: FeeSchedule?) {
         self.network = network
         self.serverPubkey = serverPubkey
         self.roundInterval = roundInterval
@@ -57,6 +62,7 @@ public struct ArkInfoModel: Codable, Sendable, Equatable {
         self.requiredBoardConfirmations = requiredBoardConfirmations
         self.maxUserInvoiceCltvDelta = maxUserInvoiceCltvDelta
         self.minBoardAmount = minBoardAmount
+        self.maxBoardAmount = maxBoardAmount
         self.maxVtxoExitDepth = maxVtxoExitDepth
         self.lnReceiveAntiDosRequired = lnReceiveAntiDosRequired
         self.feeSchedule = feeSchedule
@@ -70,6 +76,11 @@ public struct ArkInfoModel: Codable, Sendable, Equatable {
 
     public var minBoardAmountBTC: Double {
         Double(minBoardAmount) / 100_000_000
+    }
+
+    public var maxBoardAmountBTC: Double? {
+        guard let maxBoardAmount else { return nil }
+        return Double(maxBoardAmount) / 100_000_000
     }
 
     // Return the network as a BitcoinNetwork enum

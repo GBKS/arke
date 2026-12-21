@@ -52,13 +52,14 @@ The planner knobs the 0.29 entry listed as not exposed. `nil` = 72 / 144 /
 implication: none wanted; a non-default would re-open the step 2
 premises (`Features/Refresh_Pass_Retirement.md`).
 
-### `ArkInfo.maxBoardAmountSats` / `maxRoundAmountSats` / `maxRoundParticipationInputs` / `maxOffboardInputs` / `mailboxPubkey` / `tosLink`
+### `ArkInfo.maxRoundAmountSats` / `maxRoundParticipationInputs` / `maxOffboardInputs` / `mailboxPubkey` / `tosLink`
 
-The server's limits (zero on the two amounts means the operation is
-disabled) and its terms link. Not mapped onto `ArkInfoModel`. Backlog:
-Tier 3 "Board pre-check against the server's board limits"
-(`maxBoardAmountSats` with the existing `minBoardAmountSats`); Tier 4 note
-that `tosLink` is the server's terms, not Arké's. The round caps would
+The server's limits (zero on the round amount means the operation is
+disabled) and its terms link. Not mapped onto `ArkInfoModel`.
+`maxBoardAmountSats` left this list on 2026-12-21: mapped as
+`ArkInfoModel.maxBoardAmount`, read by `BoardAmountLimits` for the boarding
+form and shown in X-Ray. Tier 4 note that `tosLink` is the server's terms,
+not Arké's. The round caps would
 only matter for X-Ray or a multi-input round request the app does not
 build.
 
