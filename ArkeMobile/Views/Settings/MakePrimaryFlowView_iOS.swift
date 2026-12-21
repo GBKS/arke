@@ -277,6 +277,14 @@ struct MakePrimaryFlowView_iOS: View {
             return
         }
         backupDate = await (walletManager.wallet as? BarkWalletFFI)?.getBackupInfo()?.lastBackupDate
+        if backupDate == nil {
+            // No local file does not mean no backup: an undownloaded slot is
+            // a placeholder `fileExists` denies, which `promote()` then
+            // downloads and restores. Date it from the iCloud item so the
+            // copy does not say "no backup has reached iCloud" for a backup
+            // that has (range review 2026-11-16, H7).
+            backupDate = await BackupSlotMonitor().currentSnapshot()?.contentChangeDate
+        }
 
         // Same scope as `promoteThisDeviceToPrimary`: this device's own row's
         // wallet hash, not the KVS hash (which can be nil and would widen the

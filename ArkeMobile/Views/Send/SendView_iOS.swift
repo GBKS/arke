@@ -239,7 +239,11 @@ struct SendView_iOS: View {
             .offset(x: inputMethod == .camera ? 0 : -geometry.size.width)
             .animation(.easeInOut(duration: 0.3), value: inputMethod)
         }
-        .ignoresSafeArea()
+        // Top only, as the Receive screen does: the camera keeps its own
+        // full-bleed `ignoresSafeArea`, while the form's scroll view keeps
+        // the bottom inset so its last card and the error box end above the
+        // tab bar instead of under it (simulator 2026-12-02)
+        .ignoresSafeArea(edges: .top)
     }
     
     @ViewBuilder

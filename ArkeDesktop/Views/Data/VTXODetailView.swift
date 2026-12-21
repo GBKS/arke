@@ -59,6 +59,9 @@ struct VTXODetailView: View {
                 ) {
                     await refreshVTXO()
                 }
+                // Its results and fee estimate are per VTXO: a new selection
+                // gets a fresh view instead of the previous one's state
+                .id(currentVtxo.id)
                 
                 // Show message if refresh is disabled due to amount being too small
                 if currentVtxo.amountSat <= minimumRefreshAmountSats {
