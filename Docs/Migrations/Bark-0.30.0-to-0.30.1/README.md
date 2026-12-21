@@ -199,6 +199,9 @@ sequence, every error and warning line, and bark's round handling.
   at warn level in `server-rpc/src/client.rs`; the app does not read or
   show handshake PSAs. Nothing to do; re-check on the next launch after
   Second's server bump.
+  2026-12-21: the mainnet server (`ark.second.tech`) sends the same
+  four lines on a phone launch, so it is on 0.9.2 as well; still
+  cosmetic, Ark operations ran normally in that session.
 - Known, unchanged: one `Error storing mailbox checkpoint: Checkpoint not
   advanced` on a one-message mailbox catch-up (feedback ask 23); the twelve
   `"status" : "failed"` entries in the movement dump are the same three

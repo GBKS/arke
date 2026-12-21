@@ -10,6 +10,18 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-21
+
+- [x] **Do pending round states restored from a backup file ever clear?**
+  (phone export 2026-12-19): the import's first open logged bark's "Round
+  failed: server reports round participation not found", then
+  `RoundProgressionService` found the same 5 pending round states on every
+  60 s check and "progressed" all 5 each time for the rest of the session,
+  with 0 pending round input VTXOs. `Features/Refresh_Deduplication.md` F9
+  says lingering states have no self-healing. Look: X-Ray's pending rounds
+  list on that wallet a day later; if still 5, file the cleanup under Tier 1.
+  **Closed 2026-12-21**: they clear. Christoph's X-Ray look on the imported wallet on 2026-12-21 showed no pending rounds, so the five states orphaned by "round participation not found" were gone within two days (bark fails them on a later sync). The same day's mainnet export shows four states, each with a future `scheduledHeight` (X-Ray: "Scheduled for block N", one per coin): those are the server-held scheduled refreshes, not leftovers; `RoundProgressionService` logs "Progressed 4 round(s)" for them while bark reports 0 due. No cleanup needed.
+
 ## Moved from the open list 2026-12-20
 Third unattended batch (Christoph, 2026-12-20: "If none of the calls affect the next batch, start it"). Twelve closes: six Tier 1 (relay renewal, look-alike names, upsert duplicates, row-keyed lookups, store set-aside, Devices note), one Tier 2, two Tier 3, three Tier 4. Nothing seed-touching; no device or simulator look; the Tier 1 items had the fresh-context adversarial pass on the working-tree diff before the full suite. Left in the shortlist for another day: the backup-copy overlap (needs a device run), the writers outside spans (gated on the soak), the listener start order (needs the replay semantics read at the bindings tag), the notification-permission plan, the dedup cancel (per-key review) and the reinstall CoreData flood (no log evidence).
 - [x] **Explicit daemon start is redundant and logs a bark error** (B6
@@ -19,7 +31,7 @@ Third unattended batch (Christoph, 2026-12-20: "If none of the calls affect the 
   level on every launch while the wrapper claims success. Fix: drop or guard
   the launch call, or open with `runDaemon: false`; check create/import and
   post-`stopDaemonWait` paths. Detail: `Initialization/Launch_Performance.md`.
-  **Closed 2026-12-20**: verified at bark-0.9.3 `lib.rs` (`Wallet::open` runs `start_daemon()` when `args.run_daemon`; a second start only warns "already running") and in the bindings (`WalletOpenArgs.runDaemon` defaults to true; all four app `WalletOpenArgs` sites leave it). The launch `runDaemon()` call in `initializePrimaryMode` is removed and a log line notes the daemon came up with the open. `stopDaemonWait` runs only from shutdown and from the import rollback that deletes the database, so no path needs a restart; `wakeDaemonAfterForeground` is unchanged. Not yet seen on a device export (the "already running" ERROR line should be gone from the next one).
+  **Closed 2026-12-20**: verified at bark-0.9.3 `lib.rs` (`Wallet::open` runs `start_daemon()` when `args.run_daemon`; a second start only warns "already running") and in the bindings (`WalletOpenArgs.runDaemon` defaults to true; all four app `WalletOpenArgs` sites leave it). The launch `runDaemon()` call in `initializePrimaryMode` is removed and a log line notes the daemon came up with the open. `stopDaemonWait` runs only from shutdown and from the import rollback that deletes the database, so no path needs a restart; `wakeDaemonAfterForeground` is unchanged. Confirmed on the 2026-12-21 phone export (mainnet, Debug build): one `Starting daemon for wallet` line from bark, the new "daemon running (started by Wallet.open)" line, and no "already running" error.
 - [x] **"Device has been demoted" logged for a routine secondary**: right
   after "🔒 Read-only: this device is registered as a secondary (iCloud KV
   mirror)" the caller logs "⚠️ [WalletManager] Device has been demoted -
@@ -49,7 +61,7 @@ Third unattended batch (Christoph, 2026-12-20: "If none of the calls affect the 
   from a remote label. Misdirection needs the user to pick the wrong one,
   so Tier 1, DECIDED 2026-12-09 (Christoph). Likely fix: fold compatibility
   forms and strip invisible characters before comparing. Same plan section.
-  **Closed 2026-12-20**: `NameComparisonKey.make` (invisible characters dropped, NFKC, case/diacritic/width fold, a Cyrillic/Greek homoglyph table, edge punctuation trimmed, whitespace collapsed) is the comparison in `ContactValidation.nameExists`, `TagValidation.nameExists`, every name site of `MetadataImportPolicy` (`normalizeName`; addresses keep `normalize`) and the tag merge in `apply`; `PaymentInfoReceivedSheet.createContact` names the contact through `uniqueDisplayName` (cleaned label, "(2)" suffix on a collision). `NameComparisonKeyTests` (8 tests). The import preview still shows new contacts as a count (residuals entry). Adversarial pass 2026-12-20: F1 CONFIRMED (`TagEditor` kept a private exact check beside its unused `TagValidation`; now reads the validation) and F2 CONFIRMED (edge-trimming symbols folded every emoji-only name to the empty key; symbols stay, punctuation-only names keep themselves) fixed before the suite; ledger lines.
+  **Closed 2026-12-20**: `NameComparisonKey.make` (invisible characters dropped, NFKC, case/diacritic/width fold, a Cyrillic/Greek homoglyph table, edge punctuation trimmed, whitespace collapsed) is the comparison in `ContactValidation.nameExists`, `TagValidation.nameExists`, every name site of `MetadataImportPolicy` (`normalizeName`; addresses keep `normalize`) and the tag merge in `apply`; `PaymentInfoReceivedSheet.createContact` names the contact through `uniqueDisplayName` (cleaned label, "(2)" suffix on a collision). `NameComparisonKeyTests` (8 tests). Device-checked 2026-12-21 (Christoph: the editor refuses the look-alike as expected). The import preview still shows new contacts as a count (residuals entry). Adversarial pass 2026-12-20: F1 CONFIRMED (`TagEditor` kept a private exact check beside its unused `TagValidation`; now reads the validation) and F2 CONFIRMED (edge-trimming symbols folded every emoji-only name to the empty key; symbols stay, punctuation-only names keep themselves) fixed before the suite; ledger lines.
 - [x] **The transaction upsert deletes duplicate `PersistentTransaction`
   rows itself** (`TransactionService+Upsert.swift`,
   `buildExistingTransactionDictionary`): a repeated txid is deleted and
@@ -167,7 +179,7 @@ Second unattended batch of the day (Christoph: "continue as you recommend"); one
   rule 7b): it owns a `BalanceRefreshStatusViewModel` and loads once in
   `.task`, so opened before the wallet handle is set it stays empty. Low
   exposure, user-opened modal. `Development/Contract_Audit_2026_11.md` A.9.
-  **Closed 2026-12-19**: `.onChange(of: manager.isInitialized)` reloads the view model once the handle is set, mirroring the two refresh-status containers.
+  **Closed 2026-12-19**: `.onChange(of: manager.isInitialized)` reloads the view model once the handle is set, mirroring the two refresh-status containers. Device look 2026-12-21: the path is unreachable from the UI. The only presenter is the compact status indicator on the balance screen, whose loading-state data carries no `onRefresh`, and it stays in that state until the wallet opens; so the modal can only be opened after `isInitialized`. The hook is defensive and stays.
 - [x] **Fee-rate cache survives a network-config switch** (filed
   2026-10-19 from the mainnet-ceiling adversarial pass, F4):
   `feeRateService` is created once in `WalletManager` and never reset, and

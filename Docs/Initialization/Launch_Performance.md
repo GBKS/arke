@@ -86,7 +86,8 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   and the import rollback that deletes the database, so nothing needs a
   restart. The misleading "daemon started successfully" line went with the
   call. Adversarial pass 2026-12-20 agreed (its (e)). One BDK sync per
-  launch less is not measured yet; the next device export is the check.
+  launch less is not measured yet. Phone export 2026-12-21: one bark
+  `Starting daemon` line, no "already running" error.
 
 ## 3. Baseline after the launch init deferral (2026-12-10)
 

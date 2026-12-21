@@ -148,8 +148,10 @@ Enforced: `WalletManager.performRefresh()` (open-handle guard);
 `BalanceRefreshStatusViewModel.loadData()` + every view that owns one —
 both status containers and `BalanceRefreshTag` (`onChange(of: isInitialized)`).
 A new owner of that view model needs the same reload hook, or it sits in the
-loading state for the session. `RefreshModalView` is a fourth owner without
-the hook (audit 2026-11-12, filed in Tier 3 Refresh). Test: none.
+loading state for the session. `RefreshModalView`, the fourth owner, got the
+hook on 2026-12-19 (audit 2026-11-12 A.9); in practice it cannot be opened
+before the handle is set, since its only presenter is the compact status
+indicator, which has no tap target in its loading state. Test: none.
 
 **7c. Ark sync and the Ark reads come before the onchain BDK sync in every
 full refresh.** bark's `Wallet::sync` does not touch the onchain wallet

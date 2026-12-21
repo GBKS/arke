@@ -507,6 +507,7 @@ check). The security-check matrix is still its own Tier 0 item.
   to fix in the app beyond not trusting that line; note it for the
   offline/server-down feature's "is the server reachable" signal, and
   consider telling Second the message overstates a transient failure.
+  Re-seen 2026-12-21 (mainnet phone, Debug build): the line fires 2 ms before "Connecting to Ark server … using TLS", and the server answered 0.9 s later; unchanged shape.
 - [ ] **The app can never show "disconnected" once the wallet is open**
   (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing): bark's
   `sync()` returns `()` and the FFI wrapper `Ok(())` unconditionally, so
@@ -629,14 +630,6 @@ names the fix it verifies; the write-ups are in the Done log.
   moved from row to list), check a tag-filtered and a contact-filtered list.
 ### Exits and refresh
 
-- [ ] **Do pending round states restored from a backup file ever clear?**
-  (phone export 2026-12-19): the import's first open logged bark's "Round
-  failed: server reports round participation not found", then
-  `RoundProgressionService` found the same 5 pending round states on every
-  60 s check and "progressed" all 5 each time for the rest of the session,
-  with 0 pending round input VTXOs. `Features/Refresh_Deduplication.md` F9
-  says lingering states have no self-healing. Look: X-Ray's pending rounds
-  list on that wallet a day later; if still 5, file the cleanup under Tier 1.
 - [ ] **Exit check-in reminders under a denied notification permission**
   (sweep 2026-12-16, `Features/Expiry_Reminder_Permission_Banner.md` §4):
   `ExitProgressionNotifications.scheduleCheckInSequence` skips with a log
@@ -825,6 +818,7 @@ log).
   LNURL-pay pays over TLS-only with no word to the user. Seen on the
   simulator with `hello@getalby.com` (DNSSEC message, Lightning won).
   Decide whether a BIP-353 validation failure should block or warn.
+  DECIDED 2026-12-21 (Christoph): warn, do not block; the warning names the stronger check that failed. Buildable unattended.
 - [ ] **Send error card sits under the tab bar** (simulator 2026-12-02,
   `~/workspace/arke/data/sessions/screenshots/2026-12-02/165352.png`): the
   card's last line and its Copy Error button are covered by the tab bar.
@@ -844,12 +838,14 @@ log).
   and its `.error` video branch still says "Phase 3b will add…";
   `PendingPaymentMetadata.matchedTxid` comment says "for debugging" but it is
   load-bearing (priority-0 matching) — fix the comment.
+  DECIDED 2026-12-21 (Christoph): the note limit is 500, enforced in the editor with a counter. Buildable unattended.
 
 - [ ] **Bitcoin-field zero keystroke writes "0" and drops Max** —
   `SendViewModel.writeAmount` stores a parsed 0 as `"0"` where the fiat path
   stores nil, and every write clears `isSendingMax`; a leading "0" typed after
   Max flips validation mid-entry. PLAUSIBLE, partly by design, code-review
   2026-10-21: decide whether zero clears the amount like the fiat path.
+  DECIDED 2026-12-21 (Christoph): a typed zero leaves the amount empty like the fiat field; Max clears only when the resulting amount is non-zero and differs from the max. Buildable unattended.
 
 ### Receive
 
@@ -959,6 +955,7 @@ log).
   it is available") — there is no refresh button in the normal case now.
   Also for the release note: testers will see pending "Refreshing" rows
   gone from Activity (they are in X-Ray's Refresh History).
+  DECIDED 2026-12-21 (Christoph): drop the "open the wallet on another device" advice, keep a neutral line that the remaining devices keep the wallet; the dust row says the coin is below the exit threshold and is handled by the scheduled refresh. Buildable unattended.
 - [ ] **PROPOSED — movement notifications fire a full balance refresh each
   during a Lightning send** (device log 2026-11-18): one send produced
   `movementCreated` plus two `movementUpdated` events inside bark's handoff,
