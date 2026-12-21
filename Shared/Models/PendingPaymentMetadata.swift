@@ -56,7 +56,10 @@ final class PendingPaymentMetadata {
     /// Whether this metadata has been matched to a transaction
     var isMatched: Bool = false
     
-    /// Transaction ID if matched (for debugging)
+    /// The txid this metadata was matched to. Load-bearing, not diagnostic:
+    /// the priority-0 match in `TransactionService+PendingMetadata` reads it
+    /// to find the row again on later refreshes and to delete the metadata
+    /// once applied.
     var matchedTxid: String?
     
     /// Whether the metadata has been fully applied to the transaction

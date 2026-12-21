@@ -31,18 +31,6 @@ struct SendModalContentView: View {
                 Text(stateTitle)
                     .font(.system(size: 27, design: .serif))
                 
-                /*
-                // Message
-                if let message = stateMessage {
-                    Text(message)
-                        .font(.body)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(6)
-                        .padding(.horizontal)
-                }
-                 */
-                
                 // Error message (error and unconfirmed states)
                 if let errorMessage = stateErrorMessage {
                     Text(errorMessage)
@@ -126,8 +114,8 @@ struct SendModalContentView: View {
         case .success:
             return videoPair.thumbsUp
         case .error, .unconfirmed:
-            // For now, use the same video as sending state
-            // Phase 3b will add an error-specific video
+            // The pair has no error clip; the idle one stays on screen under
+            // the error title and message
             return videoPair.idle
         }
     }
@@ -142,17 +130,6 @@ struct SendModalContentView: View {
             return String(localized: "error_payment_failed", defaultValue: "Payment Failed")
         case .unconfirmed:
             return String(localized: "status_payment_not_confirmed", defaultValue: "Payment Not Confirmed")
-        }
-    }
-    
-    private var stateMessage: String? {
-        switch state {
-        case .sending:
-            return String(localized: "onboarding_relax", defaultValue: "Relax your mind and body.")
-        case .success:
-            return String(localized: "message_confirm_shortly", defaultValue: "It will be confirmed shortly.")
-        case .error, .unconfirmed:
-            return nil // Error message comes from the error itself
         }
     }
 }

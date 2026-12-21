@@ -20,7 +20,7 @@ final class PersistentTransaction {
     var date: Date = Date()  // Default for CloudKit
     var status: String = "pending"  // "confirmed", "pending", etc. - default for CloudKit
     var address: String?  // Recipient address for sends, nil for receives
-    var notes: String?  // User-added notes for this transaction (max 1000 characters)
+    var notes: String?  // User-added notes; the editor caps them at SendNoteEditorSheet.maxCharacters (500, DECIDED 2026-12-21)
     var fees: Int?  // Transaction fees in satoshis (proportionally allocated for multi-recipient sends)
     
     // ✅ Enhanced metadata fields (Phase 4)

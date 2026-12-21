@@ -2,8 +2,9 @@
 //  SendNoteEditorSheet.swift
 //  Arké
 //
-//  Created for Phase 3b: Send Metadata Enhancement
-//  Sheet for editing note during payment send
+//  Sheet for editing the note during a payment send. The note is capped at
+//  `maxCharacters` here, with a counter (DECIDED 2026-12-21: 500, the
+//  one limit; `PersistentTransaction.notes` names the same figure).
 //
 
 import SwiftUI
@@ -14,7 +15,8 @@ public struct SendNoteEditorSheet: View {
 
     @FocusState private var isFocused: Bool
 
-    private let maxCharacters = 500
+    /// The one note limit (DECIDED 2026-12-21)
+    public static let maxCharacters = 500
 
     public init(note: Binding<String>, onDismiss: @escaping () -> Void) {
         self._note = note
@@ -39,6 +41,12 @@ public struct SendNoteEditorSheet: View {
                     #endif
                     .cornerRadius(15)
                     .lineLimit(1...5)
+                    .onChange(of: note) { _, newValue in
+                        // Enforce the limit as typed or pasted
+                        if newValue.count > Self.maxCharacters {
+                            note = String(newValue.prefix(Self.maxCharacters))
+                        }
+                    }
                 
                 // Done button
                 Button {
@@ -53,11 +61,20 @@ public struct SendNoteEditorSheet: View {
                 .accessibilityLabel(Text(L10n.buttonDone))
                 .buttonStyle(.glassProminent)
             }
+
+            // Counter: quiet until the limit is near, then the remaining room
+            if note.count >= Self.maxCharacters - 50 {
+                Text(AttributedString(localized: "send_note_characters_left %lld", defaultValue: "^[\(Self.maxCharacters - note.count) characters](inflect: true) left", bundle: .module))
+                    .font(.caption)
+                    .foregroundStyle(note.count >= Self.maxCharacters ? Color.Arke.orange : Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 4)
+            }
         }
         .padding(.horizontal)
         .padding(.vertical)
         #if os(iOS)
-        .presentationDetents([.height(150)])
+        .presentationDetents([.height(170)])
         .presentationDragIndicator(.visible)
         #endif
         .onAppear {

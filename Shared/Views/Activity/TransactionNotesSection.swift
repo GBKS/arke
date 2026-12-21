@@ -36,15 +36,15 @@ struct TransactionNotesSection: View {
                 .cornerRadius(15)
                 .focused($isNotesFocused)
             
-            // Character counter
-            /*
-            HStack {
-                Spacer()
-                Text("\(notesText.count)/1000 characters")
+            // Counter: quiet until the limit is near (same cap as the send
+            // note editor, DECIDED 2026-12-21)
+            if notesText.count >= SendNoteEditorSheet.maxCharacters - 50 {
+                Text(AttributedString(localized: "send_note_characters_left %lld", defaultValue: "^[\(SendNoteEditorSheet.maxCharacters - notesText.count) characters](inflect: true) left"))
                     .font(.caption)
-                    .foregroundColor(characterCountColor)
+                    .foregroundStyle(notesText.count >= SendNoteEditorSheet.maxCharacters ? Color.Arke.orange : Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, 4)
             }
-            */
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -81,6 +81,11 @@ struct TransactionNotesSection: View {
             isNotesFocused = false
         }
         .onChange(of: notesText) { oldValue, newValue in
+            // The one note limit, enforced as typed or pasted
+            if newValue.count > SendNoteEditorSheet.maxCharacters {
+                notesText = String(newValue.prefix(SendNoteEditorSheet.maxCharacters))
+                return
+            }
             // Debounced auto-save while typing
             debouncedSave()
         }
@@ -114,17 +119,6 @@ struct TransactionNotesSection: View {
             Button(L10n.buttonOk, role: .cancel) { }
         } message: {
             Text(errorMessage)
-        }
-    }
-    
-    private var characterCountColor: Color {
-        let count = notesText.count
-        if count > 1000 {
-            return .Arke.red
-        } else if count > 900 {
-            return .Arke.orange
-        } else {
-            return .secondary
         }
     }
     

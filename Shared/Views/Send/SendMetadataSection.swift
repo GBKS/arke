@@ -169,16 +169,6 @@ public struct SendMetadataSection: View {
         }
     }
     
-    // MARK: - Icon View
-    
-    @ViewBuilder
-    private func iconView(systemName: String, isFilled: Bool) -> some View {
-        Image(systemName: systemName)
-            .font(.system(size: 32))
-            .foregroundColor(isFilled ? .Arke.gold : .secondary)
-            .symbolRenderingMode(isFilled ? .multicolor : .monochrome)
-    }
-    
     // MARK: - Accessibility Helpers
     
     private var tagsAccessibilityLabel: String {
