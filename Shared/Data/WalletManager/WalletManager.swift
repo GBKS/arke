@@ -1180,8 +1180,21 @@ class WalletManager {
             hasLoadedOnce = true
         }
 
-        // Track if any server communication succeeded
-        var anyServerCallSucceeded = false
+        // The one server signal this pass trusts: Step 1's handshake
+        // (`reconnectServer`, which fails when the server does not answer).
+        // Step 2a's `sync()` never throws — bark swallows its errors and the
+        // FFI returns `Ok(())` — so counting it made every refresh that
+        // reached Step 2 "connected" and the app could never show
+        // disconnected once the wallet was open (CONFIRMED, adversarial pass
+        // 2026-10-12; fixed 2026-12-21, `Features/Offline_Experience.md` §2).
+        // A failed handshake stays on screen until the next refresh, which is
+        // the retry: launch, pull-to-refresh, a mailbox push, the takeover
+        // reconcile, the exit and pending-rounds views (DECIDED 2026-12-21:
+        // no extra timer). A foreground return runs no refresh today
+        // (adversarial pass 2026-12-21, F1); the Tier 1 reconnect item owns
+        // that path.
+        var handshakeSucceeded = false
+        var handshakeError: String?
 
         // The step markers below log at notice level, not info: on device,
         // info-level entries live in memory buffers whose oldest entries are
@@ -1193,23 +1206,24 @@ class WalletManager {
         // Step 1: Ensure server connection is fresh
         Self.logger.notice("🔄 [Refresh] Step 1: Refreshing server connection...")
         if await refreshServer() {
-            anyServerCallSucceeded = true
+            handshakeSucceeded = true
             Self.logger.info("✅ [Refresh] Server connection successful")
             // Publish "connected" now, not at Step 4: the onchain syncs in
             // Steps 2–3 take ~25 s on a launch, and until Step 4 wrote the
             // flag the Activity screen showed "no Ark connection" for that
             // whole window although the server had answered in ~1 s
-            // (device log 2026-10-12). Only the connected verdict moves
-            // early; the disconnected verdict is left to Step 4 unchanged.
-            // Known gap, filed under Tier 1 Connectivity: Step 2's `sync()`
-            // never throws (bark swallows its errors), so
-            // `anyServerCallSucceeded` is always true once the handle is
-            // open and Step 4 never writes disconnected — the offline
-            // feature owns that fix, not this early write.
+            // (device log 2026-10-12). Both verdicts are written here and
+            // again at Step 4: with the handshake the only signal there is
+            // nothing left for Step 4 to learn, and waiting for it would
+            // keep a stale "connected" on screen while Steps 2–3 ran their
+            // network calls to failure (adversarial pass 2026-12-21, F3).
             processStateService?.updateConnectionStatus(connected: true)
         } else {
-            Self.logger.warning("⚠️ [Refresh] Server refresh failed, but continuing with data refresh")
-            // We don't return here - we'll try to continue with the refresh
+            // `refreshServer` put the handshake failure into `error`; keep it
+            // here because the service-error pass below resets `error`
+            handshakeError = error
+            processStateService?.updateConnectionStatus(connected: false, error: handshakeError)
+            Self.logger.warning("⚠️ [Refresh] Server handshake failed, continuing with the local reads; status shows disconnected until the next refresh")
         }
         
         // Step 2a: Ark sync — mailbox, pending rounds/boards/sends, Lightning
@@ -1221,7 +1235,7 @@ class WalletManager {
         Self.logger.notice("🔄 [Refresh] Step 2a: Syncing Ark wallet state with server...")
         do {
             try await syncArk()
-            anyServerCallSucceeded = true
+            // Not a server signal: bark's sync swallows its own errors
             Self.logger.info("✅ [Refresh] Ark wallet state synced successfully")
         } catch {
             Self.logger.warning("⚠️ [Refresh] Ark sync failed: \(error)")
@@ -1346,17 +1360,19 @@ class WalletManager {
         }
         
         // Step 4: After successful refresh, update process state service and exit cache
-        Self.logger.notice("🔄 [Refresh] Step 4: Updating process states and exit cache...")
-        await refreshProcessStates(isConnected: anyServerCallSucceeded)
+        Self.logger.notice("🔄 [Refresh] Step 4: Updating process states and exit cache (handshake \(handshakeSucceeded ? "ok" : "failed", privacy: .public))...")
+        await refreshProcessStates(isConnected: handshakeSucceeded, connectionError: handshakeError)
         await refreshExitCache()
         
-        if error == nil {
+        if error == nil && handshakeSucceeded {
             Self.logger.info("✅ All wallet data refreshed successfully on \(self.currentNetworkName)")
+        } else if error == nil {
+            Self.logger.warning("⚠️ Wallet data re-read locally on \(self.currentNetworkName); the server handshake failed")
         } else {
             Self.logger.warning("⚠️ Wallet refresh completed with errors on \(self.currentNetworkName)")
         }
 
-        if anyServerCallSucceeded && !hasEverSyncedSuccessfully {
+        if handshakeSucceeded && !hasEverSyncedSuccessfully {
             hasEverSyncedSuccessfully = true
             UserDefaults.standard.set(true, forKey: UserDefaults.initialSyncCompletedKey)
             Self.logger.info("📌 First successful sync recorded - future launches will trust an empty transaction cache")
@@ -1369,7 +1385,11 @@ class WalletManager {
     }
     
     /// Refresh process states after wallet data is loaded
-    private func refreshProcessStates(isConnected: Bool) async {
+    /// - Parameters:
+    ///   - isConnected: Step 1's handshake verdict
+    ///   - connectionError: the handshake's message when it failed; shown as
+    ///     the red row of the Connection Info sheet
+    private func refreshProcessStates(isConnected: Bool, connectionError: String?) async {
         guard let processStateService = processStateService else { return }
         
         // Get VTXOs from wallet operations
@@ -1382,9 +1402,6 @@ class WalletManager {
         }
         
         let blockHeight = balanceService?.estimatedBlockHeight ?? 0
-        
-        // Connection status is passed in based on actual server communication success
-        let connectionError = error
         
         // Update all process states
         processStateService.refreshAll(

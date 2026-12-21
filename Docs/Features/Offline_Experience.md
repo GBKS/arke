@@ -1,8 +1,8 @@
 # Offline and Server-Down Experience
 
 **Status:** OPEN (Tier 1 Connectivity). Section 1 is built (2026-10-12, Train
-1) with a device check owed; section 2 is the CONFIRMED signal defect that has
-to land before the rest; section 3 is the feature itself. Short related entry
+1) with a device check owed; section 2 is the CONFIRMED signal defect, built
+2026-12-21 (§2.1, device check owed); section 3 is the feature itself. Short related entry
 that stays in the backlog: "Open-time server connection fails on a cold start".
 
 Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, relocation only; the open entry is now a stub pointing here).
@@ -52,6 +52,94 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   decide the retry cadence with it. Belongs to the offline / server-down
   feature below; build it first, the rest of that feature assumes the
   signal works.
+
+### 2.1 Build record (2026-12-21, DECIDED: handshake-only signal, the next refresh is the retry)
+
+Ruling (Christoph, 2026-12-21): only Step 1's handshake counts as a server
+success; no new timer — the next refresh the app already runs is the retry.
+
+Claims the change rests on:
+
+- **verified** `Wallet::reconnect_server` at `bark-0.9.3`
+  (`bark/src/lib.rs:1698`) connects anew and runs `check_server`, whose
+  first call is `srv.check_connection().await?`; an unreachable server
+  propagates as an error. The FFI wrapper (`BarkWalletFFI+Server.reconnectServer`)
+  rethrows as `configurationError`, so `refreshServer()` returns false and
+  writes the message into `error`.
+- **verified** (code, 2026-12-21) `updateConnectionStatus(connected:)` had
+  two writers: Step 1 (connected only) and Step 4 via `refreshAll`. No
+  other path writes `isConnected`; `markDisconnected` sets quality
+  `.disconnected` and keeps `lastSuccessfulSync`.
+- **verified** the service-error pass between Steps 3 and 4 resets `error`
+  to nil when no service failed, so the handshake message had to be kept
+  aside (`handshakeError`) or Step 4 would write disconnected with no reason.
+- **derived** readers that change behaviour on a failed handshake:
+  the Activity icon (`ActivityView_iOS.shouldShowConnectionStatus`, after
+  its 4 s grace), `ConnectionInfoSheet` (status row "Disconnected", red
+  error row), `NoExitView` (`isConnectedToServer`), `attentionSummary`, and
+  `isArkServerReachable`, which now goes false after a failed handshake
+  and rules Lightning destinations out in `PaymentDestinationSelector`
+  until the next refresh. `hasEverSyncedSuccessfully` now flips on the
+  handshake only, so a launch whose handshake fails leaves the empty-cache
+  trust flag for the next successful one.
+- **derived**, corrected by the review: retry occasions, none added:
+  launch Step 1, pull-to-refresh on four screens, mailbox push, takeover
+  reconcile, the exit view and the pending-rounds view. The foreground
+  return is **not** one (F1 below): `ArkeMobile.swift`'s `.active` branch
+  wakes the daemon, checks exits, registers for push and reconciles the
+  refresh service, and calls no `refresh()`. A handshake that fails on a
+  cold start (radio or DNS not ready, "Open-time server connection fails"
+  entry) shows the icon until one of those runs; the 2026-12-21 phone log
+  shows the app's own Step 1 succeeding 0.9 s after bark's open-time probe
+  failed, so this is the rare path.
+
+Change: `performRefresh` keeps `handshakeSucceeded` (Step 1 only) and
+`handshakeError`; both verdicts are written at Step 1 and again at Step 4
+(`refreshProcessStates(isConnected:connectionError:)`); Step 2a no longer
+sets any flag; the pass's success log line requires the handshake. Sweep:
+`updateConnectionStatus` writers — Step 1 (covered), `refreshAll` (covered);
+`ProcessStateService.refreshAll` signature unchanged; no test target for a
+mid-refresh harness exists (as §1 found), so the signal has no unit test.
+
+Definition of done (Tier 1): build, adversarial pass over the diff, full
+mobile suite, and one device check owed: airplane mode on, pull to
+refresh, icon and Connection Info sheet must say disconnected with the
+handshake message; airplane mode off, pull to refresh, both clear. Add to
+the check (F2): with airplane mode off and before pulling, open Send with
+a bolt11 and note whether the Lightning row reads "server not connected".
+
+Adversarial pass (`fault-class-reviewer`, 2026-12-21, diff only; it
+verified `reconnect_server` → `connect_to_server` → `inner_connect`
+(eager transport connect, handshake RPC, `ark_info` RPC, all propagated)
+at `bark-0.9.3` and the dedup key `refresh` joining in-flight passes, so
+two passes never interleave):
+
+- **F1 CONFIRMED (class 5/2), recorded.** "Foreground return" is not a
+  retry occasion; nothing on that path calls `refresh()`. A stale
+  disconnected verdict survives a background → active cycle until a pull
+  or a push. Within the ruling (no new occasion); the Tier 1 "Nothing
+  reconnects when the network comes back" item, next in the section,
+  owns the foreground-return refresh and now also clears this.
+- **F2 PLAUSIBLE (class 2), recorded.** `isArkServerReachable` now goes
+  false after one failed handshake and `PaymentDestinationSelector`
+  marks Lightning and Payments-funded onchain rows `.serverNotConnected`
+  until the next refresh, while bark itself would reconnect lazily on
+  the next RPC. The designed consequence of a working signal, but a
+  transient cold-start failure now costs a pull-to-refresh before a
+  Lightning send. Same owner as F1 (re-probe on foreground); the offline
+  feature's "what each state disables" decides the final shape.
+- **F3 PLAUSIBLE (class 2/4), fixed.** Disconnected was written only at
+  Step 4, after Steps 2–3 had run their network calls to failure, so a
+  stale "connected" stayed on screen for that window. Now written at
+  Step 1 too.
+- **F4 CONFIRMED minor (class 2), fixed.** The pass logged "All wallet
+  data refreshed successfully" on a failed handshake; the line now
+  requires it.
+- Not verified by the pass: bark-ffi's Rust layer at the pinned tag (the
+  local `upstream/bark-ffi` is stale), whether `wake_daemon` throws
+  offline (it is a server round trip on every foreground return that is
+  deliberately not wired to the status), offline and captive-portal
+  timeouts, and the device check above.
 
 ## 3. The feature: offline, server down, connecting
 

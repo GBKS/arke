@@ -34,8 +34,9 @@ extension WalletManager {
     /// `false`, and because the validation itself connects lazily, so asking
     /// on a cold cell would both misreport and block on a connect. The
     /// app's connection flags are not usable here: `isArkServerReachable`
-    /// is optimistic before the first sync and `connectionStatus.isConnected`
-    /// turns true after a sync that cannot fail (review finding, 2026-11-04).
+    /// is optimistic before the first sync and, since 2026-12-21, one
+    /// handshake old (it used to turn true after a sync that could not
+    /// fail; review finding 2026-11-04).
     /// `Features/Foreign_Server_Ark_Address.md`.
     func canPayArkAddress(_ address: String) async -> Bool? {
         guard let wallet else { return nil }
