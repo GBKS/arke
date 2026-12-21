@@ -178,14 +178,18 @@ class VTXORefreshService {
         )
     }
 
-    /// Whether a device-local verdict may be written. Two windows must not
-    /// refill a key: after `stop()` (close, demotion, migration) and during
-    /// deletion, where `DeleteWalletSettingView` raises
-    /// `isDeletionInProgress` before the cleanup's `clearUserDefaults()`
-    /// and `stop()` comes only afterwards, in `deleteWallet(scope:)`. The
-    /// earlier comment here had that order reversed (review 2026-12-17, F2).
+    /// Whether a device-local verdict may be written. The one window that
+    /// must not refill a key is deletion: `DeleteWalletSettingView` and the
+    /// launch-check removal raise `isDeletionInProgress` before the
+    /// cleanup's `clearUserDefaults()`, and `stop()` comes only afterwards,
+    /// in `deleteWallet(scope:)` (order corrected by review 2026-12-17, F2).
+    /// Being stopped is not a reason to drop a verdict: `refreshManually`
+    /// can record a server rejection after demotion's `stop()` with this
+    /// object still alive, and a verdict lost there made the next launch
+    /// re-submit the rejected ids (code review 2026-10-21). Nothing but the
+    /// cleanup clears the key, so a write after a plain stop is kept.
     private var mayPersist: Bool {
-        isRunning && walletManager?.isDeletionInProgress != true
+        walletManager?.isDeletionInProgress != true
     }
 
     private func persistRejectionBackoff() {
