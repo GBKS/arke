@@ -262,12 +262,13 @@ public struct NoExitView<Media: View>: View {
             } else if let unmovable, unmovable.count > 0 {
                 // Everything spendable is below the dust limit. bark's
                 // entire-wallet start would report success and start nothing,
-                // so there is no Start button here; the way out is a refresh.
+                // so there is no Start button here; the scheduled refresh
+                // renews these coins (DECIDED 2026-12-21 copy ruling).
                 VStack(alignment: .leading, spacing: 8) {
                     Text(String(localized: "balance_forced_move_nothing_movable_title", defaultValue: "Nothing a forced move can take", bundle: .module))
                         .font(.title3)
                         .fontWeight(.semibold)
-                    Text(String(localized: "balance_forced_move_nothing_movable", defaultValue: "Your \(BitcoinFormatter.shared.formatAmount(Int(unmovable.totalSats))) are in amounts too small to move without the server's help. Refresh while it is available.", bundle: .module))
+                    Text(String(localized: "balance_forced_move_nothing_movable", defaultValue: "Your \(BitcoinFormatter.shared.formatAmount(Int(unmovable.totalSats))) are below the exit threshold. The scheduled refresh handles amounts this small.", bundle: .module))
                         .font(.body)
                         .foregroundColor(.secondary)
                 }

@@ -471,7 +471,9 @@ struct DeleteWalletSettingView: View {
     /// Four variants: last device vs other devices, with or without a
     /// deadline. "Payments" is the app's name for the Ark balance; the amount
     /// follows the user's unit setting and the time the shared block-time
-    /// formatter ("26d 5h").
+    /// formatter ("26d 5h"). The other-devices variants stay neutral about
+    /// who refreshes: since the server schedules refreshes the coins may
+    /// renew without any device open (DECIDED 2026-12-21).
     private func forfeitWarningText(_ warning: DeletionForfeitWarning.State) -> String {
         let amount = BitcoinFormatter.shared.formatAmount(warning.amountSat)
         let time = warning.blocksUntilExpiry.map { BlockTimeFormatter.duration(forBlocks: $0) }
@@ -482,9 +484,9 @@ struct DeleteWalletSettingView: View {
         case (.lastDevice, nil):
             return String(localized: "settings_delete_forfeit_last_device_no_time %@", defaultValue: "Your Payments balance of \(amount) is forfeited at expiry unless this wallet is recovered and refreshed before then. Send it out first if you can.")
         case (.otherDevices, let time?):
-            return String(localized: "settings_delete_forfeit_other_devices %@ %@", defaultValue: "Your Payments balance of \(amount) needs a refresh within about \(time). After deleting here, open the wallet on another device so it can refresh in time.")
+            return String(localized: "settings_delete_forfeit_other_devices %@ %@", defaultValue: "Your Payments balance of \(amount) needs a refresh within about \(time). Deleting here removes only this device; your other devices keep the wallet.")
         case (.otherDevices, nil):
-            return String(localized: "settings_delete_forfeit_other_devices_no_time %@", defaultValue: "Your Payments balance of \(amount) needs a refresh before it expires. After deleting here, open the wallet on another device so it can refresh in time.")
+            return String(localized: "settings_delete_forfeit_other_devices_no_time %@", defaultValue: "Your Payments balance of \(amount) needs a refresh before it expires. Deleting here removes only this device; your other devices keep the wallet.")
         }
     }
 

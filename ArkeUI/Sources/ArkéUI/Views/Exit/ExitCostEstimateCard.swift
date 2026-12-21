@@ -59,7 +59,7 @@ public struct ExitCostEstimateCard: View {
                     ExitCostDetailRow(
                         label: String(localized: "balance_exit_too_small_to_move", defaultValue: "Too small to move", bundle: .module),
                         value: BitcoinFormatter.shared.formatAmount(Int(unmovable.totalSats)),
-                        help: String(localized: "balance_exit_too_small_help", defaultValue: "Amounts this small can only be moved with the server's help. Refresh while it is available.", bundle: .module),
+                        help: String(localized: "balance_exit_too_small_help", defaultValue: "Below the exit threshold. The scheduled refresh handles amounts this small.", bundle: .module),
                         color: .secondary
                     )
                 }

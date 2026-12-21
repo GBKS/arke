@@ -1650,6 +1650,7 @@
       }
     },
     "accessibility_lightning_invoice_form" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6395,6 +6396,7 @@
       }
     },
     "balance_plus_network_fee" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7878,6 +7880,28 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "區塊 %u"
+          }
+        }
+      }
+    },
+    "boarding_disabled_by_server" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The server isn't accepting moves to Payments right now."
+          }
+        }
+      }
+    },
+    "boarding_maximum_amount %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ maximum."
           }
         }
       }
@@ -13351,6 +13375,17 @@
         }
       }
     },
+    "data_max_board_amount_label" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Max Board Amount (BTC)"
+          }
+        }
+      }
+    },
     "data_max_user_invoice_cltv_label" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -14300,6 +14335,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "未知"
+          }
+        }
+      }
+    },
+    "data_value_boards_disabled" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Boards disabled"
           }
         }
       }
@@ -19225,6 +19271,17 @@
         }
       }
     },
+    "launch_check_message_wallet_replaced" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A new wallet was set up on this iCloud account from another device, so the wallet on this device is no longer the account's. Remove it from this device to link the account's current wallet; keep its recovery phrase if you want to restore it later."
+          }
+        }
+      }
+    },
     "launch_check_remove_warning_deleted" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -19279,6 +19336,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "所有錢包資料將從此裝置永久刪除。錢包會保留在它的 iCloud 帳號，以及所有連結到它的其他裝置上。"
+          }
+        }
+      }
+    },
+    "launch_check_remove_warning_replaced" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All wallet data will be permanently deleted from this device. This iCloud account holds a different wallet now, so only your recovery phrase can restore this one later."
           }
         }
       }
@@ -19395,6 +19463,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "iCloud 沒有回應"
+          }
+        }
+      }
+    },
+    "launch_check_title_wallet_replaced" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your iCloud account now holds a different wallet"
           }
         }
       }
@@ -21331,6 +21410,7 @@
       }
     },
     "message_confirm_shortly" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26068,6 +26148,17 @@
         }
       }
     },
+    "send_bip353_check_failed_warning %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paying over this name's Lightning address, which relies on the website's certificate alone. The stronger BIP-353 check failed: %@"
+          }
+        }
+      }
+    },
     "send_bip353_resolution_failed" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -26300,6 +26391,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你還沒有任何含地址的聯絡人。\n\n為聯絡人加入地址，即可快速傳送付款。"
+          }
+        }
+      }
+    },
+    "send_note_characters_left %lld" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%lld characters](inflect: true) left"
           }
         }
       }
@@ -28515,7 +28617,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your Payments balance of %1$@ needs a refresh within about %2$@. After deleting here, open the wallet on another device so it can refresh in time."
+            "value" : "Your Payments balance of %1$@ needs a refresh within about %2$@. Deleting here removes only this device; your other devices keep the wallet."
           }
         },
         "ja" : {
@@ -28544,7 +28646,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your Payments balance of %@ needs a refresh before it expires. After deleting here, open the wallet on another device so it can refresh in time."
+            "value" : "Your Payments balance of %@ needs a refresh before it expires. Deleting here removes only this device; your other devices keep the wallet."
           }
         },
         "ja" : {
