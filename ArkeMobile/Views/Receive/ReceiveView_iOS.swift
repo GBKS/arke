@@ -231,7 +231,10 @@ struct ReceiveView_iOS: View {
         .padding(.horizontal)
         .frame(width: width)
         .frame(maxHeight: .infinity)
-        .accessibilityLabel(String(localized: "accessibility_lightning_invoice_form", defaultValue: "Lightning invoice form"))
+        // No container label: on a plain VStack it replaced every child's
+        // label, so the amount, "Add note" and the keypad all read
+        // "Lightning invoice form" (simulator hierarchy 2026-10-19). The
+        // serif title above is the page's name for VoiceOver.
     }
 }
 

@@ -27,6 +27,12 @@ final class ScreenBrightnessBooster {
     /// The ramp in flight, if any; a new boost or restore replaces it
     private var ramp: Task<Void, Never>?
 
+    /// Where a restore ramp still stepping is heading. A boost arriving
+    /// inside that ramp (scene inactive → active within 500 ms) must save
+    /// this level, not the mid-ramp reading, or the next restore lands near
+    /// full (code review 2026-10-21, CONFIRMED by reading).
+    private var pendingRestoreLevel: CGFloat?
+
     /// How long a change takes. `UIScreen.brightness` has no animation of
     /// its own, so the value is stepped over this duration; an instant jump
     /// to full brightness read as a flash (Christoph, 2026-10-19).
@@ -42,7 +48,8 @@ final class ScreenBrightnessBooster {
 
     func boost() {
         guard savedBrightness == nil, let screen else { return }
-        let userLevel = screen.brightness
+        let userLevel = pendingRestoreLevel ?? screen.brightness
+        pendingRestoreLevel = nil
         savedBrightness = userLevel
         rampBrightness(of: screen, to: 1.0)
         Self.logger.info("🔆 Screen brightness boosted for QR display (was \(userLevel, privacy: .public))")
@@ -51,6 +58,7 @@ final class ScreenBrightnessBooster {
     func restore() {
         guard let savedBrightness, let screen else { return }
         self.savedBrightness = nil
+        pendingRestoreLevel = savedBrightness
         rampBrightness(of: screen, to: savedBrightness)
         Self.logger.info("🔅 Screen brightness restored to \(savedBrightness, privacy: .public)")
     }
@@ -61,7 +69,10 @@ final class ScreenBrightnessBooster {
     private func rampBrightness(of screen: UIScreen, to target: CGFloat) {
         ramp?.cancel()
         let start = screen.brightness
-        guard abs(target - start) > 0.001 else { return }
+        guard abs(target - start) > 0.001 else {
+            if pendingRestoreLevel == target { pendingRestoreLevel = nil }
+            return
+        }
         let steps = Self.rampSteps
         let stepDuration = Self.rampDuration / steps
         ramp = Task { @MainActor in
@@ -72,6 +83,10 @@ final class ScreenBrightnessBooster {
                 let t = CGFloat(step) / CGFloat(steps)
                 let eased = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
                 screen.brightness = start + (target - start) * eased
+            }
+            // The restore reached the user's level; nothing is pending
+            if self.pendingRestoreLevel == target {
+                self.pendingRestoreLevel = nil
             }
         }
     }
