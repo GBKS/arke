@@ -185,8 +185,14 @@ struct SendAmountInput: View {
             currentAmountSats: Int(amount),
             onSetAmountSats: { newSats in
                 // Max writes sats, never the field's text, and the typed text
-                // is back-filled right here, before the next layout pass
+                // is back-filled right here, before the next layout pass.
+                // The form may have applied its own fallback when the
+                // calculator returned nil, so the applied value is what the
+                // view model remembers as the max
                 amount = newSats > 0 ? String(newSats) : ""
+                if let viewModel, viewModel.isSendingMax, newSats > 0 {
+                    viewModel.sendMaxAmount = newSats
+                }
                 syncTypedText()
             },
             isAmountFieldFocused: isAmountFieldFocused

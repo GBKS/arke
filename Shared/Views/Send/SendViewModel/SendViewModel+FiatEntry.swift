@@ -26,12 +26,35 @@ extension SendViewModel {
     private static let parseSats: (String) -> Int? = { Int($0) }
     private static let formatSats: (Int) -> String = { String($0) }
 
+    /// Writes a keystroke's sats into `amount`. A zero or empty entry leaves
+    /// the amount empty, as the fiat field already did, so a typed "0" never
+    /// becomes a stored "0" (DECIDED 2026-12-21). Max survives every write
+    /// that lands on nothing or on the max itself (a leading zero, a clear,
+    /// re-typing the number); it clears only when a non-zero amount
+    /// different from the offered max is written (`Self.maxSurvives`).
     private func writeAmount(_ sats: Int?) {
-        let newAmount = sats.map(Self.formatSats) ?? ""
-        if newAmount != amount {
-            amount = newAmount
+        let positive = Self.positive(sats)
+        let newAmount = positive.map(Self.formatSats) ?? ""
+        guard newAmount != amount else { return }
+        amount = newAmount
+        if isSendingMax, !Self.maxSurvives(writing: positive, offeredMax: sendMaxAmount) {
             isSendingMax = false
+            sendMaxAmount = nil
         }
+    }
+
+    /// nil for nothing entered or a zero
+    nonisolated static func positive(_ sats: Int?) -> Int? {
+        sats.flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// The Max rule (DECIDED 2026-12-21): a write keeps the Max flag unless
+    /// it lands on a non-zero amount that differs from the offered max. An
+    /// unknown max (the form applied its own fallback) survives only an
+    /// empty write.
+    nonisolated static func maxSurvives(writing sats: Int?, offeredMax: Int?) -> Bool {
+        guard let sats = positive(sats) else { return true }
+        return sats == offeredMax
     }
 
     // MARK: - Bitcoin field
@@ -55,7 +78,9 @@ extension SendViewModel {
             ? nil
             : BitcoinFormatter.shared.parseUserInput(FiatConversion.machineForm(fromTyped: bitcoinAmountText, locale: locale))
         let sats = Self.parseSats(amount)
-        guard typedSats != sats else { return }
+        // A typed zero ("0", "0.") is stored as an empty amount, so compare
+        // positives or the back-fill would wipe the text mid-entry
+        guard Self.positive(typedSats) != Self.positive(sats) else { return }
         bitcoinAmountText = sats.map {
             FiatConversion.typedForm(fromMachine: BitcoinFormatter.shared.inputString(forSatoshis: $0), locale: locale)
         } ?? ""

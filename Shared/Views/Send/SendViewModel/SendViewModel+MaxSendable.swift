@@ -19,8 +19,15 @@ extension SendViewModel {
     /// Calculates the maximum sendable amount for the selected destination, accounting for fees
     /// Uses iterative fee estimation to converge on the exact amount that can be sent
     /// Sets the isSendingMax flag to enable retry logic for Lightning payments
+    /// and remembers the offered amount in `sendMaxAmount`
     /// - Returns: Maximum sendable amount in satoshis, or nil if calculation fails
     func calculateMaxSendable() async -> Int? {
+        let offered = await calculateMaxSendableAmount()
+        sendMaxAmount = offered
+        return offered
+    }
+
+    private func calculateMaxSendableAmount() async -> Int? {
         guard let destination = selectedDestination else {
             logger.error("No destination selected")
             return nil

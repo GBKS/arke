@@ -188,6 +188,7 @@ extension SendViewModel {
         error = nil
         recipientState = .idle
         rejectedInput = nil
+        resolutionWarning = nil
         sendModalState = nil
         cachedLightningFee = nil
         cachedLightningFeeAmount = nil
@@ -199,6 +200,7 @@ extension SendViewModel {
         resetOnchainFeeQuote()
         resolvedLNURL = nil
         isSendingMax = false
+        sendMaxAmount = nil
     }
     
     // MARK: - Amount & Mode Updates
@@ -210,6 +212,7 @@ extension SendViewModel {
         
         // Clear the "send max" flag since user manually changed the amount
         isSendingMax = false
+        sendMaxAmount = nil
         
         // Recalculate fees based on destination type
         if isLightningDestination {

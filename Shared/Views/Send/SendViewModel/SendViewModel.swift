@@ -138,6 +138,10 @@ final class SendViewModel {
     /// field with its reason; the field's own validation leaves it alone so
     /// the lookups do not run a second time (`rejectPaymentInput`)
     var rejectedInput: RejectedPaymentInput?
+    /// A non-blocking notice about the applied request: the Lightning lookup
+    /// won a race whose BIP-353 half found a record it could not trust
+    /// (DECIDED 2026-12-21, warn not block). Cleared with the form.
+    var resolutionWarning: String?
     
     // MARK: - LNURL State
     /// Resolved LNURL-pay data (cached from resolution for payment execution)
@@ -147,6 +151,9 @@ final class SendViewModel {
     /// Tracks whether the user initiated a "send max" operation
     /// Used to enable retry logic for Lightning payments with dynamic routing fees
     var isSendingMax: Bool = false
+    /// The amount the last Max tap put into the field, so a keystroke can
+    /// tell "still the max" from "a different amount" (DECIDED 2026-12-21)
+    var sendMaxAmount: Int?
     
     /// Callback to dismiss the view after successful payment
     var onDismiss: (() -> Void)?
