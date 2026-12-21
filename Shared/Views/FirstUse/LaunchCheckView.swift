@@ -130,6 +130,7 @@ struct LaunchCheckView: View {
         case .deletedElsewhere: return "trash"
         case .signedOut, .undetermined: return "icloud.slash"
         case .differentAccount: return "person.crop.circle.badge.exclamationmark"
+        case .walletReplaced: return "arrow.triangle.2.circlepath"
         }
     }
 
@@ -141,6 +142,8 @@ struct LaunchCheckView: View {
             return String(localized: "launch_check_title_signed_out", defaultValue: "You are signed out of iCloud")
         case .differentAccount:
             return String(localized: "launch_check_title_different_account", defaultValue: "This device is signed in to a different iCloud account")
+        case .walletReplaced:
+            return String(localized: "launch_check_title_wallet_replaced", defaultValue: "Your iCloud account now holds a different wallet")
         case .undetermined:
             return String(localized: "launch_check_title_undetermined", defaultValue: "iCloud isn't answering")
         }
@@ -157,6 +160,9 @@ struct LaunchCheckView: View {
         case .differentAccount:
             return String(localized: "launch_check_message_different_account",
                           defaultValue: "The wallet on this device belongs to another iCloud account. Sign back in to that account and check again, or remove the wallet from this device before linking this account's wallet.")
+        case .walletReplaced:
+            return String(localized: "launch_check_message_wallet_replaced",
+                          defaultValue: "A new wallet was set up on this iCloud account from another device, so the wallet on this device is no longer the account's. Remove it from this device to link the account's current wallet; keep its recovery phrase if you want to restore it later.")
         case .undetermined:
             return String(localized: "launch_check_message_undetermined",
                           defaultValue: "The wallet on this device is no longer the one on this iCloud account, and iCloud hasn't said whether you are signed in. Check again in a moment, or remove the wallet from this device.")
@@ -171,6 +177,9 @@ struct LaunchCheckView: View {
         case .deletedElsewhere:
             return String(localized: "launch_check_remove_warning_deleted",
                           defaultValue: "All wallet data will be permanently deleted from this device. The wallet was already deleted from iCloud, so only your recovery phrase can restore it later.")
+        case .walletReplaced:
+            return String(localized: "launch_check_remove_warning_replaced",
+                          defaultValue: "All wallet data will be permanently deleted from this device. This iCloud account holds a different wallet now, so only your recovery phrase can restore this one later.")
         case .signedOut, .differentAccount, .undetermined:
             return String(localized: "launch_check_remove_warning_kept",
                           defaultValue: "All wallet data will be permanently deleted from this device. The wallet stays on its iCloud account and on any other device linked to it.")

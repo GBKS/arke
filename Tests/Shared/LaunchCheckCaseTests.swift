@@ -29,6 +29,15 @@ struct LaunchCheckCaseTests {
         #expect(decide(hash: "hash-B", seedFound: true, account: .present) == .differentAccount)
         #expect(decide(hash: "hash-B", account: .absent) == .differentAccount)
         #expect(decide(hash: "hash-B", account: .unknown) == .differentAccount)
+        #expect(decide(hash: "hash-B", account: .present, identity: false) == .differentAccount)
+    }
+
+    @Test("A different hash on the same account identity is a replaced wallet, not an account switch")
+    func replacedWallet() {
+        // Christoph's 2026-11-16 run: a wallet created on A, B's record still
+        // names the old one; no account changed (DECIDED copy 2026-12-21)
+        #expect(decide(hash: "hash-B", seedFound: true, account: .present, identity: true) == .walletReplaced)
+        #expect(decide(hash: "hash-B", account: .unknown, identity: true) == .walletReplaced)
     }
 
     @Test("No hash is the wipe-elsewhere aftermath only when the link-time account identity still matches")

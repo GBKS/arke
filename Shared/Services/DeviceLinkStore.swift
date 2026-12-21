@@ -108,9 +108,15 @@ nonisolated enum LaunchCheckCase: Equatable, Sendable {
     case deletedElsewhere
     /// Record X, no account hash, seed absent, no iCloud account (S10)
     case signedOut
-    /// Record X, account hash Y (S10): another Apple ID, or the account's
-    /// wallet was replaced
+    /// Record X, account hash Y, link-time identity not confirmed as the
+    /// same account (S10): another Apple ID
     case differentAccount
+    /// Record X, account hash Y, and the link-time identity token still
+    /// matches: the same account now holds a different wallet (a wallet
+    /// created or imported on another device after this one linked X).
+    /// Shown as "different iCloud account" until 2026-12-21 (Christoph,
+    /// device run 2026-11-16).
+    case walletReplaced
     /// No hash, seed absent, and the account status could not be read
     case undetermined
 }
@@ -263,7 +269,9 @@ nonisolated enum DeviceLinkStore {
         accountIdentityMatches: Bool? = nil
     ) -> LaunchCheckCase {
         if let accountHash, !accountHash.isEmpty, accountHash != recordHash {
-            return .differentAccount
+            // The identity token tells the account switch from a wallet
+            // replaced on the same account; without it the switch is assumed
+            return accountIdentityMatches == true ? .walletReplaced : .differentAccount
         }
         switch accountIdentityMatches {
         case true?: return .deletedElsewhere

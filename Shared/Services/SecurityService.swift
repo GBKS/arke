@@ -335,6 +335,14 @@ class SecurityService {
             // protected data becomes available; every other reason is settled
             lastDetectionWasDefinitive = !seedUnreadable && ownRow != .unavailable
             Self.logger.notice("🔗 Account wallet awaiting link on this install (\(String(describing: reason), privacy: .public))")
+            if case .walletMismatch = reason {
+                // The mismatch routes used to log one identical line, which
+                // is why the 2026-11-16 device run could not be read: name
+                // every input the case was decided on (hash prefixes only)
+                let recordHash = DeviceLinkStore.record()?.walletHash ?? "none"
+                let identity = ICloudAccountIdentity.matches(stored: DeviceLinkStore.accountToken())
+                Self.logger.notice("🔗 Launch check inputs — record \(recordHash.prefix(8), privacy: .public), KVS \(kvsHash?.prefix(8) ?? "none", privacy: .public), seed \(seedFound ? "found" : (seedUnreadable ? "unreadable" : "absent"), privacy: .public), identity \(identity.map { $0 ? "same account" : "other account" } ?? "unknown", privacy: .public)")
+            }
             return .accountWalletAwaitingLink(reason: reason)
         case .selfHeal:
             // An install from before the link record existed: its own

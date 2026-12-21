@@ -337,6 +337,7 @@ elsewhere, §15.4 F2.)
 | Deleted elsewhere (full wipe on another device after this one was unlinked) | record X, no hash, seed `.notFound`, iCloud identity present | "This wallet was deleted from your iCloud account on another device. Its data is still on this iPhone." | "Restore with recovery phrase" (import) |
 | Signed out of iCloud | record X, no hash, no iCloud identity | "You are signed out of iCloud. Spending and sync need the wallet's account." | "Sign back in" (re-detects on return) |
 | Different iCloud account | record X, hash Y | "This iPhone is signed in to a different iCloud account than this wallet's." | "Sign back in" |
+| Wallet replaced on the same account (added 2026-12-21, `LaunchCheckCase.walletReplaced`) | record X, hash Y, link-time identity token matches | "Your iCloud account now holds a different wallet." | "Check again"; remove warning says only the phrase restores this one |
 
 Rulings (DECIDED 2026-11-13): the aftermath screen is shown only on
 definitive absence (hash gone and seed `.notFound`, the same corroboration
