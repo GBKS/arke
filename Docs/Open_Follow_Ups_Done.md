@@ -12,6 +12,118 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-21
 
+Fourth unattended batch (Christoph, 2026-12-21: "Build batch 3 … Connection rule approved"). Fourteen closes: the four rulings DECIDED 2026-12-21 (refresh copy sites, Send zero keystroke, lost BIP-353 race, send-metadata tidy-ups) and ten Tier 3 items; the Tier 1 connection signal was built and reviewed but stays open for its airplane-mode device check (`Features/Offline_Experience.md` §2.1). Full mobile suite green (946 tests, 5 skipped); five simulator looks on iPhone 17e passed, screenshots in `data/sessions/screenshots/2026-12-21/`. Nothing seed-touching.
+- [x] **Two copy sites still describe the pre-scheduling refresh model**
+  (UX review 2026-11-30 of `Features/Scheduled_Refresh.md`): the
+  delete-wallet forfeit warning for other devices (`DeleteWalletSettingView`,
+  "needs a refresh within about N … open the wallet on another device") —
+  with server-side scheduled refreshes the coins may refresh without any
+  device, so the warning's premise needs a ruling before the words change;
+  and the exit cost card's dust row (`ExitCostEstimateCard`, "Refresh while
+  it is available") — there is no refresh button in the normal case now.
+  Also for the release note: testers will see pending "Refreshing" rows
+  gone from Activity (they are in X-Ray's Refresh History).
+  DECIDED 2026-12-21 (Christoph): drop the "open the wallet on another device" advice, keep a neutral line that the remaining devices keep the wallet; the dust row says the coin is below the exit threshold and is handled by the scheduled refresh. Buildable unattended.
+  **Closed 2026-12-21** (ruling applied): the two other-devices forfeit variants in `DeleteWalletSettingView.forfeitWarningText` now end "Deleting here removes only this device; your other devices keep the wallet"; the dust row help in `ExitCostEstimateCard` and the sibling sentence in `NoExitView` read "Below the exit threshold. The scheduled refresh handles amounts this small." Keys kept (code is the English source; the de/ja/zh-Hant values of the two Shared keys are now outdated and go through the translation scripts). The release-note line about pending "Refreshing" rows is in the Builds row for 29.
+- [x] **Bitcoin-field zero keystroke writes "0" and drops Max** —
+  `SendViewModel.writeAmount` stores a parsed 0 as `"0"` where the fiat path
+  stores nil, and every write clears `isSendingMax`; a leading "0" typed after
+  Max flips validation mid-entry. PLAUSIBLE, partly by design, code-review
+  2026-10-21: decide whether zero clears the amount like the fiat path.
+  DECIDED 2026-12-21 (Christoph): a typed zero leaves the amount empty like the fiat field; Max clears only when the resulting amount is non-zero and differs from the max. Buildable unattended.
+  **Closed 2026-12-21** (ruling applied): `SendViewModel.writeAmount` stores a zero as an empty amount (`positive(_:)`), `syncBitcoinTextIfNeeded` compares positives so the back-fill does not wipe a typed "0." mid-entry, and the Max flag clears only when a non-zero amount different from the offered max is written (`maxSurvives(writing:offeredMax:)`, with `sendMaxAmount` remembered by `calculateMaxSendable` and by the form's fallback write). `SendMaxKeystrokeTests`.
+- [x] **A lost BIP-353 race is silent** (found 2026-12-02, plan
+  `Features/Send_Input_Resolution.md` §1): in `tryParallelResolution` the
+  Lightning lookup winning discards the BIP-353 failure, so a
+  `resolversDisagree` or `dnssecValidationFailed` on a name that also hosts
+  LNURL-pay pays over TLS-only with no word to the user. Seen on the
+  simulator with `hello@getalby.com` (DNSSEC message, Lightning won).
+  Decide whether a BIP-353 validation failure should block or warn.
+  DECIDED 2026-12-21 (Christoph): warn, do not block; the warning names the stronger check that failed. Buildable unattended.
+  **Closed 2026-12-21** (ruling applied, warn not block): `tryParallelResolution` sets `SendViewModel.resolutionWarning` when Lightning wins and the BIP-353 half failed on a trust check (`dnssecValidationFailed`, `resolversDisagree`, `resolverFailure`, `multipleBitcoinRecords`; a name with no record warns nothing); when Lightning wins before BIP-353 has reported, `finishBIP353CheckInBackground` lets the DNS check finish and posts the warning late if the same name is still the request on screen. `QuickPaymentView` shows it under the destination card; `clearAll` clears it. Not seen on a device: the simulator has no `hello@getalby.com` run in this batch.
+- [x] **Send-metadata tidy-ups**: `SendNoteEditorSheet.maxCharacters = 500`
+  declared but never enforced while `PersistentTransaction.notes` says 1000 —
+  pick one and enforce it; dead `SendMetadataSection.iconView(systemName:isFilled:)`,
+  `SendModalContentView.stateMessage` only referenced from a commented block
+  and its `.error` video branch still says "Phase 3b will add…";
+  `PendingPaymentMetadata.matchedTxid` comment says "for debugging" but it is
+  load-bearing (priority-0 matching) — fix the comment.
+  DECIDED 2026-12-21 (Christoph): the note limit is 500, enforced in the editor with a counter. Buildable unattended.
+  **Closed 2026-12-21** (ruling applied): `SendNoteEditorSheet.maxCharacters` is public static 500 and enforced in the editor and in `TransactionNotesSection` (both trim on change, both show a "N characters left" counter inside the last 50, inflect plural); the `PersistentTransaction.notes` comment names it. Dead `iconView(systemName:isFilled:)`, the commented message block and `stateMessage` removed; the video-branch comment rewritten; `matchedTxid` documented as load-bearing.
+- [x] **Rejection back-off not persisted while the service is stopped** —
+  `persistRejectionBackoff` returns on `guard isRunning`, but
+  `refreshManually` can record a verdict after demotion's `stop()` with the
+  object still alive, so the next launch re-submits the rejected ids.
+  PLAUSIBLE, code-review 2026-10-21; gate on "wallet being deleted", not on
+  running.
+  **Closed 2026-12-21**: `VTXORefreshService.mayPersist` gates on `isDeletionInProgress` only (both deletion paths raise it before the cleanup clears the key; nothing else clears it), so a verdict `refreshManually` records after demotion's `stop()` is kept. The reminder path's own `isRunning` guard (review 2026-12-16, F3) is unchanged; it is about notifications, not the key. `RefreshRejectionTests` green.
+- [x] **QR brightness: `boost()` during a restore ramp saves the mid-ramp
+  level** — `ScreenBrightnessBooster.boost` reads `screen.brightness` while a
+  `restore()` ramp is still stepping (scene phase inactive → active within the
+  ramp), so the final restore lands near full. CONFIRMED by reading,
+  code-review 2026-10-21; remember the ramp target as the user level.
+  **Closed 2026-12-21**: `ScreenBrightnessBooster` keeps `pendingRestoreLevel` while a restore ramp steps; a boost arriving inside it saves that level, not the mid-ramp reading; cleared when the ramp lands or a boost consumes it. Not device-checked (the ramp is timing-only).
+- [x] **Lightning request page: every control reads as "Lightning invoice
+  form" to VoiceOver** (simulator hierarchy, 2026-10-19): the container
+  `.accessibilityLabel` on `lightningModeView` in `ReceiveView_iOS.swift`
+  replaces the children's labels — amount, "Add note" and the keypad all
+  announce the same string. Drop the container label, or make the container
+  an element with its children still exposed.
+  **Closed 2026-12-21**: the container `.accessibilityLabel` on `lightningModeView` is gone. Simulator hierarchy 2026-12-21 (iPhone 17e): amount "Amount: ₿ 0", "Add note", keypad digits and Backspace each announce their own label; nothing reads "Lightning invoice form". Observed meanwhile, not in scope: the confirm key's label is "Selected".
+- [x] **Four sheets title themselves in the navigation bar (sans-serif)** while
+  the app's modals put a serif title in the content (speed sheet, boarding
+  and offboarding modals, settings pages): `TagSelectorSheet` ("Choose
+  Tags"), `ContactImportSheet`, the assign-contact sheet in
+  `SendMetadataSection`, `DeviceAssignmentSheets_iOS`. Found 2026-10-28
+  while fixing the "Pay from" sheet; same two-line change each.
+  **Closed 2026-12-21 by ruling, no code change** (context over consistency, Christoph after the simulator look at `data/sessions/screenshots/2026-12-21/140027.png` and `135819.png`): the serif in-content title was built and reverted the same day; on these utility selection sheets it left too much space, and a small centred bar title is right for them. DECIDED for "Choose Tags" and "Import Contact"; the assign-contact sheet (`ContactSelectorSheet`, same shape) reverted with them, his call if it should differ. `DeviceAssignmentSheets_iOS` no longer exists (removed with device-linking step 4; `MakePrimaryFlowView_iOS` / `MakeSecondaryView_iOS` use the circular-icon header). The sheet language memory now carries the exception.
+- [x] **Boarding form ignores the server's `maxVtxoAmount`** (split
+  2026-12-09 from the Tier 0 stranded-boards entry): `BoardingModalFormView`
+  does not read `ArkInfo.maxVtxoAmount` (only `ReceiveViewModel` does), so
+  an oversized board is left to the server to reject (it has since
+  `8fab49706`). Since bark 0.8.0 a rejection no longer strands coins, so this
+  is form polish: refuse client-side with the limit shown.
+  `Features/Board_And_Offboard.md`.
+  **Closed 2026-12-21** together with the board-limits entry below: `BoardAmountLimits(arkInfo:)` takes the tighter of `maxBoardAmount` and `maxVtxoAmount` as the cap, `BoardingModalFormView` shows "₿ N minimum." and, only when the Savings balance can reach it or a typed amount is over it, "₿ M maximum." in orange (Christoph, 2026-12-21: a cap the user cannot reach is noise), and disables Start on `.aboveMaximum`. The two fee lines became one: "Fee: —" until the estimate lands, then "Fee: ~X + network fee.", or "Fee: network fee only." when the Ark-side fee is zero (Christoph, 2026-12-21; the onchain fee itself is not quotable before the board: bark picks the rate when it builds the funding transaction and the FFI `boardAmount` takes none) (`FeeEstimateView(plusNetworkFee:)`). First simulator look 2026-12-21 showed both limit lines (`135540.png`); the refinement was re-checked the same day. `BoardAmountLimitsTests`.
+- [x] **Board pre-check against the server's board limits** (filed
+  2026-12-17 with the v0.30.0 review, DECIDED to file not adopt): bark
+  0.9.2's `ArkInfo` adds `maxBoardAmountSats` (nil = no limit, zero =
+  boards disabled) beside the existing `minBoardAmountSats`; neither
+  reaches `BoardingModalFormView`, and only the minimum is on
+  `ArkInfoModel`. Map both and refuse client-side with the limit shown,
+  together with the `maxVtxoAmount` item above.
+  `Bark_Bindings_Unadopted_API.md` "New in v0.30.0".
+  **Closed 2026-12-21**: `ArkInfoModel.maxBoardAmount` (optional, key `max_board_amount`, older exports and caches decode with nil, tested) mapped from `ArkInfo.maxBoardAmountSats` (verified in the pinned bindings, 00c5aa7: optional, "zero means boards are disabled"); zero reads as `boardsDisabled`, the form says "The server isn't accepting moves to Payments right now." and keeps Start disabled; X-Ray's Ark Info section gets a "Max Board Amount" row. `Bark_Bindings_Unadopted_API.md` updated.
+- [x] **Launch-check screen blames "a different iCloud account" when the
+  account's wallet was replaced** (Christoph, 2026-11-16 device run): after
+  a wallet was created on A, B's record named the old wallet and
+  `DeviceLinkStore.launchCheckCase` returned `.differentAccount` on the
+  hash mismatch alone; `LaunchCheckView` titles that "This device is signed
+  in to a different iCloud account" though no account changed. Give the
+  replaced-wallet state its own copy (the identity token already tells the
+  two apart), and make the route log in
+  `SecurityService.performWalletStateDetection` print the record hash, the
+  KVS hash and the identity verdict; today both routes log the same
+  `walletMismatch(differentAccount)` line, which is why the 2026-11-16 run
+  could not be read from the log.
+  **Closed 2026-12-21**: `LaunchCheckCase.walletReplaced` (record X, hash Y, link-time identity token still matching) with its own icon, title "Your iCloud account now holds a different wallet", message and remove warning (the account no longer has this wallet, so only the phrase restores it); a differing hash with no identity match stays `.differentAccount`. `SecurityService.performWalletStateDetection` now logs a second notice line on every mismatch route with the record hash prefix, the KVS hash prefix, the seed verdict and the identity verdict. `LaunchCheckCaseTests.replacedWallet`; `Device_Linking.md` §4.5 table row added. Not re-run on two devices.
+- [x] **Promotion copy says "no backup has reached iCloud" for an
+  undownloaded placeholder** (range review 2026-11-16, H7, PLAUSIBLE low):
+  branch B/C derives the backup date from a local `fileExists`, false for
+  a placeholder that `promote()` then downloads fine. Wrong sentence, right
+  outcome. `Features/Device_Linking.md` §17.2.
+  **Closed 2026-12-21**: `MakePrimaryFlowView_iOS.load()` falls back to `BackupSlotMonitor().currentSnapshot()?.contentChangeDate` when no local file exists, so an undownloaded placeholder reads as the backup it is, dated by iCloud; "no backup has reached iCloud" is left for a slot with no item at all. Not device-checked.
+- [x] **Send error card sits under the tab bar** (simulator 2026-12-02,
+  `~/workspace/arke/data/sessions/screenshots/2026-12-02/165352.png`): the
+  card's last line and its Copy Error button are covered by the tab bar.
+  Since 2026-12-03 resolution failures show under the address field
+  instead, so the box carries only NFC and contact-setup messages, but the
+  placement is unchanged. `SendView_iOS.inputFormView` error placement.
+  **Closed 2026-12-21**: `SendView_iOS.slidingContentView` ignores the top safe area only (as `ReceiveView_iOS` does); the camera keeps its own full-bleed `ignoresSafeArea`, the form's scroll view gets the bottom inset back. Simulator 2026-12-21: the last card ends 170 pt above the tab bar (`135503.png`); the error box itself was not provoked.
+- [x] **Options view / `VTXODeveloperActionsView` don't refresh when another
+  VTXO is selected** — key the view on the VTXO id.
+  **Closed 2026-12-21**: `.id(currentVtxo.id)` on the only presenter, `ArkeDesktop/Views/Data/VTXODetailView`. Desktop is parked, so this compiled nowhere in this batch (unverified by build); the mobile X-Ray has no presenter of this view.
+
 - [x] **Do pending round states restored from a backup file ever clear?**
   (phone export 2026-12-19): the import's first open logged bark's "Round
   failed: server reports round participation not found", then

@@ -479,8 +479,9 @@ check). The security-check matrix is still its own Tier 0 item.
   unsatisfied → satisfied, debounced, run the foreground-return path under
   its gates, and feed the path status into `ConnectionStatus` as the
   "offline" reason the offline feature below needs. One adversarial pass,
-  one airplane-mode cycle on the phone. Pairs with the "can never show
-  disconnected" item below.
+  one airplane-mode cycle on the phone. Pairs with the item below: since
+  2026-12-21 a failed handshake stays "disconnected" across a foreground
+  return and rules Lightning rows out until a pull or push (review F1, F2).
 - [ ] **The activity screen shows "no Ark connection" for the whole launch
   refresh although the server answered in 1 s** (2026-10-12; DECIDED
   2026-10-12 Train 1; built the same day: Step 1 success now calls
@@ -509,12 +510,17 @@ check). The security-check matrix is still its own Tier 0 item.
   consider telling Second the message overstates a transient failure.
   Re-seen 2026-12-21 (mainnet phone, Debug build): the line fires 2 ms before "Connecting to Ark server … using TLS", and the server answered 0.9 s later; unchanged shape.
 - [ ] **The app can never show "disconnected" once the wallet is open**
-  (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing): bark's
-  `sync()` returns `()` and the FFI wrapper `Ok(())` unconditionally, so
-  `anyServerCallSucceeded` is true for every refresh reaching Step 2 and
-  Step 4 always writes connected. Fix shape: only Step 1's handshake counts;
-  decide the retry cadence with it. Build this first, the offline feature
-  below assumes the signal works. Trace: `Features/Offline_Experience.md`.
+  (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing; DECIDED
+  2026-12-21: handshake-only signal, the next refresh is the retry; BUILT
+  and REVIEWED 2026-12-21): `performRefresh` counts only Step 1's
+  `reconnectServer` handshake, writes both verdicts at Step 1 and Step 4
+  with the handshake's error, and Step 2a's never-failing `sync()` counts
+  for nothing. Adversarial pass: F3/F4 fixed, F1/F2 recorded (a foreground
+  return runs no refresh; a failed handshake rules Lightning rows out until
+  the next one) — both land on the reconnect item above. Device check
+  owed: airplane mode on, pull, icon and Connection Info sheet say
+  disconnected with the message; off, pull, both clear; and Send with a
+  bolt11 in between. Build record: `Features/Offline_Experience.md` §2.1.
 - [ ] **Offline / server-down experience** (one feature, merged from eight
   Reminders items): design the states (offline vs server down vs
   connecting), decide what each disables (boarding while unreachable, send
@@ -783,12 +789,6 @@ log).
   takes the Payments slot and `selectedChoice` points at a dropped row; the
   fee row and gate still follow the old selection. PROPOSED rule: the
   selected choice survives the reducer. `PaymentDestinationSelector`.
-- [ ] **Four sheets title themselves in the navigation bar (sans-serif)** while
-  the app's modals put a serif title in the content (speed sheet, boarding
-  and offboarding modals, settings pages): `TagSelectorSheet` ("Choose
-  Tags"), `ContactImportSheet`, the assign-contact sheet in
-  `SendMetadataSection`, `DeviceAssignmentSheets_iOS`. Found 2026-10-28
-  while fixing the "Pay from" sheet; same two-line change each.
 - [ ] **PROPOSED: the funding source lives in the amount card, not the
   recipient card.** The "Pay from" control sits inside the recipient card
   (`SheetDestinationDisplayView`); the amount card's balance row already
@@ -811,62 +811,33 @@ log).
   2026-12-02: the Send half is done for paste, scan and NFC
   (`Features/Send_Input_Resolution.md`); what remains is the contact-address
   side.
-- [ ] **A lost BIP-353 race is silent** (found 2026-12-02, plan
-  `Features/Send_Input_Resolution.md` §1): in `tryParallelResolution` the
-  Lightning lookup winning discards the BIP-353 failure, so a
-  `resolversDisagree` or `dnssecValidationFailed` on a name that also hosts
-  LNURL-pay pays over TLS-only with no word to the user. Seen on the
-  simulator with `hello@getalby.com` (DNSSEC message, Lightning won).
-  Decide whether a BIP-353 validation failure should block or warn.
-  DECIDED 2026-12-21 (Christoph): warn, do not block; the warning names the stronger check that failed. Buildable unattended.
-- [ ] **Send error card sits under the tab bar** (simulator 2026-12-02,
-  `~/workspace/arke/data/sessions/screenshots/2026-12-02/165352.png`): the
-  card's last line and its Copy Error button are covered by the tab bar.
-  Since 2026-12-03 resolution failures show under the address field
-  instead, so the box carries only NFC and contact-setup messages, but the
-  placement is unchanged. `SendView_iOS.inputFormView` error placement.
+- [ ] **Contact collage button unresponsive in Send's keyboard mode?**
+  (simulator run 2026-12-21, synthesized taps only, not verified by hand):
+  four taps on `ContactCollageButton_iOS` did nothing in keyboard input
+  mode; the same button opened Contacts on the first tap in camera mode.
+  The form's full-screen scroll view may sit over the overlay. One manual
+  tap on a device settles it; then fix the hit order in `SendView_iOS`.
 - [ ] **LNURL comment input and metadata** (short/long text, image) —
   `Features/LNURL_Pay.md` "not implemented"; `commentAllowed` is parsed and
   ignored (`comment: nil` passed to `payLnurl`).
 - [ ] **Toggle icons blink again; no-contacts icon should be white and more
   distinct; animated highlight when parsing the clipboard** (the cropped
   character videos moved to Parked → Themes video sizing 2026-10-09).
-- [ ] **Send-metadata tidy-ups**: `SendNoteEditorSheet.maxCharacters = 500`
-  declared but never enforced while `PersistentTransaction.notes` says 1000 —
-  pick one and enforce it; dead `SendMetadataSection.iconView(systemName:isFilled:)`,
-  `SendModalContentView.stateMessage` only referenced from a commented block
-  and its `.error` video branch still says "Phase 3b will add…";
-  `PendingPaymentMetadata.matchedTxid` comment says "for debugging" but it is
-  load-bearing (priority-0 matching) — fix the comment.
-  DECIDED 2026-12-21 (Christoph): the note limit is 500, enforced in the editor with a counter. Buildable unattended.
-
-- [ ] **Bitcoin-field zero keystroke writes "0" and drops Max** —
-  `SendViewModel.writeAmount` stores a parsed 0 as `"0"` where the fiat path
-  stores nil, and every write clears `isSendingMax`; a leading "0" typed after
-  Max flips validation mid-entry. PLAUSIBLE, partly by design, code-review
-  2026-10-21: decide whether zero clears the amount like the fiat path.
-  DECIDED 2026-12-21 (Christoph): a typed zero leaves the amount empty like the fiat field; Max clears only when the resulting amount is non-zero and differs from the max. Buildable unattended.
 
 ### Receive
 
-- [ ] **Lightning request page: every control reads as "Lightning invoice
-  form" to VoiceOver** (simulator hierarchy, 2026-10-19): the container
-  `.accessibilityLabel` on `lightningModeView` in `ReceiveView_iOS.swift`
-  replaces the children's labels — amount, "Add note" and the keypad all
-  announce the same string. Drop the container label, or make the container
-  an element with its children still exposed.
 - [ ] **Test scanning from a laptop camera; ensure amount and memo input
   interactions work properly**.
 - [ ] **QR network indicators not showing?**
 
-- [ ] **QR brightness: `boost()` during a restore ramp saves the mid-ramp
-  level** — `ScreenBrightnessBooster.boost` reads `screen.brightness` while a
-  `restore()` ramp is still stepping (scene phase inactive → active within the
-  ramp), so the final restore lands near full. CONFIRMED by reading,
-  code-review 2026-10-21; remember the ramp target as the user level.
-
 ### Activity, transaction details, tags
 
+- [ ] **A "Failed move · ₿ 0 · just now" row flashes at the top of
+  Activity right after a relaunch** (simulator 2026-12-21, iPhone 17e,
+  after a TCC-triggered termination; gone a few seconds later, hierarchy
+  `data/sessions/screenshots/2026-12-21/index.md` 13:59:22). Transient
+  startup state, source not traced; look once on a cold phone launch, then
+  find which writer publishes a zero-amount failed board before the merge.
 - [ ] **A nearby-exchange payment request arriving while the What's New
   sheet is up can lose its sheet** (range `/code-review` for build 29,
   2026-12-18, PLAUSIBLE, not reproduced): `.sheet(item: $pendingWhatsNew)`
@@ -918,21 +889,6 @@ log).
 
 ### Balance, board / offboard
 
-- [ ] **Boarding form ignores the server's `maxVtxoAmount`** (split
-  2026-12-09 from the Tier 0 stranded-boards entry): `BoardingModalFormView`
-  does not read `ArkInfo.maxVtxoAmount` (only `ReceiveViewModel` does), so
-  an oversized board is left to the server to reject (it has since
-  `8fab49706`). Since bark 0.8.0 a rejection no longer strands coins, so this
-  is form polish: refuse client-side with the limit shown.
-  `Features/Board_And_Offboard.md`.
-- [ ] **Board pre-check against the server's board limits** (filed
-  2026-12-17 with the v0.30.0 review, DECIDED to file not adopt): bark
-  0.9.2's `ArkInfo` adds `maxBoardAmountSats` (nil = no limit, zero =
-  boards disabled) beside the existing `minBoardAmountSats`; neither
-  reaches `BoardingModalFormView`, and only the minimum is on
-  `ArkInfoModel`. Map both and refuse client-side with the limit shown,
-  together with the `maxVtxoAmount` item above.
-  `Bark_Bindings_Unadopted_API.md` "New in v0.30.0".
 - [ ] **Onboard modal**: add fee info; success message with duration; test
   the error state. **Offboard modal**: add fee info; add data to success
   (claim required?); test the error state. **Boarding**: calculate and
@@ -945,17 +901,6 @@ log).
 
 ### Refresh
 
-- [ ] **Two copy sites still describe the pre-scheduling refresh model**
-  (UX review 2026-11-30 of `Features/Scheduled_Refresh.md`): the
-  delete-wallet forfeit warning for other devices (`DeleteWalletSettingView`,
-  "needs a refresh within about N … open the wallet on another device") —
-  with server-side scheduled refreshes the coins may refresh without any
-  device, so the warning's premise needs a ruling before the words change;
-  and the exit cost card's dust row (`ExitCostEstimateCard`, "Refresh while
-  it is available") — there is no refresh button in the normal case now.
-  Also for the release note: testers will see pending "Refreshing" rows
-  gone from Activity (they are in X-Ray's Refresh History).
-  DECIDED 2026-12-21 (Christoph): drop the "open the wallet on another device" advice, keep a neutral line that the remaining devices keep the wallet; the dust row says the coin is below the exit threshold and is handled by the scheduled refresh. Buildable unattended.
 - [ ] **PROPOSED — movement notifications fire a full balance refresh each
   during a Lightning send** (device log 2026-11-18): one send produced
   `movementCreated` plus two `movementUpdated` events inside bark's handoff,
@@ -976,12 +921,6 @@ log).
   import VTXOs come back as bare `Spent` with no reason. Blocked on upstream
   spent-reason (`sweptAtExpiry`, feedback §1.9 / ask 17); once available,
   write an explicit "expired" history entry. The pre-sweep half is the
-- [ ] **Rejection back-off not persisted while the service is stopped** —
-  `persistRejectionBackoff` returns on `guard isRunning`, but
-  `refreshManually` can record a verdict after demotion's `stop()` with the
-  object still alive, so the next launch re-submits the rejected ids.
-  PLAUSIBLE, code-review 2026-10-21; gate on "wallet being deleted", not on
-  running.
 
   Tier 0 divergence cluster.
 
@@ -1044,11 +983,6 @@ log).
   promote joining a still-running launch initialize times out with the row
   already primary and the retry throws `alreadyPrimary`. Both cleared by a
   relaunch, which the copy already says. `Features/Device_Linking.md` §17.2.
-- [ ] **Promotion copy says "no backup has reached iCloud" for an
-  undownloaded placeholder** (range review 2026-11-16, H7, PLAUSIBLE low):
-  branch B/C derives the backup date from a local `fileExists`, false for
-  a placeholder that `promote()` then downloads fine. Wrong sentence, right
-  outcome. `Features/Device_Linking.md` §17.2.
 - [ ] **Reinstalled primary that links before its old row imports stays
   read-only until relaunch** (range review 2026-11-16, G6, PLAUSIBLE low,
   class 2): `dedupeOwnRecords` keeps the primary row and rewrites the flag
@@ -1166,23 +1100,9 @@ log).
   (PROPOSED 2026-11-12): only the app-wide
   `shouldAllowExtensionPointIdentifier` delegate hook blocks keyboard
   extensions. `Features/Import_Screen_Split.md` §14.
-- [ ] **Launch-check screen blames "a different iCloud account" when the
-  account's wallet was replaced** (Christoph, 2026-11-16 device run): after
-  a wallet was created on A, B's record named the old wallet and
-  `DeviceLinkStore.launchCheckCase` returned `.differentAccount` on the
-  hash mismatch alone; `LaunchCheckView` titles that "This device is signed
-  in to a different iCloud account" though no account changed. Give the
-  replaced-wallet state its own copy (the identity token already tells the
-  two apart), and make the route log in
-  `SecurityService.performWalletStateDetection` print the record hash, the
-  KVS hash and the identity verdict; today both routes log the same
-  `walletMismatch(differentAccount)` line, which is why the 2026-11-16 run
-  could not be read from the log.
 
 ### X-Ray and Tilt
 
-- [ ] **Options view / `VTXODeveloperActionsView` don't refresh when another
-  VTXO is selected** — key the view on the VTXO id.
 - [ ] **Tilt share — pay is not working; explore Mesh user detection instead
   of NearbyDevices.** Definition of done now includes the deferred half of
   the nearby-payload ruling (DECIDED 2026-10-10): gate receiving on the
