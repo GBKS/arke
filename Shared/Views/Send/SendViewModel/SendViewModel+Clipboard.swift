@@ -218,10 +218,16 @@ extension SendViewModel {
     /// Tries both BIP-353 and Lightning Address resolution in parallel for ambiguous user@domain formats.
     /// Whichever succeeds first is applied. Both failing rejects the input:
     /// a name nothing could resolve is not a destination, however
-    /// address-shaped it looks (plan §2.3).
+    /// address-shaped it looks (plan §2.3). A Lightning win over a BIP-353
+    /// record that exists but cannot be trusted warns and does not block
+    /// (DECIDED 2026-12-21): `resolutionWarning` names the failed check.
+    /// When Lightning wins before the BIP-353 lookup has reported, the
+    /// lookup finishes on its own and posts the warning late, if the input
+    /// is still the one on screen.
     private func tryParallelResolution(_ address: String, source: PaymentRequestSource) async -> PaymentInputOutcome {
+        resolutionWarning = nil
         // Race both resolution methods - whichever succeeds first wins
-        await withTaskGroup(of: ResolutionResult.self) { group in
+        return await withTaskGroup(of: ResolutionResult.self) { group in
             // Launch BIP-353 resolution
             group.addTask { [self] in
                 do {
@@ -266,7 +272,13 @@ extension SendViewModel {
                     guard let paymentRequest = AddressValidator.parsePaymentRequest(address) else {
                         return .unrecognized(input: address)
                     }
-                    return await applyPaymentRequest(paymentRequest, source: source)
+                    let outcome = await applyPaymentRequest(paymentRequest, source: source)
+                    if let bip353Error {
+                        resolutionWarning = Self.lostRaceWarning(for: bip353Error)
+                    } else {
+                        finishBIP353CheckInBackground(for: address)
+                    }
+                    return outcome
 
                 case .bip353Failure(let failure):
                     bip353Error = failure
@@ -286,6 +298,39 @@ extension SendViewModel {
             }
 
             return .unrecognized(input: address)
+        }
+    }
+
+    /// The warning for a Lightning win over an untrusted BIP-353 record, or
+    /// nil when the name simply has no usable BIP-353 record (nothing was
+    /// downgraded then). The stronger check is named with its own reason.
+    static func lostRaceWarning(for bip353Error: Swift.Error) -> String? {
+        guard let error = bip353Error as? BIP353Resolver.BIP353Error else { return nil }
+        switch error {
+        case .dnssecValidationFailed, .resolversDisagree, .resolverFailure, .multipleBitcoinRecords:
+            return String(localized: "send_bip353_check_failed_warning %@", defaultValue: "Paying over this name's Lightning address, which relies on the website's certificate alone. The stronger BIP-353 check failed: \(error.localizedDescription)")
+        case .invalidFormat, .noDNSRecord, .noBitcoinRecord, .dnsLookupFailed:
+            return nil
+        }
+    }
+
+    /// Lightning won before BIP-353 reported: let the DNS check finish and
+    /// warn late if it finds a record it cannot trust. The warning lands
+    /// only while the same name is still the request on screen.
+    private func finishBIP353CheckInBackground(for address: String) {
+        Task { [weak self] in
+            let result: Swift.Error?
+            do {
+                _ = try await BIP353Resolver.resolve(address)
+                result = nil
+            } catch {
+                result = error
+            }
+            guard let self, let result,
+                  let warning = Self.lostRaceWarning(for: result),
+                  self.currentPaymentRequest?.originalString == address else { return }
+            self.logger.warning("BIP-353 check finished after the Lightning win and failed: \(result.localizedDescription)")
+            self.resolutionWarning = warning
         }
     }
 

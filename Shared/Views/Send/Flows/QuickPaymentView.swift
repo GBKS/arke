@@ -500,6 +500,22 @@ struct QuickPaymentView: View {
                         selectedChoice: selectedChoice
                     )
                     .disabled(isSending)
+
+                    // A Lightning win over an untrusted BIP-353 record: the
+                    // payment goes ahead, the stronger check that failed is
+                    // named (DECIDED 2026-12-21, warn not block)
+                    if let warning = sendViewModel?.resolutionWarning {
+                        Label {
+                            Text(warning)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle")
+                                .foregroundStyle(Color.Arke.orange)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityElement(children: .combine)
+                    }
                     
                     // Show amount input section
                     if needsAmountInput {
