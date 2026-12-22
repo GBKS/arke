@@ -12,6 +12,12 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-22
 
+- [x] **The Activity spinner waits for the onchain sync** (DECIDED and built
+  2026-12-22, reviewed): a pull now ends once payments and the
+  Ark balance are in. Tier 1 because every pull took 5–10 s.
+  **Closed 2026-12-22**: Christoph ran the four phone checks (pull, second pull,
+  network cut during the wave, pull after a launch without internet); reported
+  by hand, no log or timing captured. `Features/Onchain_Refresh_Time.md` §2, §4.
 - [x] **A connection attempt that hangs blocks every refresh that joins it**
   (first item of "Reconnect leftovers", BUILT and REVIEWED 2026-12-22): only a
   restart helped, since bark sets no connect timeout. A refresh now stops

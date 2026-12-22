@@ -161,7 +161,9 @@ indicator, which has no tap target in its loading state. Test: none.
 full refresh.** bark's `Wallet::sync` does not touch the onchain wallet
 (tag `bark-0.7.1`, `bark/src/lib.rs:1980`; also true at `bark-0.6.2`,
 `lib.rs:1857`; verified 2026-10-14; still true at the deployed
-`bark-0.8.0`, `lib.rs:2014`, read 2026-11-12), while the onchain
+`bark-0.8.0`, `lib.rs:2014`, read 2026-11-12; at `bark-0.9.3` it takes the
+onchain wallet's lock only to record a new board's funding transaction, read
+2026-12-22), while the onchain
 sync is the long pole of a refresh (2.5–11.6 s in field exports). Ordering
 it first held every new movement and the Ark balance behind it: field
 export 2026-10-14, row shown at 6.0 s and Ark balance at 10.2 s after the
@@ -175,6 +177,9 @@ it, never between Step 2c and Step 3. Enforced: `WalletManager.performRefresh()`
 (positional), `BalanceService.refreshAllBalances()`. Test: none — pinning
 the order needs the mid-refresh harness rule 7b also lacks; the device
 check is the `Step 2b … after launch anchor` line against `Wallet ready`.
+Since 2026-12-22 the Activity pull returns once Step 2b has published
+(`refreshHasPublishedArkData`), so nothing after Step 2b may assume that
+someone is still waiting (`Features/Onchain_Refresh_Time.md`).
 Plan: `Features/Launch_Ark_First_Refresh.md`.
 
 ## Exit progression and Live Activities (iOS)

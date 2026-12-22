@@ -506,6 +506,9 @@ check). The security-check matrix is still its own Tier 0 item.
   pull-to-refresh, before the onchain sync. Still owed: one unattached cold
   launch with a mailbox payment waiting (needs the export fix or Console.app).
   Plan, review record and the entry's trace: `Features/Launch_Ark_First_Refresh.md`.
+- [ ] **One onchain sync per refresh** (DECIDED 2026-12-22, being built): two syncs per pull and three per launch become one. Also fixes a
+  new onchain row staying off Activity after a second pull within 30 s.
+  `Features/Onchain_Refresh_Time.md` §3.
 - [ ] **Open-time server connection fails on a cold start** (same export,
   1.4 s after the anchor): bark-ffi's `open` probes `ark_info()` once and
   logs `[OPEN] Server connection FAILED - Lightning and Ark operations will
@@ -1378,9 +1381,8 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
 - [ ] **Field cold launches run 10–20 s, one at 74 s** (mainnet user journal
   2026-10-04..09). Long pole answered 2026-10-12 on Christoph's phone: about
   25 of 27.7 s are Esplora/BDK syncs run twice per launch; the call→execute
-  gap is a debugger artefact. What stays here: one onchain sync per refresh
-  instead of two (DECIDED 2026-10-12 Train 2, needs its own design pass
-  because the second sync is the balance-overcount guard) and the
+  gap is a debugger artefact. One onchain sync per
+  refresh moved to Tier 1 Connectivity on 2026-12-22. What stays here: the
   "Ark-fresh ends the wave" revisit (DECIDED 2026-10-14: wait). `Initialization/Launch_Performance.md`.
 - [ ] **Startup wallet detection review follow-ups**: 8 items in
   `Initialization/Startup_Wallet_Detection_Plan.md`; optional Phase 5
