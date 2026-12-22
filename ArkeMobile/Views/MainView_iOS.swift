@@ -153,6 +153,9 @@ struct MainView_iOS: View {
     /// backup, so this wallet's database is never written into another
     /// account's iCloud Drive (Device_Linking.md §15.2)
     private func closeOpenWalletOnMismatch(_ state: WalletState) async {
+        // A wallet that failed to open has no handle to close, but the network
+        // coming back would reopen it behind this screen (review 2026-12-22, F2)
+        walletManager.walletOpenFailed = false
         guard case .accountWalletAwaitingLink(.walletMismatch) = state else { return }
         // Handle, initialised or initialising: `isInitialized` alone misses an
         // open in flight (adversarial pass 2026-11-16, F3)

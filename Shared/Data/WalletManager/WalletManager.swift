@@ -82,6 +82,28 @@ class WalletManager {
     var error: String?
     var isRefreshing: Bool = false
     var hasLoadedOnce: Bool = false
+    /// Set by each wallet open, consumed by the refresh that follows it:
+    /// that pass may retry its handshake while the network comes up
+    var isFirstRefreshAfterOpen = false
+    /// Counts wallet closes (deletion, demotion, unlink), so work that waited
+    /// on the network can tell its wallet went away meanwhile
+    var closeGeneration = 0
+    /// The last `initialize()` could not open a database this device already
+    /// had. bark checks its chain source inside the open, so a launch without
+    /// internet always ends here; `refreshOrReopen()` tries again. False when
+    /// a second pass could restore something else (`mayReopen(after:)`).
+    var walletOpenFailed = false
+    /// One reconnect at a time; later triggers are counted, not dropped, so
+    /// a network that returns mid-attempt gets its own attempt
+    @ObservationIgnored var isReconnecting = false
+    @ObservationIgnored var reconnectRequests = 0
+    /// A background relay wake is opening the database without `initialize()`;
+    /// a reopen must not start a second open beside it
+    @ObservationIgnored var isHeadlessOpenInFlight = false
+    /// Watches for the network coming back while the app is open; started by
+    /// the first `initialize()`, so a headless relay wake never runs it
+    @ObservationIgnored
+    var networkReturnTask: Task<Void, Never>?
     /// Per-source halves of a running refresh, for the balance details
     /// view's two totals (Open_Follow_Ups "Loading wave on the balance
     /// details totals", DECIDED 2026-10-19). Both rise with `isRefreshing`.
@@ -643,6 +665,7 @@ class WalletManager {
         // join; they all return when the one task finishes
         isInitializing = true
         defer { isInitializing = false }
+        startWatchingForNetworkReturn()
 
         await taskManager.execute(key: "initialize") {
             Self.logger.info("🔧 [WalletManager] initialize execute at \(Date())")
@@ -779,6 +802,7 @@ class WalletManager {
 
     private func performInitialization(forceReadOnly: Bool? = nil) async {
         Self.logger.info("🔧 [WalletManager] Starting initialization...")
+        let generation = closeGeneration
 
         // Step 0-pre: Reconcile the wallet's network against the account BEFORE
         // anything opens the wallet (contract rule 22).
@@ -811,15 +835,33 @@ class WalletManager {
         
         // Step 0c: CRITICAL - For primary devices, check if wallet backup needs to be restored
         var slotRestoreParkedLocalDatabase = false
+        var mayReopen = false
         if !isReadOnlyMode {
+            // Judged before the restore and the open can touch the files
+            mayReopen = Self.mayReopen(after: (wallet as? BarkWalletFFI)?.slotRestoreDecision(
+                primaryTenureStart: await ServiceContainer.shared.deviceRegistrationService.currentPrimaryTenureStart()
+            ))
             slotRestoreParkedLocalDatabase = await restoreWalletIfNeeded()
         }
         
+        // Closed while the steps above awaited (account mismatch, demotion,
+        // unlink): step 0b may have undone the close's read-only mode, so ask
+        // the counter, and open nothing behind the screen that replaced this
+        guard closeGeneration == generation else {
+            Self.logger.warning("🔒 [WalletManager] Wallet closed during initialization — not opening it")
+            isInitialized = false
+            return
+        }
+
         // Step 1: Branch based on read-only mode
         if isReadOnlyMode {
             await initializeReadOnlyMode()
         } else {
-            await initializePrimaryMode(slotRestoreParkedLocalDatabase: slotRestoreParkedLocalDatabase)
+            await initializePrimaryMode(
+                slotRestoreParkedLocalDatabase: slotRestoreParkedLocalDatabase,
+                mayReopen: mayReopen,
+                generation: generation
+            )
         }
     }
     
@@ -827,7 +869,10 @@ class WalletManager {
     /// - Parameter slotRestoreParkedLocalDatabase: `restoreWalletIfNeeded`
     ///   replaced this device's database with the slot copy and parked the
     ///   original; the open below decides which one stays.
-    private func initializePrimaryMode(slotRestoreParkedLocalDatabase: Bool) async {
+    /// - Parameter mayReopen: whether a failed open may be retried without a
+    ///   relaunch (`mayReopen(after:)`).
+    /// - Parameter generation: `closeGeneration` when initialization started.
+    private func initializePrimaryMode(slotRestoreParkedLocalDatabase: Bool, mayReopen: Bool, generation: Int) async {
         guard let wallet = wallet else {
             error = "Wallet not available"
             return
@@ -846,7 +891,7 @@ class WalletManager {
         if let ffiWallet = wallet as? BarkWalletFFI {
             // The slot copy may have replaced this device's own database a
             // moment ago. Keep whichever one opens: the original is dropped
-            // the moment the copy has opened (before the server wait, so a
+            // the moment the copy has opened (before anything else, so a
             // kill in that window cannot roll back what bark already wrote),
             // and a copy that fails to open is put back out of the way and the
             // original reopened (range review 2026-11-16, D2). The import
@@ -874,19 +919,27 @@ class WalletManager {
                     // not a first-launch situation
                     Self.logger.error("❌ Wallet failed to open despite mnemonic in Keychain")
                     error = "Wallet could not be opened. Please restart the app or contact support."
+                    walletOpenFailed = mayReopen && closeGeneration == generation
+                    // No handshake can run without the wallet, so this is the
+                    // connection verdict, with the reason most launches have
+                    processStateService?.updateConnectionStatus(
+                        connected: false,
+                        error: String(localized: "connection_error_wallet_not_open", defaultValue: "Your wallet couldn’t be opened. Check your internet connection and try again.")
+                    )
                 } else {
                     Self.logger.info("ℹ️ No existing wallet to open - user needs to create or import")
                 }
                 isInitialized = false
                 return
             }
+            walletOpenFailed = false
             Self.logger.notice("✅ Wallet opened successfully")
 
             // A demotion or live unlink can land while the open was awaiting
             // the FFI; `closeWalletForMigration` then found no handle to shut
             // and only flipped the mode. Honour it here, or the daemon would
             // run under a read-only UI for the rest of the session.
-            if isReadOnlyMode {
+            if isReadOnlyMode || closeGeneration != generation {
                 Self.logger.warning("🔒 [WalletManager] Mode changed to read-only during the open — shutting the wallet down again")
                 await ffiWallet.shutdownWallet(backingUp: false)
                 isInitialized = false
@@ -911,6 +964,7 @@ class WalletManager {
         if walletExists {
             Self.logger.info("✅ Wallet mnemonic found in Keychain - wallet exists on \(self.currentNetworkName)")
             isInitialized = true
+            isFirstRefreshAfterOpen = true
             
             #if DEBUG
             Self.logger.debug("📍 [ADDRESS TRACE] performInitialization() about to call refresh()")
@@ -919,6 +973,13 @@ class WalletManager {
             
             // Load all wallet data for existing wallet
             await refresh()
+
+            // A demotion, unlink or deletion can land while the refresh waits
+            // on the network; its reset stopped the services started below
+            guard !walletClosed(since: generation) else {
+                Self.logger.warning("🔒 [WalletManager] Wallet closed during the launch refresh — not starting services")
+                return
+            }
             
             // Refresh exit cache now that wallet is initialized
             // This updates the persistent cache loaded earlier with fresh data
@@ -1176,8 +1237,11 @@ class WalletManager {
             return
         }
 
+        let generation = closeGeneration
         defer {
-            hasLoadedOnce = true
+            // A pass whose wallet was closed under it loaded nothing for the
+            // next wallet; the close has already cleared the flag
+            if closeGeneration == generation { hasLoadedOnce = true }
         }
 
         // The one server signal this pass trusts: Step 1's handshake
@@ -1205,9 +1269,22 @@ class WalletManager {
 
         // Step 1: Ensure server connection is fresh
         Self.logger.notice("🔄 [Refresh] Step 1: Refreshing server connection...")
-        if await refreshServer() {
+        // The first pass after an open retries for a few seconds: the server
+        // poll at the open used to absorb a first dial that failed because
+        // the radio or DNS was not up yet. Every other pass makes one attempt;
+        // the next refresh is its retry (Offline_Experience.md §2.1).
+        let retriesHandshake = isFirstRefreshAfterOpen
+        isFirstRefreshAfterOpen = false
+        let connected = retriesHandshake ? await refreshServerAfterOpen() : await refreshServer()
+        // Closed while dialling: the reset has cleared the verdict and stopped
+        // the services, so this pass must not write either back
+        guard !walletClosed(since: generation) else {
+            Self.logger.notice("⏭️ [Refresh] Stopped after Step 1 — wallet closed meanwhile")
+            return
+        }
+        if connected {
             handshakeSucceeded = true
-            Self.logger.info("✅ [Refresh] Server connection successful")
+            Self.logger.notice("✅ [Refresh] Server connection successful \(LaunchTiming.secondsSinceAnchor, privacy: .public)s after launch anchor")
             // Publish "connected" now, not at Step 4: the onchain syncs in
             // Steps 2–3 take ~25 s on a launch, and until Step 4 wrote the
             // flag the Activity screen showed "no Ark connection" for that
@@ -1223,7 +1300,7 @@ class WalletManager {
             // here because the service-error pass below resets `error`
             handshakeError = error
             processStateService?.updateConnectionStatus(connected: false, error: handshakeError)
-            Self.logger.warning("⚠️ [Refresh] Server handshake failed, continuing with the local reads; status shows disconnected until the next refresh")
+            Self.logger.warning("⚠️ [Refresh] Server handshake failed \(LaunchTiming.secondsSinceAnchor, privacy: .public)s after launch anchor, continuing with the local reads; status shows disconnected until the next refresh")
         }
         
         // Step 2a: Ark sync — mailbox, pending rounds/boards/sends, Lightning

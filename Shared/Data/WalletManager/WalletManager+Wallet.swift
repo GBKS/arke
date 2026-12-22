@@ -915,6 +915,9 @@ extension WalletManager {
         error = nil
         isRefreshing = false
         hasLoadedOnce = false
+        closeGeneration += 1
+        walletOpenFailed = false
+        isFirstRefreshAfterOpen = false
         processStateService?.clearConnectionVerdict()
         freshWalletOrigin = nil
         hasEverSyncedSuccessfully = false
@@ -984,6 +987,9 @@ extension WalletManager {
         error = nil
         isRefreshing = false
         hasLoadedOnce = false
+        closeGeneration += 1
+        walletOpenFailed = false
+        isFirstRefreshAfterOpen = false
         processStateService?.clearConnectionVerdict()
         freshWalletOrigin = nil
 

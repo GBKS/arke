@@ -37,6 +37,63 @@ extension WalletManager {
         }
     }
 
+    /// Waits between handshake attempts on the first refresh after an open
+    static let openHandshakeRetryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(2), .seconds(2)]
+    /// No attempt starts later than this after the first one. Bounds a dial
+    /// that hangs (bark sets no connect timeout), not only ones that fail
+    /// fast; well under the 20 s poll these retries replace.
+    static let openHandshakeRetryBudget: Duration = .seconds(8)
+
+    /// `refreshServer()` with bounded retries, for a wallet open whose first
+    /// dial can fail before the network is up. Leaves `error` as the last
+    /// attempt set it, cleared only if a retry made up for a failure.
+    func refreshServerAfterOpen() async -> Bool {
+        let generation = closeGeneration
+        var sawFailure = false
+        let clock = ContinuousClock()
+        let start = clock.now
+        let succeeded = await Self.attempt(
+            retryDelays: Self.openHandshakeRetryDelays,
+            budget: Self.openHandshakeRetryBudget,
+            elapsed: { clock.now - start }
+        ) {
+            // A demotion or deletion during a wait closes the wallet; stop dialling
+            guard !walletClosed(since: generation) else { return nil }
+            let connected = await refreshServer()
+            if !connected { sawFailure = true }
+            return connected
+        }
+        if succeeded && sawFailure { error = nil }
+        return succeeded
+    }
+
+    /// Whether the wallet was demoted, unlinked or deleted since `generation`
+    /// was read. Not `!isInitialized`: a headless relay open is never
+    /// initialized, and a mailbox push after it still has to sync.
+    func walletClosed(since generation: Int) -> Bool {
+        closeGeneration != generation || isReadOnlyMode || isDeletionInProgress
+    }
+
+    /// Runs `operation` once, then again after each delay until it succeeds
+    /// or the next attempt would start past `budget`. A nil result or a
+    /// cancelled wait ends the attempts.
+    static func attempt(
+        retryDelays: [Duration],
+        budget: Duration,
+        elapsed: () -> Duration,
+        operation: () async -> Bool?
+    ) async -> Bool {
+        guard let first = await operation() else { return false }
+        if first { return true }
+        for delay in retryDelays {
+            guard elapsed() + delay <= budget else { return false }
+            do { try await Task.sleep(for: delay) } catch { return false }
+            guard let result = await operation() else { return false }
+            if result { return true }
+        }
+        return false
+    }
+
     /// Restart bark's daemon on a fresh server connection after the app
     /// returns to the foreground (bark 0.9.1 `wake_daemon`): the mailbox and
     /// round streams may have died while the app was suspended, and the

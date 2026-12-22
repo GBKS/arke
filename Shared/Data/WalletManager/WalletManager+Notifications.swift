@@ -165,6 +165,11 @@ extension WalletManager {
                 if !isInitializing, !ffiWallet.isWalletOpen {
                     putBackStrandedDatabaseIfAny(walletDirectory: ffiWallet.walletDir)
                 }
+                // Re-checked after the awaits above, so this never joins a
+                // launch or reopen that started meanwhile
+                guard !isInitializing else { return .launchInFlight }
+                isHeadlessOpenInFlight = true
+                defer { isHeadlessOpenInFlight = false }
                 return await ffiWallet.openWalletIfNeeded() ? .opened : .failed
             }
             switch outcome {

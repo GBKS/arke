@@ -184,6 +184,6 @@ struct TransactionList_iOS: View {
     
     private func refreshTransactions() async {
         // Trigger wallet refresh
-        await walletManager.refresh()
+        await walletManager.refreshOrReopen()
     }
 }

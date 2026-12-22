@@ -243,7 +243,7 @@ struct ActivityView_iOS: View {
                 try? await manager.progressPendingRounds()
                 
                 // Refresh wallet data
-                await manager.refresh()
+                await manager.refreshOrReopen()
             }
         }
         .toolbar {
@@ -334,6 +334,7 @@ struct ActivityView_iOS: View {
                 showsFaucetHint: manager.hasSignetFaucet,
                 networkName: manager.currentNetworkName,
                 connectionStatus: manager.connectionStatus,
+                onTryAgain: manager.canRetryConnection ? { await manager.refreshOrReopen() } : nil,
                 onEnterRecoveryPhrase: manager.connectionStatus.readOnlyReason == .seedNotSynced ? {
                     showImportWalletSheet = true
                 } : nil

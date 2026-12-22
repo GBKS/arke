@@ -167,7 +167,7 @@ struct BalanceView_iOS: View {
 
             // Only allow refresh in primary mode
             if !manager.isReadOnlyMode {
-                await manager.refresh()
+                await manager.refreshOrReopen()
             }
         }
         .sheet(isPresented: $showingBoardingModal) {

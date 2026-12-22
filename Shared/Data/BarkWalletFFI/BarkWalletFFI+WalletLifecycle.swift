@@ -33,7 +33,7 @@ extension BarkWalletFFI {
 
     /// FFI-only variant of the protocol's `openWalletIfNeeded()`.
     /// - Parameter onOpened: runs the moment `Wallet.open` has returned a
-    ///   handle, before the diagnostics and the server wait that follow, so a
+    ///   handle, before the diagnostics that follow, so a
     ///   caller confirming a restored database does it within the shortest
     ///   possible window after the open (adversarial pass 2026-11-17, F4)
     func openWalletIfNeeded(onOpened: (@MainActor () -> Void)?) async -> Bool {
@@ -287,15 +287,13 @@ extension BarkWalletFFI {
             // DIAGNOSTIC: Print wallet state immediately after opening
             await printWalletState(openedWallet, context: "After Wallet.open()")
             
-            // DIAGNOSTIC: Check server connection immediately after opening
-            Self.logger.debug("[DIAGNOSTIC] Checking server connection after wallet open...")
-            let connected = await waitForServerConnection(intervalSeconds: 1.0, timeoutSeconds: 20.0)
-            if connected {
-                Self.logger.debug("[DIAGNOSTIC] Server connection available after open")
-            } else {
-                Self.logger.warning("[DIAGNOSTIC] No server connection after wallet open - May need explicit connection step or network delay")
-            }
-            
+            // No server wait here. Polling `arkInfo()` until bark's own dial
+            // landed cost every launch a full second, and up to 20 s offline,
+            // for a log line: `performRefresh` Step 1 makes the real
+            // handshake (with retries after an open), and bark calls that
+            // need the server connect lazily (bark-0.9.3 `require_server`).
+            // `arkInfo()` does not: it is nil until a dial has landed. The
+            // headless relay path only signs locally (Launch_Performance.md §4).
         } catch let error as Bark.Error {
             Self.logger.error("Could not open existing wallet: BarkError - Error: \(error), Description: \(error.localizedDescription), Type: \(type(of: error))")
             

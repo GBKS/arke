@@ -10104,6 +10104,17 @@
         }
       }
     },
+    "connection_error_wallet_not_open" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your wallet couldn’t be opened. Check your internet connection and try again."
+          }
+        }
+      }
+    },
     "Contact '%@' assigned" : {
       "localizations" : {
         "de" : {

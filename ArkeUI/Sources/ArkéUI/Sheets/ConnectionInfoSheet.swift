@@ -17,6 +17,10 @@ public struct ConnectionInfoSheet: View {
     let showsFaucetHint: Bool
     let networkName: String
     let connectionStatus: ConnectionStatus
+    /// Runs the same retry as pull to refresh; shown as a button while there
+    /// is no connection
+    let onTryAgain: (() async -> Void)?
+    @State private var isTryingAgain = false
     /// Shown as a button in the read-only section when the wallet key hasn't
     /// synced to this device yet (`readOnlyReason == .seedNotSynced`)
     let onEnterRecoveryPhrase: (() -> Void)?
@@ -26,13 +30,19 @@ public struct ConnectionInfoSheet: View {
         showsFaucetHint: Bool = true,
         networkName: String,
         connectionStatus: ConnectionStatus,
+        onTryAgain: (() async -> Void)? = nil,
         onEnterRecoveryPhrase: (() -> Void)? = nil
     ) {
         self.isOnSignet = isOnSignet
         self.showsFaucetHint = showsFaucetHint
         self.networkName = networkName
         self.connectionStatus = connectionStatus
+        self.onTryAgain = onTryAgain
         self.onEnterRecoveryPhrase = onEnterRecoveryPhrase
+    }
+
+    private var tryAgainTitle: String {
+        String(localized: "button_try_again", defaultValue: "Try Again", bundle: .module)
     }
 
     private var hasArkConnection: Bool {
@@ -190,6 +200,31 @@ public struct ConnectionInfoSheet: View {
                                     text: lastError
                                 )
                             }
+                        }
+
+                        if let onTryAgain, !hasArkConnection {
+                            // The title stays in place under the spinner, so the
+                            // button keeps its height and the rows below don't move
+                            ArkeGlassButton {
+                                isTryingAgain = true
+                                Task {
+                                    await onTryAgain()
+                                    isTryingAgain = false
+                                }
+                            } label: {
+                                Text(tryAgainTitle)
+                                    .opacity(isTryingAgain ? 0 : 1)
+                                    .overlay {
+                                        if isTryingAgain {
+                                            ProgressView()
+                                                .controlSize(.small)
+                                                .tint(.primary)
+                                        }
+                                    }
+                            }
+                            .disabled(isTryingAgain)
+                            .accessibilityLabel(tryAgainTitle)
+                            .padding(.top, 4)
                         }
                         }
                     }

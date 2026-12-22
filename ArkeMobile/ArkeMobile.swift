@@ -121,7 +121,8 @@ struct Arke_mobile: App {
                     // and its own keepalive takes over a minute to notice
                     // (bark 0.9.1 `wake_daemon`; Migrations/Bark-0.28.0-to-0.29.0)
                     Task {
-                        await walletManager.wakeDaemonAfterForeground()
+                        // Reopens or refreshes too if the wallet was offline
+                        await walletManager.reconnectIfNeeded(trigger: "foreground")
                     }
 
                     // User brought app to foreground - check if we have active exits
