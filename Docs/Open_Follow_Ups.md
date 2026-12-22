@@ -86,9 +86,13 @@ launch window are absent from exports by design; logged at notice since
 header ("1 VTXO") and the VTXO bar's VoiceOver label, and a pending
 Lightning receive listing as an HTLC coin.
 
-### Queue (rewritten 2026-12-19)
+### Queue (rewritten 2026-12-22)
 
-1. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
+1. **Closing the wallet can hang on a silent server** (Tier 1 Connectivity;
+   picked by Christoph 2026-12-22): deletion can stop after the account data
+   is gone. Touches deletion and the hand-over, so plan first and check on
+   two phones.
+2. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
    2026-12-19 after the audit): wrap `WalletNotificationService.handleNotification`,
    `WalletManager.performRefresh` and `WalletDataCleanupService.deleteAllWalletData`
    in background activity assertions (DECIDED and built 2026-12-19, plus
@@ -468,11 +472,22 @@ check). The security-check matrix is still its own Tier 0 item.
 ### Connectivity and offline
 
 - [ ] **Reconnect leftovers** (2026-12-22 review, none a regression): a
-  connection attempt that hangs still blocks every refresh that joins it,
-  since bark sets no connect timeout; a mailbox push on a wallet that failed to
-  open does not reopen it; a takeover whose open fails and is retried later
-  skips `reconcileAfterTakeover()`; the sheet blames the internet for every
-  failed open. Tier 1 for the first, which leaves no way out but a restart.
+  mailbox push on a wallet that failed to open does not reopen it; a takeover
+  whose open fails and is retried later skips `reconcileAfterTakeover()`; the
+  sheet blames the internet for every failed open. The hanging attempt is
+  closed (Done log 2026-12-22).
+- [ ] **Closing the wallet can hang on a silent server** (2026-12-22, executed
+  in a harness, pre-existing): `shutdownWallet` awaits `stopDaemonWait()`,
+  which waits for the daemon's own dial (over 21 s, no end seen), then an unlimited
+  `sync()`. On deletion that is after the account data is gone; it also holds up
+  a hand-over. `wakeDaemon()` first, then `stopDaemonWait()`, returned in 2 s.
+  Tier 1 because deletion can stop halfway. Facts: `Features/Offline_Experience.md` §2.3.
+- [ ] **Other server calls without a wait limit** (2026-12-22, code trace): the
+  backup import's `reconnectServer()`, `newWallet.sync()` at creation, `sync()`
+  from Receive, Balance and exit details, `RoundProgressionService`,
+  `recoverVtxos` after a takeover. Each can hold its own screen or task on a
+  server that accepts and never answers. A connect timeout in bark would cover
+  them all: `Bark_Bindings_Feedback.md` §2.15, not sent yet.
 - [ ] **Relay renewal skipped while a background-opened wallet stays open**
   (2026-12-22 review, code trace, pre-existing): after a headless open
   succeeds, later wakes in the same process see `isWalletOpen`, read it as a

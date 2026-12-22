@@ -736,6 +736,32 @@ means nothing on a phone.
 `harden` it right after creation) the way the wallet database is, so
 `warn_if_loose` has nothing to say on a fresh wallet.
 
+### 2.15 No connect or TLS timeout on the Ark server connection
+
+*Added 2026-12-22 at `bark-0.9.3` / bindings v0.30.1. Found in review and
+reproduced against the released binary with a local proxy; no field report.*
+
+`create_endpoint` (`server-rpc/src/client.rs`) sets neither tonic's
+`connect_timeout` nor a TLS handshake timeout. The keepalive and the 10-minute
+request timeout only start once the connection is up, so a server or
+middlebox that accepts TCP and never completes TLS is waited on without end:
+
+- `reconnect_server()` had not returned after 105 s.
+- `sync()` with no connection yet had not returned after 100 s: `require_server`
+  dials lazily, and every caller waits on the same dial.
+- `stop_daemon_wait()` had not returned after 21 s while the daemon's own dial
+  hung. `wake_daemon()` followed by `stop_daemon_wait()` returned in 2 s,
+  because the restart aborts the old daemon.
+
+A caller cannot get out over the FFI: `run_async` spawns a detached task and
+the generated Swift ignores cancellation. The abandoned call also keeps the
+wallet alive, so the datadir stays locked and a reopen fails with "another
+process is already using datadir" (see §2.2).
+
+**Ask:** (a) a connect timeout and a TLS handshake timeout on the endpoint;
+(b) `stop_daemon_wait()` aborts a connection attempt in progress, or takes a
+time limit as `wake_daemon` does internally.
+
 ## Priority 3 — ergonomics and polish
 
 **Server info**
@@ -921,3 +947,4 @@ pattern we're asking you to extend everywhere:
 | 27 | A dust floor in the scheduled-refresh planner (§2.11, added 2026-12-11 at `bark-0.9.1`): sub-330-sat clusters ride along or are held back instead of failing every flush | The app-side dust fold-in in `RefreshSchedule.plan` (ask 25's second half) |
 | 28 | The `FlushReport` across the FFI, at least `stale` and `unrefreshable` (§2.12, added 2026-12-11) | Nothing yet: the two "exit these VTXOs" classes are invisible to the app |
 | 29 | A real open-time probe or no `[OPEN] Server connection FAILED` line (§2.13, added 2026-12-12): `ark_info()` reads a cold lazy cell, so the warning fires on nearly every open | The app's launch Step 1 `reconnectServer` right after open; the line is ignored |
+| 30 | Connect and TLS handshake timeouts on the Ark server connection; `stop_daemon_wait()` that does not wait out a hanging dial (§2.15, added 2026-12-22) | The wait limits in `WalletManager+ServerWait`; any workaround for the shutdown hang |

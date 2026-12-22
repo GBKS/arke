@@ -158,6 +158,8 @@ Adversarial pass and re-check 2026-12-22:
   refresh also sets; a wallet closed during the dial got its verdict written
   back and its services started. The first fix for the last one also stopped
   a mailbox push after a headless open; `closeGeneration` replaced it.
+- **Superseded the same day:** each handshake now also has a 10 s limit
+  (`Features/Offline_Experience.md` §2.3).
 - **Recorded:** a network that comes up 8 to 20 s after the open now ends in
   "disconnected" until the next refresh (Tier 1 "Nothing reconnects when the
   network comes back" owns it).

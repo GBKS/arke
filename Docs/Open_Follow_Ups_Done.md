@@ -12,6 +12,16 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-22
 
+- [x] **A connection attempt that hangs blocks every refresh that joins it**
+  (first item of "Reconnect leftovers", BUILT and REVIEWED 2026-12-22): only a
+  restart helped, since bark sets no connect timeout. A refresh now stops
+  waiting after 10 s for the handshake and 5 or 30 s for the Ark sync, late
+  results are still used, a retry dials beside a pass that runs on without a
+  server, and deletion waits for calls left running
+  (`WalletManager+ServerWait`, `WalletManager+Reconnect`). Reproduced against the pinned bark binary and
+  in the simulator app. The first phone check was too slow (a round call before
+  the refresh, Esplora timeouts behind it); rebuilt, re-check passed the same day. Record:
+  `Features/Offline_Experience.md` §2.3.
 - [x] **A failed first open could make later launches skip a newer backup**
   (DECIDED Tier 0 2026-12-22; BUILT and REVIEWED the same day; device check
   owed). `Wallet.open` creates or migrates `db.sqlite` before it reaches the

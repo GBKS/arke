@@ -322,8 +322,8 @@ every service's in-memory list and cache that a later merge could
 re-persist: the onchain transaction list survived deletion and Step 2b's
 merge wrote the deleted wallet's onchain row into the next wallet created
 in the same process (2026-10-14). **Deletion does not start while wallet
-data is loading** (`WalletManager.isLoadingWalletData` = refreshing or
-initializing): the delete screen hides its button and says so, the cleanup
+data is loading** (`WalletManager.isWalletBusy` = refreshing, initializing, or
+a server call the app stopped waiting for, since 2026-12-22): the delete screen hides its button and says so, the cleanup
 service re-checks the signal as its last pre-destructive check (after the
 full-wipe scope guard, pinned by `scopeAbortWinsOverRefreshGate`) and aborts with
 `refreshInProgress` having deleted nothing, and `refresh()` skips while

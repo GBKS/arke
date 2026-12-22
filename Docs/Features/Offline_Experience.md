@@ -212,6 +212,80 @@ allowed (`data/sessions/screenshots/2026-12-22/`). Phone checks passed the same
 day as reported by Christoph, including the network watcher and a real
 airplane-mode launch. Not executed: the background and headless guards.
 
+### 2.3 A server that accepts and never answers (DECIDED and BUILT 2026-12-22)
+
+From the §2.2 review, not a field report: no log or report of it is on record.
+Ruling (Christoph, 2026-12-22): build the smaller version; the backup import
+and the calls outside a refresh stay in the backlog.
+
+Facts, **verified** by running the pinned macOS binary (bark 0.9.3) from a
+command-line harness against a local proxy, unless marked:
+
+- bark sets no connect or TLS timeout. An `https` server that accepts and stays
+  silent held `reconnectServer()` past 105 s and, with no connection yet,
+  `sync()` past 100 s, because it dials too. Limiting Step 1 alone would have
+  moved the hang to Step 2a.
+- Connected first, then silent: `sync()` ended after 77 s, a dial after 80 s.
+- Cancelling the Swift task does nothing. A held attempt ended 20.6 s after its
+  start and swapped the connection; the next sync used it and worked.
+- A second attempt beside a held one connected in 1.8 s.
+- Silent Esplora: 60 s per request, so the onchain sync, the onchain wallet and
+  `Wallet.open` end by themselves. **Never put a limit on an open:** an
+  abandoned one keeps the datadir lock and bark refuses the next (`already
+  using datadir`, seen with a hanging dial).
+
+Built (`WalletManager+ServerWait`): `waitForServer` stops waiting, not the
+call. Handshake 10 s; Ark sync 5 s after a failed handshake, 30 s after a good
+one (30 s and 10 minutes for a wallet that has never synced). A handshake that lands late
+marks the app connected and starts no refresh (that could loop on a slow
+network); a late sync publishes its data. Calls still running count in
+`runningServerCalls`, and the delete screen waits for them (`isWalletBusy`):
+they keep the database open. If such a call never ends, deletion needs a
+restart, as before this change; the screen now says so.
+
+Adversarial pass 2026-12-22 (`fault-class-reviewer`). Fixed: a late handshake
+could be overwritten by the running pass; an abandoned sync lost its background
+assertion; a cut-short first sync could show an import as empty; the delete
+screen blamed a refresh; the launch check screen would have refused removal
+after closing the wallet (it keeps the old gate). Not applicable: a stuck
+`LightningClaimService`, which is commented out. Filed: the sibling calls. The
+fixes had no second reviewer.
+
+Executed on the iPhone 17e simulator through the proxy, handshake held: gave up
+after 10.0 s, pass finished with local data and the antenna; a foreground return
+reconnected without a restart, and the held calls then landed harmlessly; a
+handshake landing during the pass cleared the antenna. Not executed: the TLS
+form inside the app.
+
+**Phone check 2026-12-22 (Christoph), first round: too slow.** Network Link
+Conditioner at 100% loss, one pull: the crossed-out icon and the message came,
+but only after a long wait. The log had no `refresh()` line for over a minute:
+the Activity pull awaited `progressPendingRounds()` first (two pending rounds).
+Behind the verdict, the rest of the pass kept the spinner up through Esplora's
+60 s timeouts. Both missed before: a pull had been taken for a plain refresh,
+and only the Ark server had been silenced in the simulator. With both silent,
+even the "local" Step 2b took 46 s, so limiting step after step was dropped.
+
+Rebuilt the same day: the round progress before a pull waits 3 s at most and is
+skipped while disconnected. After a failed handshake the pass runs on as before,
+but nobody waits for it (`refreshContinuesOffline`): the pull ends at the
+verdict, and a new pull, "Try Again", a network return or a foreground return
+dials at once beside it (`reconnectBesideOfflinePass`) and queues one refresh.
+Simulator, both silent for 28 s, then back with the old connections still dead:
+connected 2.1 s after the return to the app, data 13 s later.
+
+Two more review passes. Fixed: deletion could start during such a dial (calls
+now count from their start). Recorded: a handshake that lands late marks the
+app connected but loads no data by itself; after an offline launch the live
+update services start only when that pass ends, although a retry may already
+show connected; with a good handshake and a silent Esplora a pull still waits
+for the whole pass.
+
+**Phone re-check passed 2026-12-22** (Christoph, 100% loss): normal launch, pull
+during the outage, recovery after it, and the delete screen's Continue button
+afterwards. Reported by hand, no log or timing captured. Not seen: the delete
+screen's "Waiting for the server" text.
+
 ## 3. The feature: offline, server down, connecting
 
 - [ ] **Offline / server-down experience** (one feature, merged from eight
