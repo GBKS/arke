@@ -161,3 +161,18 @@ one, not proven). It held the wallet lock, so the pass's onchain balance came
 
 Next lever, not planned: block times are kept in memory only, so every launch
 fetches them again, one request per block.
+
+## 5. Opening Balance (DECIDED and built 2026-12-23)
+
+`BalanceView_iOS` ran the composed `sync()` each time it opened and published
+nothing from it. It now calls `refreshUnlessLoading()`: nothing while the wallet
+is loading, otherwise a normal refresh, which updates both cards. This replaces
+the 2026-10-14 ruling for this one caller; `ReceiveViewModel`,
+`ExitStatusDetailView_iOS` and the desktop views keep `sync()`.
+
+Executed: a test for both cases, the full mobile suite (995 tests). No
+adversarial pass (view-level change). Phone export 2026-12-23: Balance was open
+during the launch's Step 2c and started no second refresh. Inconclusive for the
+sync count, because the export was made about 5 s into the onchain sync. Owed:
+the same, exported after the Savings wave has stopped; expect one "stabilized"
+line for that launch.

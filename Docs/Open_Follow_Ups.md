@@ -506,12 +506,10 @@ check). The security-check matrix is still its own Tier 0 item.
   pull-to-refresh, before the onchain sync. Still owed: one unattached cold
   launch with a mailbox payment waiting (needs the export fix or Console.app).
   Plan, review record and the entry's trace: `Features/Launch_Ark_First_Refresh.md`.
-- [ ] **Opening Balance runs an onchain sync of its own** (phone export
-  2026-12-22, caller inferred from the code): `BalanceView_iOS` `.task` calls
-  the composed `sync()`, also during a running refresh, where it delayed the
-  onchain balance by 5.4 s. It publishes nothing itself. PROPOSED: drop it
-  while a refresh runs, otherwise run a normal refresh. Touches the 2026-10-14
-  ruling that the UI `sync()` callers stay. `Features/Onchain_Refresh_Time.md` §4.
+- [ ] **Opening Balance ran an onchain sync of its own** (DECIDED and built
+  2026-12-23): it now does nothing while a refresh runs, otherwise runs a normal
+  one. First export 2026-12-23: no second refresh, but it ended mid-sync. Left:
+  one made after the Savings wave stops, expecting a single "stabilized" line. `Features/Onchain_Refresh_Time.md` §5.
 - [ ] **Open-time server connection fails on a cold start** (same export,
   1.4 s after the anchor): bark-ffi's `open` probes `ark_info()` once and
   logs `[OPEN] Server connection FAILED - Lightning and Ark operations will
@@ -881,17 +879,12 @@ log).
   txids from the list and re-fetch the window; re-verify the entrance/drag
   choreography on device.
 
-- [ ] **A "Failed move ₿ 0 · Balance" row flashes at the top of Activity
-  during the launch sync** (17e signet simulator, 2026-12-18, seen once
-  during the §6.3 check in `Features/Whats_New_Sheet.md`, not reproduced):
-  about 2 s after a cold launch a struck-through zero-amount row dated
-  "7 sec. ago" led the list and was gone two seconds later. The log shows
-  the movement count going 2015 → 2016 between the two publishes of that
-  refresh pass while one pending round progressed, both auto-tagged
-  Balance / Refresh. Either a refresh movement that the paid-completed-only
-  Activity rule hides once its status settles, or a row bark later
-  replaced. Capture `data/sessions/screenshots/2026-12-18/204347-tool.png`.
-  Start by logging which movement ids each publish renders.
+- [ ] **A new refresh flashes on Activity as a move with a 0 sat fee** (17e
+  simulator 2026-12-18 as "Failed move ₿ 0", Christoph's phone 2026-12-23; fixed
+  2026-12-23): `linkTransactionToAddress` overwrote a new row's category until
+  the next upsert, so the rule that hides refreshes missed it. Test:
+  `TransactionInsertCategoryTests`. Left: watch the next refresh that lands on
+  the phone. `Features/Address_History.md`.
 
 ### Balance, board / offboard
 
