@@ -506,9 +506,12 @@ check). The security-check matrix is still its own Tier 0 item.
   pull-to-refresh, before the onchain sync. Still owed: one unattached cold
   launch with a mailbox payment waiting (needs the export fix or Console.app).
   Plan, review record and the entry's trace: `Features/Launch_Ark_First_Refresh.md`.
-- [ ] **One onchain sync per refresh** (DECIDED 2026-12-22, being built): two syncs per pull and three per launch become one. Also fixes a
-  new onchain row staying off Activity after a second pull within 30 s.
-  `Features/Onchain_Refresh_Time.md` §3.
+- [ ] **Opening Balance runs an onchain sync of its own** (phone export
+  2026-12-22, caller inferred from the code): `BalanceView_iOS` `.task` calls
+  the composed `sync()`, also during a running refresh, where it delayed the
+  onchain balance by 5.4 s. It publishes nothing itself. PROPOSED: drop it
+  while a refresh runs, otherwise run a normal refresh. Touches the 2026-10-14
+  ruling that the UI `sync()` callers stay. `Features/Onchain_Refresh_Time.md` §4.
 - [ ] **Open-time server connection fails on a cold start** (same export,
   1.4 s after the anchor): bark-ffi's `open` probes `ark_info()` once and
   logs `[OPEN] Server connection FAILED - Lightning and Ark operations will

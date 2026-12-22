@@ -101,8 +101,9 @@ reveal or it reports zero (fixed 2026-08-12, commit `fc9a006`-adjacent).
 The rule orders the bark *reveal*, not the display: since 2026-10-27
 `AddressService` publishes the saved `PersistentAddress` rows at init (a
 local read in `setModelContext`, before the open), so the receive screen no
-longer waits behind the onchain sync; the Step 3 call stays and overwrites
-those values when the sync marked the onchain address used. The Step 3
+longer waits behind the refresh; the Step 2c call stays and overwrites those
+values when an Ark movement has marked the address used (the onchain sync never
+does, corrected 2026-12-22). The Step 2c
 reveal is conditional: `getCurrentReceiveAddress` returns a saved unused row
 without calling bark, so a device with saved or synced rows does no bark
 reveal there (audit 2026-11-12).
@@ -168,14 +169,19 @@ sync is the long pole of a refresh (2.5–11.6 s in field exports). Ordering
 it first held every new movement and the Ark balance behind it: field
 export 2026-10-14, row shown at 6.0 s and Ark balance at 10.2 s after the
 anchor, both readable by 3.5 s. `performRefresh()` therefore runs Step 2a
-`syncArk()`, Step 2b an early movements + Ark balance read, Step 2c
-`syncOnchain()`, then Step 3 as before; and `BalanceService.refreshAllBalances`
+`syncArk()`, Step 2b an early movements + Ark balance read, Step 2c the
+addresses and the only onchain sync (`OnchainTransactionService.syncWallet()`,
+since 2026-12-22), then Step 3; the pass reads the onchain balance in Step 3 and
+not beside Step 2c, because it overcounts while a fresh import walks its history
+(a walk that fails halfway or hits its round limit still leaves such a figure
+until the next refresh); and `BalanceService.refreshAllBalances`
 publishes each side as it returns instead of awaiting both. The composed
 `sync()` keeps onchain-then-Ark for its UI callers (ruling 2026-10-14).
 Anything new that reads Ark state in a refresh goes into Step 2b or after
 it, never between Step 2c and Step 3. Enforced: `WalletManager.performRefresh()`
-(positional), `BalanceService.refreshAllBalances()`. Test: none — pinning
-the order needs the mid-refresh harness rule 7b also lacks; the device
+(positional), `BalanceService.refreshAllBalances()`. Test: `ServerWaitTests`
+(`oneOnchainSyncPerRefresh`) for one sync and the balance after it; pinning
+the rest of the order needs the mid-refresh harness rule 7b also lacks; the device
 check is the `Step 2b … after launch anchor` line against `Wallet ready`.
 Since 2026-12-22 the Activity pull returns once Step 2b has published
 (`refreshHasPublishedArkData`), so nothing after Step 2b may assume that

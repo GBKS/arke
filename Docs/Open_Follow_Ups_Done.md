@@ -12,6 +12,11 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-22
 
+- [x] **One onchain sync per refresh** (DECIDED and built 2026-12-22,
+  reviewed): the pass ran two onchain syncs per pull and three per launch, now
+  one. Also fixes a new onchain row staying off Activity after a second pull
+  within 30 s. **Closed 2026-12-22**: phone check passed, one round each at
+  launch and on a pull in the export. `Features/Onchain_Refresh_Time.md` §3, §4.
 - [x] **The Activity spinner waits for the onchain sync** (DECIDED and built
   2026-12-22, reviewed): a pull now ends once payments and the
   Ark balance are in. Tier 1 because every pull took 5–10 s.

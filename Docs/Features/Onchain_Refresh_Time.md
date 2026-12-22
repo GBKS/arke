@@ -2,7 +2,7 @@
 
 **Status:** Part 1 (the Activity spinner ends with the Ark data) DECIDED
 2026-12-22, built, phone check passed the same day. Part 2 (one onchain sync
-per refresh) DECIDED 2026-12-22, being built: this is the design pass that `Initialization/Launch_Performance.md` §1 asked for.
+per refresh) DECIDED and built 2026-12-22, phone check passed (§4): this is the design pass that `Initialization/Launch_Performance.md` §1 asked for.
 
 ## 1. Where the time goes
 
@@ -24,7 +24,7 @@ through `OnchainHistorySyncer.syncUntilStable`. The launch log of 2026-12-22
 | C2 | The first pass after a launch runs at least three if the wallet has onchain history | verified | `knownOnchainTxids` is in memory and starts empty, so round 1 never matches; the log shows 2 rounds |
 | C3 | One sync asks esplora about every revealed address, then recent txids, then unspent outputs, 4 requests at a time | verified | `bark-0.9.3`, `bark/src/onchain/bdk.rs` `sync`, `PARALLEL_REQS`; phases read in `bdk_esplora` 0.22.3 |
 | C4 | bark's Ark sync never syncs the onchain wallet, and takes its lock only to record the funding transaction of a new board | verified | `bark-0.9.3`, `Wallet::sync`; `record_funding_tx` in `actions/board.rs`, `board_legacy.rs`. First written as "never takes the lock", which the review disproved |
-| C5 | bark's daemon syncs the same onchain wallet on its own interval, behind the same lock | derived | `bark/src/daemon/mod.rs`; may explain part of the 19 s, not measured |
+| C5 | bark's daemon syncs the same onchain wallet on its own interval, behind the same lock | verified (the effect on the 19 s is not measured) | `run_sync_processes` in `bark/src/daemon/mod.rs`; may explain part of the 19 s |
 | C6 | Within 30 s of the last fetch, `OnchainTransactionService.refreshTransactions()` returns its cache and fetches in a task nobody awaits; no merge follows, so a new onchain row stays off Activity until a later merge | verified | `cacheManager` timeout, `refreshInBackground` |
 | C7 | The onchain sync does not decide which receive address is shown | verified | `markAddressAsUsed` has one caller, the Ark movement upsert (`TransactionService+AddressLinking`) |
 
@@ -64,19 +64,21 @@ Verification: see the build record in §4.
 ```
 Step 2a/2b  unchanged
 Step 2c     load addresses, then the history loop (the only onchain sync)
-Step 3      balances, Ark movements, block height, fee rate
+Step 3      balances, Ark movements, onchain history (local read plus block
+            times), block height, fee rate
 ```
 
-1. **Drop the bare `syncOnchain()`** and move the history loop into its
-   place. The loop already syncs.
+1. **`syncOnchain()` runs the history loop, and reading the history no longer
+   syncs.** First built as one call in Step 2c; the review showed that the
+   balance then also waited for one block-time request per block.
 2. **Load addresses before the loop.** A fresh import has nothing to scan
    until an address is revealed (contract rule 7). C7 is why nothing else
    depends on the old order.
-3. **Bypass the 30 s cache in the full refresh, and do not join a fetch that
-   is already running.** With Step 2c gone, C6 would let a second pull within
-   30 s finish without any awaited onchain sync, and `getTransactions()` joins
-   an in-flight fetch that may have started before the pull. `executeFresh`
-   is Void-only today, so this needs a small extension or a Void wrapper.
+3. **Remove the 30 s cache in `OnchainTransactionService`.** With the bare sync
+   gone, C6 would let a second pull within 30 s finish without any awaited
+   onchain sync. The full refresh is the service's only caller (swept
+   2026-12-22) and passes never overlap, so there is also no older fetch to
+   join. The plan first said "bypass"; nothing else used it.
 4. **Seed `knownOnchainTxids` from bark's database** (`transactions()`, a
    local read) before the first sync of a session. If the set is the same
    after the sync, that sync applied no new transaction and so revealed no
@@ -84,7 +86,8 @@ Step 3      balances, Ark movements, block height, fee rate
    still finishes, because the next sync covers every address revealed so
    far (derived).
 5. **The balance is read after the loop.** That replaces the extra re-read
-   that guards against the mid-discovery overcount (2026-08-13): no read in
+   that guards against the mid-discovery overcount (2026-08-13). A walk that
+   fails halfway or hits five rounds still leaves one, as before. Otherwise no read in
    the pass itself runs beside the loop any more. A notification or a late Ark
    sync can still read between rounds, as today; Step 3 corrects it.
 
@@ -100,9 +103,9 @@ addresses used, which C7 contradicts); the composed `sync()` and its callers sta
 
 Verification: scoped suites, a test for the seeded first round and one for
 the cache bypass, adversarial pass (money display, startup order), full
-suite, then a phone: one unattached launch and one pull with timings, and a
-**fresh import of a wallet with chained onchain history**, watching that the
-balance settles without a manual refresh.
+suite, then a phone (§4). An import runs bark's full scan first, so it normally
+needs one round; the multi-round walk matters only when that scan failed, and
+only unit tests cover it.
 
 Not in this plan: the cost of a single sync (C3) is bark's. Worth asking
 Second for more parallel requests, or fewer checks of old used addresses.
@@ -125,3 +128,36 @@ the fixes, 987 tests passed.
 Phone check passed 2026-12-22 (Christoph): a pull, a second pull right after
 it, a pull with the network cut during the wave, and a pull after a launch
 without internet. Reported by hand, no log or timing captured.
+
+**Part 2, 2026-12-22.** `fault-class-reviewer` pass on the uncommitted diff and
+on `e9154c0`. Fixed: the balance waited for the block times (F1); in `e9154c0`,
+a dial beside the pass that gave up late could write "disconnected" over a newer
+handshake, or land after the reconnect watcher had already looked (F2); the new
+test missed a second bare sync (F3); the reopen path ignored a failed handshake
+(F6); a pass went on reading after its wallet was closed in Step 2c (F7).
+
+Re-check of the fixes: after a failed sync the history was still read, which
+would have saved degraded confirmation data over good rows (N1) and waited for
+every block time (N2); now it is skipped, as before the change. Overlapping
+dials are counted (N3). These last fixes had no further review.
+
+Executed: the full mobile suite (992 tests). Signet wallet simulator (iPhone
+17e, Debug, unattached, 10 onchain transactions), three launches before the last
+fixes: one sync round each, 2.07 s; the onchain balance was read right after it;
+the history followed 2.4 s later, most likely the block times. Handshake to "wallet
+ready" took 9.5 to 13.5 s. A launch before that got no answer to its first
+handshake within 10 s and showed disconnected; cause not looked into.
+
+Phone check passed 2026-12-22 (Christoph, signet, 52 onchain transactions).
+From the export: the pass ran one sync round at launch (11.8 s) and one on the
+pull (5.6 s). On the pull the Ark data was in 3.2 s after the first log line,
+the whole pass took 9.6 s. By hand, no log: confirmations unchanged after a pull
+without network; Savings balance and history right after an import.
+
+The same export shows a second onchain sync beside the launch pass (14.4 s,
+from a caller of the composed `sync()`; `BalanceView_iOS` `.task` is the likely
+one, not proven). It held the wallet lock, so the pass's onchain balance came
+5.4 s after its own sync had ended. Filed in the backlog, PROPOSED.
+
+Next lever, not planned: block times are kept in memory only, so every launch
+fetches them again, one request per block.
