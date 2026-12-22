@@ -36,7 +36,9 @@ extension BarkWalletFFI {
     ///   handle, before the diagnostics that follow, so a
     ///   caller confirming a restored database does it within the shortest
     ///   possible window after the open (adversarial pass 2026-11-17, F4)
-    func openWalletIfNeeded(onOpened: (@MainActor () -> Void)?) async -> Bool {
+    /// - Parameter createIfMissing: false for the headless open, which must
+    ///   never create a wallet a launch would then prefer over the slot copy
+    func openWalletIfNeeded(createIfMissing: Bool = true, onOpened: (@MainActor () -> Void)?) async -> Bool {
         // If wallet is already open, nothing to do
         if wallet != nil {
             Self.logger.info("Wallet already open")
@@ -44,14 +46,29 @@ extension BarkWalletFFI {
         }
         
         // Try to open existing wallet
-        await tryOpenExistingWallet(onOpened: onOpened)
+        await tryOpenExistingWallet(createIfMissing: createIfMissing, onOpened: onOpened)
         
         // Return whether we successfully have an open wallet
         return wallet != nil
     }
     
+    /// Every `Wallet.open` goes through here: a failed one must not change
+    /// which database a later launch picks (`WalletBackupService.beginOpen`).
+    func openLeavingNoTraces(_ open: () async throws -> Wallet) async throws -> Wallet {
+        let backupService = WalletBackupService(walletDirectory: walletDir)
+        let attempt = backupService.beginOpen()
+        do {
+            let wallet = try await open()
+            backupService.endOpen(attempt, succeeded: true)
+            return wallet
+        } catch {
+            backupService.endOpen(attempt, succeeded: false)
+            throw error
+        }
+    }
+
     /// Attempt to open an existing wallet if one exists
-    private func tryOpenExistingWallet(onOpened: (@MainActor () -> Void)? = nil) async {
+    private func tryOpenExistingWallet(createIfMissing: Bool, onOpened: (@MainActor () -> Void)? = nil) async {
         guard !isPreview else { return }
         
         #if DEBUG
@@ -262,15 +279,18 @@ extension BarkWalletFFI {
                 }
             }
             
-            let openedWallet = try await Wallet.open(
-                network: ffiNetwork,
-                mnemonicOrSeed: mnemonic,
-                config: config,
-                args: WalletOpenArgs(
-                    datadir: datadir,
-                    onchain: builtInWallet
+            let openedWallet = try await openLeavingNoTraces {
+                try await Wallet.open(
+                    network: ffiNetwork,
+                    mnemonicOrSeed: mnemonic,
+                    config: config,
+                    args: WalletOpenArgs(
+                        datadir: datadir,
+                        onchain: builtInWallet,
+                        createIfNotExists: createIfMissing
+                    )
                 )
-            )
+            }
             Self.logger.info("Bark Wallet.open() succeeded!")
             
             self.wallet = openedWallet

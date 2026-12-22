@@ -263,20 +263,22 @@ extension BarkWalletFFI {
             // pins whatever answers at that address later. With user-entered server
             // URLs that must fail here instead (Ark_Server_Selection.md §4.5,
             // DECIDED 2026-10-29). Creation therefore needs the server once.
-            let newWallet = try await Wallet.open(
-                network: net,
-                mnemonicOrSeed: mnemonic,
-                config: finalConfig,
-                args: WalletOpenArgs(
-                    datadir: datadir,
-                    onchain: builtInWallet,
-                    createIfNotExists: true,
-                    createWithoutServer: false,
-                    // Freshly generated seed - nothing to recover, and the scan
-                    // would block creation on a network round-trip.
-                    skipRecovery: true
+            let newWallet = try await openLeavingNoTraces {
+                try await Wallet.open(
+                    network: net,
+                    mnemonicOrSeed: mnemonic,
+                    config: finalConfig,
+                    args: WalletOpenArgs(
+                        datadir: datadir,
+                        onchain: builtInWallet,
+                        createIfNotExists: true,
+                        createWithoutServer: false,
+                        // Freshly generated seed - nothing to recover, and the scan
+                        // would block creation on a network round-trip.
+                        skipRecovery: true
+                    )
                 )
-            )
+            }
             
             self.wallet = newWallet
             self.onchainWallet = builtInWallet
@@ -535,16 +537,18 @@ extension BarkWalletFFI {
 
             if walletExists {
                 print("📂 Wallet database detected at \(dbSqlitePath) - opening existing wallet...")
-                restoredWallet = try await Wallet.open(
-                    network: net,
-                    mnemonicOrSeed: mnemonic,
-                    config: finalConfig,
-                    args: WalletOpenArgs(
-                        datadir: datadir,
-                        onchain: builtInWallet,
-                        createIfNotExists: false
+                restoredWallet = try await openLeavingNoTraces {
+                    try await Wallet.open(
+                        network: net,
+                        mnemonicOrSeed: mnemonic,
+                        config: finalConfig,
+                        args: WalletOpenArgs(
+                            datadir: datadir,
+                            onchain: builtInWallet,
+                            createIfNotExists: false
+                        )
                     )
-                )
+                }
                 print("✅ Existing wallet opened successfully")
             } else {
                 print("🆕 No wallet database found - creating new wallet...")
@@ -646,26 +650,28 @@ extension BarkWalletFFI {
         onchain builtInWallet: OnchainWallet
     ) async throws -> Wallet {
         for attempt in 1...ImportRecoveryLogic.maxAttempts {
-            let wallet = try await Wallet.open(
-                network: net,
-                mnemonicOrSeed: mnemonic,
-                config: finalConfig,
-                args: WalletOpenArgs(
-                    datadir: datadir,
-                    onchain: builtInWallet,
-                    createIfNotExists: true,
-                    // Import needs the server once: the seed-recovery scan below
-                    // runs only on the creating open and needs the server, so an
-                    // import that "succeeded" without it would be an empty wallet
-                    // that never recovers on its own; and a wallet created without
-                    // the server pins whatever answers at the address later
-                    // (Ark_Server_Selection.md §4.5, DECIDED 2026-10-29).
-                    createWithoutServer: false,
-                    // skipRecovery stays false: this is a seed import, so the
-                    // recovery mailbox scan is what restores existing VTXOs.
-                    skipRecovery: false
+            let wallet = try await openLeavingNoTraces {
+                try await Wallet.open(
+                    network: net,
+                    mnemonicOrSeed: mnemonic,
+                    config: finalConfig,
+                    args: WalletOpenArgs(
+                        datadir: datadir,
+                        onchain: builtInWallet,
+                        createIfNotExists: true,
+                        // Import needs the server once: the seed-recovery scan below
+                        // runs only on the creating open and needs the server, so an
+                        // import that "succeeded" without it would be an empty wallet
+                        // that never recovers on its own; and a wallet created without
+                        // the server pins whatever answers at the address later
+                        // (Ark_Server_Selection.md §4.5, DECIDED 2026-10-29).
+                        createWithoutServer: false,
+                        // skipRecovery stays false: this is a seed import, so the
+                        // recovery mailbox scan is what restores existing VTXOs.
+                        skipRecovery: false
+                    )
                 )
-            )
+            }
 
             // `recoveryStatus()` is the snapshot as this open saw it; since
             // bark 0.9.0 the live state moves on with every sync

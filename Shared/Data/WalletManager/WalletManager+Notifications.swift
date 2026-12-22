@@ -133,7 +133,7 @@ extension WalletManager {
             // means a 0xdead10cc kill, so hold an assertion across it — the
             // BGTask's own window doesn't cover a wake push, and neither
             // window survives the system deciding to suspend us early.
-            enum HeadlessOpen { case opened, demoted, unknown, failed, launchInFlight }
+            enum HeadlessOpen { case opened, demoted, unknown, failed, launchInFlight, launchDecides }
             let outcome = await withBackgroundActivityAssertion("background-wallet-open") { () -> HeadlessOpen in
                 // A foreground initialize is mid-flight (its open can take
                 // seconds and may be confirming a slot restore): this path is
@@ -165,12 +165,24 @@ extension WalletManager {
                 if !isInitializing, !ffiWallet.isWalletOpen {
                     putBackStrandedDatabaseIfAny(walletDirectory: ffiWallet.walletDir)
                 }
-                // Re-checked after the awaits above, so this never joins a
-                // launch or reopen that started meanwhile
-                guard !isInitializing else { return .launchInFlight }
+                let tenureStart = await ServiceContainer.shared.deviceRegistrationService
+                    .currentPrimaryTenureStart(fallbackContainer: Self.headlessModelContainer)
+                // Re-checked after the awaits above, with nothing awaited from
+                // here to the open: neither a launch or reopen that started
+                // meanwhile, nor another wake's open, may be joined
+                guard !isInitializing, !ffiWallet.isWalletOpen, !isHeadlessOpenInFlight else { return .launchInFlight }
+                // Which database this device uses is a launch's decision. With
+                // none here, or one frozen from an earlier tenure, this open
+                // would date it as this primary's own and the slot copy would
+                // never be restored (contract rules 3 and 29)
+                WalletBackupService(walletDirectory: ffiWallet.walletDir).setAsideDatabaseWithoutWallet()
+                guard WalletBackupService.hasLocalWalletFile() else { return .launchDecides }
+                if case .localPredatesTenure = ffiWallet.slotRestoreDecision(primaryTenureStart: tenureStart) {
+                    return .launchDecides
+                }
                 isHeadlessOpenInFlight = true
                 defer { isHeadlessOpenInFlight = false }
-                return await ffiWallet.openWalletIfNeeded() ? .opened : .failed
+                return await ffiWallet.openWalletIfNeeded(createIfMissing: false, onOpened: nil) ? .opened : .failed
             }
             switch outcome {
             case .launchInFlight:
@@ -185,6 +197,9 @@ extension WalletManager {
                 // The evidence could not be read (device ID locked, registry
                 // unavailable with no mirror answer): retry on a later wake
                 Self.logger.warning("Background relay auth refresh: primary evidence unreadable - not opening the wallet, retrying on a later wake")
+                return .failed
+            case .launchDecides:
+                Self.logger.notice("Background relay auth refresh: no database of this primary tenure yet - leaving the restore or creation to the next launch")
                 return .failed
             case .failed:
                 Self.logger.error("Background relay auth refresh: wallet failed to open")

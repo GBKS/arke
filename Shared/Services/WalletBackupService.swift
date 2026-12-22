@@ -9,6 +9,7 @@
 
 import Foundation
 import OSLog
+import SQLite3
 
 /// Service for backing up and restoring wallet database to/from iCloud
 class WalletBackupService {
@@ -37,6 +38,10 @@ class WalletBackupService {
     /// database and goes back before anything opens or compares (adversarial
     /// pass 2026-11-17 on the D2 fix, F1).
     nonisolated static let pendingSlotRestoreMarkerFileName = "db.sqlite.slot-restore-pending"
+    /// Where a database that never became a wallet is moved, so it cannot
+    /// pass for this device's own; replaced by the next one
+    nonisolated static let unusedDatabaseFileName = "db.sqlite.unused"
+    nonisolated static let unfinishedCreationMarkerFileName = "db.sqlite.creating"
     /// Pre-0.11 filename; survives only in legacy iCloud backup artifacts
     nonisolated static let legacyDatabaseFileName = "bark.sqlite"
 
@@ -403,6 +408,12 @@ class WalletBackupService {
     ///   the restore throws rather than clear it (adversarial pass
     ///   2026-11-17 on the D2 fix, second round, F5).
     private func parkLiveDatabase(clearingStaleParkedFile: Bool) throws -> Bool {
+        // Both restores start here. A database that never became a wallet is
+        // not worth parking, and parked it would come back without its marker;
+        // the marker must not outlive this either, since the file put in place
+        // is not the one it was written for
+        setAsideDatabaseWithoutWallet()
+        clearUnfinishedCreation()
         if clearingStaleParkedFile {
             try? FileManager.default.removeItem(at: preservedDatabaseFile)
             try? FileManager.default.removeItem(at: preservedJournalFile)
@@ -548,6 +559,7 @@ class WalletBackupService {
     /// restored copy goes, and the database it replaced, if any, comes back
     /// under its own name.
     func rollBackUserBackupRestore() throws {
+        clearUnfinishedCreation()
         let databaseFile = localDatabaseFile
         let restoredExists = FileManager.default.fileExists(atPath: databaseFile.path)
         let parkedExists = FileManager.default.fileExists(atPath: preservedDatabaseFile.path)
@@ -609,6 +621,162 @@ class WalletBackupService {
         }
     }
     
+    // MARK: - Traces of a failed open
+    //
+    // `Wallet.open` creates and migrates `db.sqlite` before it reaches the Ark
+    // server and the chain source, and writes the wallet's identity before the
+    // chain source and the recovery from seed (bark-0.9.3 `Wallet::open`,
+    // `Wallet::create`). An open that fails in between used to leave a file the
+    // restore decision reads as "written by this device as primary" (contract
+    // rule 29), so an empty or frozen database outranked a newer slot copy on
+    // every launch after it, and a half-created one never ran its recovery.
+    // Every open in the app is therefore bracketed by `beginOpen`/`endOpen`,
+    // and a launch moves aside what a killed one left.
+    // `Features/Backup_Restore.md` §2.16.
+
+    /// The live database as one open attempt found it
+    struct OpenAttempt {
+        fileprivate let existed: Bool
+        fileprivate let modified: Date?
+        /// Tells this file from one a restore or import put in its place
+        fileprivate let fileNumber: Int?
+    }
+
+    /// Wallet directories with an open in flight in this process. Their files
+    /// belong to that open until it ends.
+    private static var opensInFlight: [String: Int] = [:]
+
+    private var directoryKey: String { walletDirectory.standardizedFileURL.path }
+
+    /// Written while an open is creating the database; what is beside it was
+    /// never confirmed as a wallet
+    private var unfinishedCreationMarker: URL {
+        walletDirectory.appendingPathComponent(Self.unfinishedCreationMarkerFileName)
+    }
+
+    func beginOpen() -> OpenAttempt {
+        Self.opensInFlight[directoryKey, default: 0] += 1
+        let existed = FileManager.default.fileExists(atPath: localDatabaseFile.path)
+        if !existed {
+            FileManager.default.createFile(atPath: unfinishedCreationMarker.path, contents: nil)
+        }
+        return OpenAttempt(
+            existed: existed,
+            modified: Self.modificationDate(of: localDatabaseFile),
+            fileNumber: Self.fileNumber(of: localDatabaseFile)
+        )
+    }
+
+    /// Ends the attempt. A failed one leaves the directory as it found it: a
+    /// database it created is moved aside, one it only touched gets its date
+    /// back. A file that something else put there meanwhile is left alone.
+    func endOpen(_ attempt: OpenAttempt, succeeded: Bool) {
+        let remaining = Self.opensInFlight[directoryKey, default: 1] - 1
+        Self.opensInFlight[directoryKey] = remaining > 0 ? remaining : nil
+
+        if succeeded {
+            clearUnfinishedCreation()
+        } else if attempt.existed {
+            putDateBack(attempt)
+        } else {
+            setAsideDatabaseWithoutWallet()
+        }
+    }
+
+    private func putDateBack(_ attempt: OpenAttempt) {
+        guard let modified = attempt.modified,
+              attempt.fileNumber == Self.fileNumber(of: localDatabaseFile),
+              Self.modificationDate(of: localDatabaseFile) != modified else { return }
+        do {
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: localDatabaseFile.path)
+            Self.logger.notice("↩️ Database date put back to \(modified.description, privacy: .public) after an open that failed")
+        } catch {
+            Self.logger.error("❌ Could not put the database date back: \(error.localizedDescription)")
+        }
+    }
+
+    /// The file in place came from a restore, an import or a finished open
+    private func clearUnfinishedCreation() {
+        try? FileManager.default.removeItem(at: unfinishedCreationMarker)
+    }
+
+    /// Moves aside a live database that never became a wallet, so this device
+    /// counts as having none: one without an identity, or one whose creation
+    /// did not finish and that holds nothing. Never while an open is using it.
+    /// - Returns: whether one was moved
+    @discardableResult
+    func setAsideDatabaseWithoutWallet() -> Bool {
+        guard Self.opensInFlight[directoryKey] == nil else { return false }
+        let unfinished = FileManager.default.fileExists(atPath: unfinishedCreationMarker.path)
+        guard FileManager.default.fileExists(atPath: localDatabaseFile.path) else {
+            if unfinished { clearUnfinishedCreation() }
+            return false
+        }
+        // The marker alone never condemns a database: if it went stale beside
+        // a wallet in use, that wallet has keys, coins or history
+        guard Self.holdsNoWallet(localDatabaseFile)
+            || (unfinished && Self.holdsNoWalletState(localDatabaseFile)) else { return false }
+
+        let unused = walletDirectory.appendingPathComponent(Self.unusedDatabaseFileName)
+        do {
+            try? FileManager.default.removeItem(at: unused)
+            try FileManager.default.moveItem(at: localDatabaseFile, to: unused)
+            // Its journal must not be replayed into the next database
+            try? FileManager.default.removeItem(at: journalFile)
+            clearUnfinishedCreation()
+            Self.logger.notice("📦 Moved aside a database that never became a wallet (\(unfinished ? "unfinished creation" : "no identity", privacy: .public))")
+            return true
+        } catch {
+            Self.logger.error("❌ Could not move the unused database aside: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    /// Whether the file is a readable database without a wallet identity, the
+    /// test bark's own `read_wallet_identity` makes. Anything that cannot be
+    /// read is assumed to be a wallet, so a damaged one is never mistaken for
+    /// an absent one.
+    static func holdsNoWallet(_ file: URL) -> Bool {
+        readRowCounts(of: ["bark_properties"], in: file).map { $0 == 0 } ?? false
+    }
+
+    /// Whether a readable database holds no keys, coins, history or running
+    /// action. Unreadable counts as holding some.
+    static func holdsNoWalletState(_ file: URL) -> Bool {
+        let tables = ["bark_vtxo_key", "bark_vtxo", "bark_movements", "bark_round_state",
+                      "bark_exit_states", "bark_board", "bark_wallet_action_checkpoint"]
+        return readRowCounts(of: tables, in: file).map { $0 == 0 } ?? false
+    }
+
+    /// Rows across the given tables, a missing table counting as empty; nil
+    /// when the file cannot be read
+    private static func readRowCounts(of tables: [String], in file: URL) -> Int? {
+        var database: OpaquePointer?
+        defer { sqlite3_close(database) }
+        guard sqlite3_open_v2(file.path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
+
+        func count(_ source: String) -> Int? {
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(database, "SELECT count(*) FROM \(source)", -1, &statement, nil) == SQLITE_OK,
+                  sqlite3_step(statement) == SQLITE_ROW else { return nil }
+            return Int(sqlite3_column_int64(statement, 0))
+        }
+
+        var total = 0
+        for table in tables {
+            guard let exists = count("sqlite_master WHERE type = 'table' AND name = '\(table)'") else { return nil }
+            guard exists > 0 else { continue }
+            guard let rows = count(table) else { return nil }
+            total += rows
+        }
+        return total
+    }
+
+    private static func fileNumber(of file: URL) -> Int? {
+        (try? FileManager.default.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? Int
+    }
+
     /// Removes every wallet backup artifact from the iCloud container
     /// (current, legacy, and timestamped copies). Used when the wallet is
     /// deleted permanently - a leftover backup would otherwise resurface

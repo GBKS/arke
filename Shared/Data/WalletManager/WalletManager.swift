@@ -804,6 +804,19 @@ class WalletManager {
         Self.logger.info("🔧 [WalletManager] Starting initialization...")
         let generation = closeGeneration
 
+        // A background relay wake may be opening the database right now. A
+        // second open of the same directory is refused by bark, and the steps
+        // below must not judge or move files that open is using
+        while isHeadlessOpenInFlight {
+            do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+        }
+
+        // A database that never became a wallet counts as none, for the
+        // network reconcile, the restore decision and the open alike
+        if let ffiWallet = wallet as? BarkWalletFFI, !ffiWallet.isWalletOpen {
+            WalletBackupService(walletDirectory: ffiWallet.walletDir).setAsideDatabaseWithoutWallet()
+        }
+
         // Step 0-pre: Reconcile the wallet's network against the account BEFORE
         // anything opens the wallet (contract rule 22).
         await reconcileNetworkConfigBeforeWalletOpen()
@@ -837,7 +850,11 @@ class WalletManager {
         var slotRestoreParkedLocalDatabase = false
         var mayReopen = false
         if !isReadOnlyMode {
-            // Judged before the restore and the open can touch the files
+            // Judged before the restore and the open can touch the files, but
+            // on this device's own database, not a slot copy a kill left live
+            if let ffiWallet = wallet as? BarkWalletFFI, !ffiWallet.isWalletOpen {
+                putBackStrandedDatabaseIfAny(walletDirectory: ffiWallet.walletDir)
+            }
             mayReopen = Self.mayReopen(after: (wallet as? BarkWalletFFI)?.slotRestoreDecision(
                 primaryTenureStart: await ServiceContainer.shared.deviceRegistrationService.currentPrimaryTenureStart()
             ))
@@ -1920,6 +1937,8 @@ class WalletManager {
         }
 
         putBackStrandedDatabaseIfAny(walletDirectory: ffiWallet.walletDir)
+        // The one put back may itself be an empty leftover
+        WalletBackupService(walletDirectory: ffiWallet.walletDir).setAsideDatabaseWithoutWallet()
 
         let walletFileExists = WalletBackupService.hasLocalWalletFile()
         let hasBackup = ffiWallet.hasBackupAvailable()

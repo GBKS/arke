@@ -1140,9 +1140,29 @@ class DeviceRegistrationService {
     /// primary since its registration, so `registeredAt` stands in, as in
     /// the conflict winner rule (rule 15). Read by the launch restore and
     /// the export step (contract rule 29).
-    func currentPrimaryTenureStart() async -> Date? {
-        guard let row = try? await getCurrentDevice(), row.isPrimaryDevice else { return nil }
-        return row.becamePrimaryAt ?? row.registeredAt
+    ///
+    /// - Parameter fallbackContainer: as in `ownRowEvidence`, for the headless
+    ///   launch, which has no configured context.
+    func currentPrimaryTenureStart(fallbackContainer: ModelContainer? = nil) async -> Date? {
+        var row: DeviceRegistration?
+        // Holds the fallback's context while its row is read
+        var context: ModelContext?
+        do {
+            row = try await getCurrentDevice()
+        } catch DeviceRegistrationError.noModelContext {
+            guard let fallbackContainer, let deviceId = try? getOrCreateDeviceId() else { return nil }
+            let fallback = ModelContext(fallbackContainer)
+            context = fallback
+            row = try? fallback.fetch(FetchDescriptor<DeviceRegistration>(
+                predicate: #Predicate { $0.deviceId == deviceId }
+            )).first
+        } catch {
+            return nil
+        }
+        return withExtendedLifetime(context) {
+            guard let row, row.isPrimaryDevice else { return nil }
+            return row.becamePrimaryAt ?? row.registeredAt
+        }
     }
 
     func getCurrentDevice() async throws -> DeviceRegistration? {

@@ -116,6 +116,9 @@ extension WalletManager {
         // file is the linked wallet's database and goes back before this
         // import parks anything, or the park below would clear it as stale
         // (adversarial pass 2026-11-17 on the D2 fix, second round, F2)
+        // First, so that a wrong file left live by an import killed midway does
+        // not hide the parked original from the stranded check
+        backupService.setAsideDatabaseWithoutWallet()
         if DeviceLinkStore.record() != nil, backupService.hasStrandedParkedDatabase {
             Self.logger.warning("⚠️ Stranded parked database found on a linked install — putting it back before the backup-file import")
             try? backupService.rollBackUserBackupRestore()
@@ -377,10 +380,21 @@ extension WalletManager {
         // the linked wallet's database: put it back first, or the FFI would
         // create a fresh wallet over it or open the unconfirmed copy.
         let backupService = WalletBackupService(walletDirectory: wallet.walletDir)
+        // First, so that a wrong file left live by an import killed midway does
+        // not hide the parked original from the stranded check
+        backupService.setAsideDatabaseWithoutWallet()
         if DeviceLinkStore.record() != nil, backupService.hasStrandedParkedDatabase {
             Self.logger.warning("⚠️ Stranded parked database found on a linked install — putting it back before the import")
             try? backupService.rollBackUserBackupRestore()
         }
+
+        // An earlier phrase import that failed at the server may have left a
+        // file that is no wallet; opening it as one made every retry fail.
+        // Phrase-only on purpose: in `importWalletWithBackup` the live file is
+        // the one the user picked, and one that is no wallet has to fail there
+        // so the rollback returns this device's own database (rule 5). Again
+        // here, because the one just put back may be such a leftover itself
+        backupService.setAsideDatabaseWithoutWallet()
 
         // Import the wallet. Seed-only import: leftover wallet data from another
         // network is stale (nothing restored it deliberately - common on macOS,
