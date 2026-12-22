@@ -159,7 +159,7 @@ from a caller of the composed `sync()`; `BalanceView_iOS` `.task` is the likely
 one, not proven). It held the wallet lock, so the pass's onchain balance came
 5.4 s after its own sync had ended. Filed in the backlog, PROPOSED.
 
-Next lever, not planned: block times are kept in memory only, so every launch
+Next lever, filed in the backlog (Tier 4 Startup): block times are kept in memory only, so every launch
 fetches them again, one request per block.
 
 ## 5. Opening Balance (DECIDED and built 2026-12-23)
@@ -173,6 +173,11 @@ the 2026-10-14 ruling for this one caller; `ReceiveViewModel`,
 Executed: a test for both cases, the full mobile suite (995 tests). No
 adversarial pass (view-level change). Phone export 2026-12-23: Balance was open
 during the launch's Step 2c and started no second refresh. Inconclusive for the
-sync count, because the export was made about 5 s into the onchain sync. Owed:
-the same, exported after the Savings wave has stopped; expect one "stabilized"
-line for that launch.
+sync count, because the export was made about 5 s into the onchain sync. Second
+export the same day, passed: Balance open from before the refresh to its end,
+one `refresh()`, one "stabilized after 1 sync round(s)", and the onchain balance
+2 ms after the sync.
+
+That launch sync took 12.0 s; the two pulls on 2026-12-22 took 5.4 and 5.6 s
+with the same wallet. A likely reason is bark's own sync at the wallet open,
+which holds the same lock (C5). Not measured: the export has no line for it.

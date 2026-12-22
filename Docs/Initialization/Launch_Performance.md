@@ -1,8 +1,8 @@
 # Launch Performance
 
-**Status:** OPEN (Tier 4 Startup; the one-onchain-sync-per-refresh
-restructuring is a DECIDED 2026-10-12 Train 2 candidate that needs its own
-design pass). Companion to `Launch_Sequence_Contract.md` (the invariants) and
+**Status:** OPEN (Tier 4 Startup). The one-onchain-sync-per-refresh
+restructuring from section 1 was built 2026-12-22
+(`../Features/Onchain_Refresh_Time.md`); section 1 is kept as history. Companion to `Launch_Sequence_Contract.md` (the invariants) and
 `../Features/Launch_Ark_First_Refresh.md` (the Step 2 reorder that was split
 out of section 1 on 2026-10-14).
 

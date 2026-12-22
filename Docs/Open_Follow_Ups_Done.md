@@ -10,6 +10,13 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-23
+
+- [x] **Opening Balance ran an onchain sync of its own** (DECIDED and built
+  2026-12-23): it now does nothing while a refresh runs, otherwise runs a normal
+  one. **Closed 2026-12-23**: phone export of a launch with Balance open shows a
+  single onchain sync. `Features/Onchain_Refresh_Time.md` §5.
+
 ## Moved from the open list 2026-12-22
 
 - [x] **One onchain sync per refresh** (DECIDED and built 2026-12-22,

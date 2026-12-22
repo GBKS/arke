@@ -506,10 +506,6 @@ check). The security-check matrix is still its own Tier 0 item.
   pull-to-refresh, before the onchain sync. Still owed: one unattached cold
   launch with a mailbox payment waiting (needs the export fix or Console.app).
   Plan, review record and the entry's trace: `Features/Launch_Ark_First_Refresh.md`.
-- [ ] **Opening Balance ran an onchain sync of its own** (DECIDED and built
-  2026-12-23): it now does nothing while a refresh runs, otherwise runs a normal
-  one. First export 2026-12-23: no second refresh, but it ended mid-sync. Left:
-  one made after the Savings wave stops, expecting a single "stabilized" line. `Features/Onchain_Refresh_Time.md` §5.
 - [ ] **Open-time server connection fails on a cold start** (same export,
   1.4 s after the anchor): bark-ffi's `open` probes `ark_info()` once and
   logs `[OPEN] Server connection FAILED - Lightning and Ark operations will
@@ -1380,6 +1376,12 @@ v0.30.1 / bark 0.9.3 from the 2026-12-18 bump). Migration guides in `Migrations/
   gap is a debugger artefact. One onchain sync per
   refresh moved to Tier 1 Connectivity on 2026-12-22. What stays here: the
   "Ark-fresh ends the wave" revisit (DECIDED 2026-10-14: wait). `Initialization/Launch_Performance.md`.
+- [ ] **What is left of the onchain wait** (2026-12-23, ideas, none decided):
+  (a) the launch's onchain sync took 12.0 s against 5.5 s on a pull, likely
+  waiting for bark's own sync at the wallet open; measure before changing
+  anything. (b) Block times are cached in memory only, so every launch fetches
+  one per block again. (c) Ask Second for more than 4 parallel requests, or
+  fewer checks of old used addresses. `Features/Onchain_Refresh_Time.md` §1, §4, §5.
 - [ ] **Startup wallet detection review follow-ups**: 8 items in
   `Initialization/Startup_Wallet_Detection_Plan.md`; optional Phase 5
   refactor. **Next pure-logic extraction**: wallet-detection decisions
