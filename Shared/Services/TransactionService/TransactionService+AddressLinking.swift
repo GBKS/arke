@@ -17,7 +17,11 @@ extension TransactionService {
     
     // MARK: Public Methods
     
-    /// Link a transaction to its address for internal transfer detection
+    /// Link a transaction to its address for internal transfer detection.
+    ///
+    /// Leaves the category alone. It used to write "internal_transfer" there,
+    /// which is no `MovementCategory`, so until the next upsert restored it a
+    /// new refresh showed on Activity as a plain move with no fee.
     /// - Parameter transaction: The transaction to link
     func linkTransactionToAddress(_ transaction: PersistentTransaction) async {
         guard let addressService = addressService else {
@@ -30,13 +34,10 @@ extension TransactionService {
             // However, we still need to check for category-based internal transfers below
             
             // Handle all transfer/internal operations by category (for transactions without addresses)
-            if transaction.subsystemCategory != "internal_transfer" {
-                let category = MovementCategory(rawValue: transaction.subsystemCategory ?? "") ?? .unknown
-                if category == .refresh || category == .boarding || category == .exit || category == .offboarding {
-                    transaction.subsystemCategory = "internal_transfer"
-                    await autoTagInternalTransfer(transaction)
-                    Self.logger.info("Auto-tagged internal operation: \(transaction.txid) (category: \(category.displayName))")
-                }
+            let category = transaction.category ?? .unknown
+            if category == .refresh || category == .boarding || category == .exit || category == .offboarding {
+                await autoTagInternalTransfer(transaction)
+                Self.logger.info("Auto-tagged internal operation: \(transaction.txid) (category: \(category.displayName))")
             }
             
             return
@@ -64,16 +65,8 @@ extension TransactionService {
         if transaction.type == "sent" {
             let isOwn = await addressService.isOwnAddress(address)
             if isOwn {
-                // This is an internal transfer!
-                // For onchain sends to own address, keep the onchainSend category
-                // but mark it by linking the receivingAddress
-                let category = MovementCategory(rawValue: transaction.subsystemCategory ?? "") ?? .unknown
-                
-                if category != .onchainSend {
-                    // Regular sends to own address - mark as internal_transfer
-                    transaction.subsystemCategory = "internal_transfer"
-                }
-                // For onchainSend, don't change category - the receivingAddress link will indicate it's internal
+                // This is an internal transfer! The receivingAddress link marks it
+                let category = transaction.category ?? .unknown
                 
                 // Link to receiving address
                 if let persistentAddr = await addressService.getAddressByString(address) {
@@ -91,19 +84,15 @@ extension TransactionService {
         }
         
         // Handle all transfer/internal operations by category (for transactions with addresses)
-        if transaction.subsystemCategory != "internal_transfer" {
-            let category = MovementCategory(rawValue: transaction.subsystemCategory ?? "") ?? .unknown
-            if category == .refresh || category == .boarding || category == .exit || category == .offboarding {
-                transaction.subsystemCategory = "internal_transfer"
-                
-                // Link to address if available
-                if let persistentAddr = await addressService.getAddressByString(address) {
-                    transaction.receivingAddress = persistentAddr
-                }
-                
-                await autoTagInternalTransfer(transaction)
-                Self.logger.info("Auto-tagged internal operation: \(transaction.txid) (category: \(category.displayName))")
+        let category = transaction.category ?? .unknown
+        if category == .refresh || category == .boarding || category == .exit || category == .offboarding {
+            // Link to address if available
+            if let persistentAddr = await addressService.getAddressByString(address) {
+                transaction.receivingAddress = persistentAddr
             }
+
+            await autoTagInternalTransfer(transaction)
+            Self.logger.info("Auto-tagged internal operation: \(transaction.txid) (category: \(category.displayName))")
         }
     }
 }

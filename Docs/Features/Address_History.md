@@ -122,8 +122,8 @@ Plan said there would be a separate `AddressPolicyEngine` struct; shipped as inl
 Called from `TransactionService+Upsert.swift` for every *newly inserted* transaction only; existing rows are not re-linked. It is a no-op until `addressService` is wired. Given `transaction.address`:
 
 - `type == "received"`: `markAddressAsUsed(address:transaction:)`, then set `receivingAddress`. `PersistentTransaction.address` is populated from `destination?.address` of the movement's first destination, and the model documents it as "recipient address for sends, nil for receives" — so this branch depends on bark supplying a destination for receives.
-- `type == "sent"` and `isOwnAddress(address)`: set `receivingAddress`; if the category is not `.onchainSend`, also set `subsystemCategory = "internal_transfer"`; then `autoTagInternalTransfer` (assigns the "Balance" system tag, `TransactionService+AutoTagging.swift`). Onchain sends keep their category and are recognised via the link alone.
-- Any category in `.refresh`, `.boarding`, `.exit`, `.offboarding` (with or without an address): set `subsystemCategory = "internal_transfer"`, link the address if it is in history, auto-tag.
+- `type == "sent"` and `isOwnAddress(address)`: set `receivingAddress`, then `autoTagInternalTransfer` (assigns the "Balance" system tag, `TransactionService+AutoTagging.swift`). The link alone marks the row as internal; the category stays (since 2026-12-23, see below).
+- Any category in `.refresh`, `.boarding`, `.exit`, `.offboarding` (with or without an address): link the address if it is in history, auto-tag. Until 2026-12-23 both cases overwrote `subsystemCategory` with `"internal_transfer"`, which is no `MovementCategory`; the next upsert put the real one back, and in between a new refresh showed on Activity as a move with no fee.
 
 ### Internal-transfer detection (`PersistentTransaction`)
 
