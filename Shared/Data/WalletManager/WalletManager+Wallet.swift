@@ -915,6 +915,7 @@ extension WalletManager {
         error = nil
         isRefreshing = false
         hasLoadedOnce = false
+        processStateService?.clearConnectionVerdict()
         freshWalletOrigin = nil
         hasEverSyncedSuccessfully = false
         // The relay verdict belongs to the deleted wallet's server; the next
@@ -983,6 +984,7 @@ extension WalletManager {
         error = nil
         isRefreshing = false
         hasLoadedOnce = false
+        processStateService?.clearConnectionVerdict()
         freshWalletOrigin = nil
 
         // DON'T reset balance service state - secondary device needs to display balances

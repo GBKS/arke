@@ -111,6 +111,12 @@ final class ProcessStateService {
         }
     }
 
+    /// Drop a closed or deleted wallet's connection verdict, so the next
+    /// wallet in this process starts undecided
+    func clearConnectionVerdict() {
+        connectionStatus.clearVerdict()
+    }
+
     /// Update read-only mode status
     func updateReadOnlyMode(isReadOnly: Bool, reason: ReadOnlyReason? = nil) {
         connectionStatus.isReadOnlyMode = isReadOnly

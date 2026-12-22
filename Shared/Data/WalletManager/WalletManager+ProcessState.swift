@@ -64,7 +64,7 @@ extension WalletManager {
     /// that as offline would wrongly rule out Lightning destinations at startup.
     var isArkServerReachable: Bool {
         guard let status = processStateService?.connectionStatus else { return true }
-        guard status.lastSuccessfulSync != nil || status.lastError != nil else { return true }
+        guard status.hasConnectionVerdict else { return true }
         return status.isConnected
     }
     

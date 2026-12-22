@@ -172,6 +172,21 @@ public struct ConnectionStatus: Sendable {
     public var shouldShowIndicator: Bool {
         return isReadOnlyMode || !isConnected || quality == .poor || quality == .disconnected
     }
+
+    /// Whether a connection attempt has succeeded or failed yet. The default
+    /// status reads as disconnected only because nothing has been tried.
+    public var hasConnectionVerdict: Bool {
+        lastSuccessfulSync != nil || lastError != nil
+    }
+
+    /// Whether Activity shows the connection icon. Without a verdict it stays
+    /// hidden until the launch wait has run out, so a slow but healthy launch
+    /// never flashes "no connection".
+    public func showsLaunchIndicator(waitExpired: Bool) -> Bool {
+        if isReadOnlyMode { return true }
+        guard hasConnectionVerdict || waitExpired else { return false }
+        return shouldShowIndicator
+    }
     
     public var canPerformCollaborativeOperations: Bool {
         return isConnected && quality.canPerformCollaborativeOperations
@@ -193,6 +208,12 @@ public struct ConnectionStatus: Sendable {
         self.lastError = error
     }
     
+    /// Forget the last verdict when the wallet it belonged to goes away. The
+    /// read-only fields describe this device's role and stay.
+    public mutating func clearVerdict() {
+        self = ConnectionStatus(isReadOnlyMode: isReadOnlyMode, readOnlyReason: readOnlyReason)
+    }
+
     public mutating func incrementReconnectionAttempt() {
         self.reconnectionAttempts += 1
     }

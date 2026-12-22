@@ -66,13 +66,15 @@ struct ActivityView_iOS: View {
         return String(localized: "accessibility_balance_updating", defaultValue: "\(amount), updating")
     }
     
-    // Grace period to avoid showing connection status during initial app startup
-    @State private var hasPassedStartupGracePeriod = false
+    // Set when launch has gone too long without a connection verdict
+    @State private var hasConnectionWaitExpired = false
+    // When that wait ends; kept so leaving Activity and coming back does not restart it
+    @State private var connectionWaitDeadline: ContinuousClock.Instant?
     
     // Constants for layout
     private let balanceCardHeight: CGFloat = 120 // Approximate height, adjust as needed
     private let scrollThreshold: CGFloat = 60 // When to show condensed balance
-    private let connectionStatusGracePeriod: TimeInterval = 4.0 // Seconds to wait before showing connection status
+    private let connectionVerdictTimeout: TimeInterval = 15.0 // Seconds without a verdict before the icon shows anyway
     
     init(selectedTransaction: Binding<TransactionModel?>, filterTag: PersistentTag? = nil, filterContact: PersistentContact? = nil, onClearFilter: (() -> Void)? = nil, onNavigate: ((ActivityDestination) -> Void)? = nil, onNavigateToReceive: (() -> Void)? = nil) {
         self._selectedTransaction = selectedTransaction
@@ -105,17 +107,7 @@ struct ActivityView_iOS: View {
     }
     
     private var shouldShowConnectionStatus: Bool {
-        // Show read-only mode indicator immediately
-        if manager.connectionStatus.isReadOnlyMode {
-            return true
-        }
-        
-        // Hybrid approach: Show status after wallet loads OR grace period expires
-        // This ensures quick response when data loads, with a safety timeout for slow connections
-        let shouldConsiderShowingStatus = manager.hasLoadedOnce || hasPassedStartupGracePeriod
-        guard shouldConsiderShowingStatus else { return false }
-        
-        return !hasArkConnection || !hasGoodConnection
+        manager.connectionStatus.showsLaunchIndicator(waitExpired: hasConnectionWaitExpired)
     }
     
     private var connectionStatusIcon: String {
@@ -368,11 +360,17 @@ struct ActivityView_iOS: View {
             .environment(manager)
         }
         .task {
-            // Grace period fallback for connection status indicator
-            // The indicator shows after wallet loads (hasLoadedOnce) OR this timeout expires
-            // This provides immediate feedback on fast connections while handling slow/failed connections
-            try? await Task.sleep(for: .seconds(connectionStatusGracePeriod))
-            hasPassedStartupGracePeriod = true
+            // Fallback for a launch that never gets a connection verdict (hung
+            // handshake, database that does not open). A cancelled sleep must
+            // not count as an expired wait.
+            let deadline = connectionWaitDeadline ?? .now + .seconds(connectionVerdictTimeout)
+            connectionWaitDeadline = deadline
+            do {
+                try await Task.sleep(until: deadline, clock: .continuous)
+            } catch {
+                return
+            }
+            hasConnectionWaitExpired = true
         }
     }
     
