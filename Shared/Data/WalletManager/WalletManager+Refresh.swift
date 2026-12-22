@@ -116,6 +116,15 @@ extension WalletManager {
         await unifiedTransactionService?.mergeTransactions()
     }
 
+    /// For a screen that opens and wants current balances. Nothing while the
+    /// wallet is loading: that pass publishes to the screen anyway, and a second
+    /// onchain sync beside it holds the wallet lock and delays its balance
+    /// (phone export 2026-12-22, `Features/Onchain_Refresh_Time.md` §5)
+    func refreshUnlessLoading() async {
+        guard !isReadOnlyMode, isInitialized, !isLoadingWalletData else { return }
+        await refresh()
+    }
+
     /// For a pull: moves pending rounds along first, so the refresh shows the
     /// result, but never lets them hold it up. Not while disconnected: the
     /// pull is then about the connection

@@ -171,6 +171,19 @@ struct ServerWaitTests {
         #expect(manager.runningServerCalls == 0)
     }
 
+    @Test("Opening Balance refreshes, but never beside a running pass", arguments: [true, false])
+    func refreshUnlessLoading(isLoading: Bool) async {
+        let manager = WalletManager(useMock: true)
+        let wallet = CountingWallet()
+        manager.wallet = wallet
+        manager.onchainTransactionService = OnchainTransactionService(wallet: wallet, taskManager: TaskDeduplicationManager())
+        manager.isInitialized = true
+        manager.isRefreshing = isLoading
+
+        await manager.refreshUnlessLoading()
+        #expect(wallet.onchainSyncs == (isLoading ? 0 : 1))
+    }
+
     @Test("A dial that gives up after a newer handshake succeeded changes nothing")
     func outdatedDialFailure() async {
         let manager = WalletManager(useMock: true)

@@ -208,15 +208,7 @@ struct BalanceView_iOS: View {
         //.toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
-            // Only sync and fetch balance in primary mode (requires ASP connection)
-            if !manager.isReadOnlyMode {
-                do {
-                    try await manager.sync()
-                    _ = try await manager.getArkBalance()
-                } catch {
-                    print("Failed to sync or get balance: \(error)")
-                }
-            }
+            await manager.refreshUnlessLoading()
         }
     }
 }
