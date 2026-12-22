@@ -307,7 +307,7 @@ class WalletDataCleanupService {
     /// a silent downgrade, because the user confirmed a different action than
     /// the one that would run.
     /// - Parameter isLoadingWalletData: whether a refresh or the launch load
-    ///   is running right now (`WalletManager.isLoadingWalletData`). The
+    ///   is running right now (`WalletManager.isWalletBusy`). The
     ///   delete screen waits on the same signal before it offers the button;
     ///   this re-check covers a refresh that started between the button and
     ///   the slide. A refresh that passes the row deletion re-inserts every

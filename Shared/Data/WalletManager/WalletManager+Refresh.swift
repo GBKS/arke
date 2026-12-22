@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import ArkeUI
 import Bark
 import OSLog
 
@@ -17,6 +18,8 @@ extension WalletManager {
     
     /// Refresh connection to the Ark server (bark `reconnect_server`: a new
     /// connection plus the server check; the old one stays on failure).
+    /// Waits `handshakeWaitLimit` at most. An attempt that lands after that
+    /// still replaces bark's connection, so it is published as connected.
     /// - Returns: whether the server round-trip succeeded. Callers must use
     ///   this rather than `error == nil`: a failure sets `error`, but success
     ///   leaves a stale error from an earlier step in place.
@@ -27,21 +30,82 @@ extension WalletManager {
             return false
         }
 
-        do {
-            try await wallet.reconnectServer()
+        let generation = closeGeneration
+        let result = await waitForServer(upTo: Self.handshakeWaitLimit) { () -> Result<Void, any Swift.Error> in
+            do {
+                try await wallet.reconnectServer()
+                return .success(())
+            } catch {
+                return .failure(error)
+            }
+        } onLate: { result in
+            guard case .success = result, !self.walletClosed(since: generation) else { return }
+            // No refresh from here: on a slow network that would dial, give
+            // up and land late again, in a loop
+            Self.logger.notice("🔁 [Reconnect] A handshake landed after the app stopped waiting for it")
+            self.lateHandshakes += 1
+            self.processStateService?.updateConnectionStatus(connected: true)
+        }
+
+        switch result {
+        case .success:
             return true
-        } catch {
+        case .failure(let error):
             Self.logger.error("Failed to refresh server: \(error)")
             self.error = "Failed to refresh server connection: \(error.localizedDescription)"
+            return false
+        case nil:
+            Self.logger.error("⏱️ [Refresh] No answer from the server within the limit")
+            self.error = String(localized: "connection_error_server_no_answer", defaultValue: "The server didn’t answer in time.")
             return false
         }
     }
 
+    /// Step 2a's Ark sync, with a limit on the wait. One that ends later
+    /// publishes what it brought in by itself. It holds its own background
+    /// assertion, because it writes bark's database after the pass has ended.
+    /// - Returns: whether the sync finished in time
+    func syncArkForRefresh(handshakeSucceeded: Bool) async -> Bool {
+        let generation = closeGeneration
+        let finished = await waitForServer(upTo: Self.arkSyncWaitLimit(
+            handshakeSucceeded: handshakeSucceeded,
+            hasSyncedBefore: hasEverSyncedSuccessfully
+        )) { () -> Bool in
+            do {
+                try await withBackgroundActivityAssertion("ark-sync") {
+                    try await self.syncArk()
+                }
+                // Not a server signal: bark's sync swallows its own errors
+                Self.logger.info("✅ [Refresh] Ark wallet state synced successfully")
+            } catch {
+                Self.logger.warning("⚠️ [Refresh] Ark sync failed: \(error)")
+            }
+            return true
+        } onLate: { _ in
+            guard !self.walletClosed(since: generation) else { return }
+            Self.logger.notice("🔄 [Refresh] An Ark sync ended after the app stopped waiting for it, publishing")
+            await self.refreshAfterVTXOChange()
+        }
+        if finished == nil {
+            Self.logger.warning("⏱️ [Refresh] Ark sync still running at the limit, continuing with the local reads")
+        }
+        return finished ?? false
+    }
+
+    /// For a pull: moves pending rounds along first, so the refresh shows the
+    /// result, but never lets them hold it up. Not while disconnected: the
+    /// pull is then about the connection
+    func progressPendingRoundsBeforeRefresh() async {
+        guard !isReadOnlyMode, isInitialized, connectionStatus.isConnected else { return }
+        _ = await waitForServer(upTo: Self.roundProgressWaitLimit) {
+            try? await self.progressPendingRounds()
+        } onLate: { _ in }
+    }
+
     /// Waits between handshake attempts on the first refresh after an open
     static let openHandshakeRetryDelays: [Duration] = [.seconds(1), .seconds(2), .seconds(2), .seconds(2)]
-    /// No attempt starts later than this after the first one. Bounds a dial
-    /// that hangs (bark sets no connect timeout), not only ones that fail
-    /// fast; well under the 20 s poll these retries replace.
+    /// No attempt starts later than this after the first one, so one that
+    /// hangs up to `handshakeWaitLimit` is not repeated.
     static let openHandshakeRetryBudget: Duration = .seconds(8)
 
     /// `refreshServer()` with bounded retries, for a wallet open whose first

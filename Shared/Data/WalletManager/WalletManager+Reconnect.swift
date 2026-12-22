@@ -61,10 +61,16 @@ extension WalletManager {
     }
 
     /// The user asked for fresh data. Opens the wallet first when the launch
-    /// could not; the launch path ends in its own refresh.
+    /// could not; the launch path ends in its own refresh. Returns when the
+    /// refresh is done, or as soon as its handshake has failed: the rest of the
+    /// pass runs on, but it cannot bring the connection back.
     func refreshOrReopen() async {
         guard walletOpenFailed, !isReadOnlyMode, !isDeletionInProgress else {
-            await refresh()
+            if refreshContinuesOffline {
+                await reconnectBesideOfflinePass()
+            } else {
+                await refreshUntilDoneOrOffline()
+            }
             return
         }
         Self.logger.notice("🔁 [Reconnect] Wallet did not open earlier — trying again")
@@ -76,6 +82,40 @@ extension WalletManager {
             }
             guard walletOpenFailed, !isReadOnlyMode, !isDeletionInProgress else { return }
             await initialize()
+        }
+    }
+
+    private func refreshUntilDoneOrOffline() async {
+        var isDone = false
+        Task {
+            await refresh()
+            isDone = true
+        }
+        while !isDone, !refreshContinuesOffline {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+    }
+
+    /// A pass without a server is still running, and a refresh would only join
+    /// it. Dials on its own, so a server that is back is noticed at once, and
+    /// loads the data when that pass has ended.
+    private func reconnectBesideOfflinePass() async {
+        guard !isReadOnlyMode, !isDeletionInProgress else { return }
+        let generation = closeGeneration
+        guard await refreshServer(), !walletClosed(since: generation) else { return }
+        Self.logger.notice("🔁 [Reconnect] Connected beside a pass that runs without a server")
+        lateHandshakes += 1
+        processStateService?.updateConnectionStatus(connected: true)
+
+        guard !isFollowUpRefreshQueued else { return }
+        isFollowUpRefreshQueued = true
+        Task {
+            defer { isFollowUpRefreshQueued = false }
+            while isLoadingWalletData {
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            }
+            guard !walletClosed(since: generation) else { return }
+            await refresh()
         }
     }
 
@@ -96,7 +136,8 @@ extension WalletManager {
 
         var handledRequests: Int
         repeat {
-            while isLoadingWalletData {
+            // Not for a pass that runs on without a server; see `refreshOrReopen`
+            while isLoadingWalletData, !refreshContinuesOffline {
                 do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
             }
             handledRequests = reconnectRequests

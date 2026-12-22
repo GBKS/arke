@@ -10104,6 +10104,17 @@
         }
       }
     },
+    "connection_error_server_no_answer" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The server didn’t answer in time."
+          }
+        }
+      }
+    },
     "connection_error_wallet_not_open" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -31065,6 +31076,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "正在完成目前的更新…"
+          }
+        }
+      }
+    },
+    "status_delete_waiting_for_server" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Waiting for the server. If this takes long, restart the app and try again."
           }
         }
       }

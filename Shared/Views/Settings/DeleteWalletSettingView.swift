@@ -190,7 +190,7 @@ struct DeleteWalletSettingView: View {
                                 .foregroundColor(.secondary)
                         }
                         .padding(.top, 8)
-                    } else if walletManager.isLoadingWalletData {
+                    } else if walletManager.isWalletBusy {
                         // Deletion waits for the refresh to finish *before* it
                         // starts (DECIDED 2026-10-15): a refresh that passes
                         // the row deletion re-inserts every row, and the
@@ -201,7 +201,12 @@ struct DeleteWalletSettingView: View {
                         HStack {
                             ProgressView()
                                 .controlSize(.small)
-                            Text(String(localized: "status_delete_waiting_for_refresh", defaultValue: "Finishing the current refresh…"))
+                            // Nothing is refreshing when only a call the app
+                            // stopped waiting for is left, and that one may
+                            // never end (Offline_Experience.md §2.3)
+                            Text(walletManager.isLoadingWalletData
+                                 ? String(localized: "status_delete_waiting_for_refresh", defaultValue: "Finishing the current refresh…")
+                                 : String(localized: "status_delete_waiting_for_server", defaultValue: "Waiting for the server. If this takes long, restart the app and try again."))
                                 .font(.callout)
                                 .foregroundColor(.secondary)
                         }
@@ -598,7 +603,7 @@ struct DeleteWalletSettingView: View {
             summary = try await cleanupService.deleteWalletData(
                 strategy: strategy,
                 overrideConfirmed: overrideConfirmed,
-                isLoadingWalletData: { walletManager.isLoadingWalletData }
+                isLoadingWalletData: { walletManager.isWalletBusy }
             )
         } catch let WalletCleanupError.fullWipeScopeInvalidated(fresh) {
             // A device the screen's assessment didn't know about. Nothing was

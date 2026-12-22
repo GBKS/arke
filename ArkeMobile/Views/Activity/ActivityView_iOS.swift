@@ -240,7 +240,7 @@ struct ActivityView_iOS: View {
             // Only allow refresh in primary mode (requires wallet/ASP connection)
             if !manager.isReadOnlyMode {
                 // Progress any pending rounds (handled by RoundProgressionService)
-                try? await manager.progressPendingRounds()
+                await manager.progressPendingRoundsBeforeRefresh()
                 
                 // Refresh wallet data
                 await manager.refreshOrReopen()

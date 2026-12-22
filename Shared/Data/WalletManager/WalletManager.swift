@@ -134,6 +134,19 @@ class WalletManager {
         isRefreshing || isInitializing
     }
 
+    /// Server calls started through `waitForServer` that bark is still
+    /// running, whether or not the app still waits for them
+    var runningServerCalls = 0
+    /// Handshakes that landed after the app stopped waiting for them. A pass
+    /// compares it with its own start, so its "disconnected" never overwrites
+    /// the newer news
+    @ObservationIgnored var lateHandshakes = 0
+    /// The running pass failed its handshake and is on its local and chain
+    /// steps. With a dead network those wait out Esplora's timeouts for
+    /// minutes, so nobody has to wait for them (`refreshOrReopen`)
+    @ObservationIgnored var refreshContinuesOffline = false
+    @ObservationIgnored var isFollowUpRefreshQueued = false
+
     /// Whether this install has ever completed a refresh that reached the server.
     /// Persisted so app relaunches can trust an empty local cache: if we synced
     /// before and stored no transactions, the wallet is genuinely empty and the
@@ -1256,6 +1269,7 @@ class WalletManager {
 
         let generation = closeGeneration
         defer {
+            refreshContinuesOffline = false
             // A pass whose wallet was closed under it loaded nothing for the
             // next wallet; the close has already cleared the flag
             if closeGeneration == generation { hasLoadedOnce = true }
@@ -1276,6 +1290,7 @@ class WalletManager {
         // that path.
         var handshakeSucceeded = false
         var handshakeError: String?
+        let lateHandshakesAtStart = lateHandshakes
 
         // The step markers below log at notice level, not info: on device,
         // info-level entries live in memory buffers whose oldest entries are
@@ -1316,7 +1331,10 @@ class WalletManager {
             // `refreshServer` put the handshake failure into `error`; keep it
             // here because the service-error pass below resets `error`
             handshakeError = error
-            processStateService?.updateConnectionStatus(connected: false, error: handshakeError)
+            if lateHandshakes == lateHandshakesAtStart {
+                processStateService?.updateConnectionStatus(connected: false, error: handshakeError)
+            }
+            refreshContinuesOffline = true
             Self.logger.warning("⚠️ [Refresh] Server handshake failed \(LaunchTiming.secondsSinceAnchor, privacy: .public)s after launch anchor, continuing with the local reads; status shows disconnected until the next refresh")
         }
         
@@ -1327,14 +1345,9 @@ class WalletManager {
         // seconds before the onchain BDK sync would have let Step 3 read them
         // (Features/Launch_Ark_First_Refresh.md).
         Self.logger.notice("🔄 [Refresh] Step 2a: Syncing Ark wallet state with server...")
-        do {
-            try await syncArk()
-            // Not a server signal: bark's sync swallows its own errors
-            Self.logger.info("✅ [Refresh] Ark wallet state synced successfully")
-        } catch {
-            Self.logger.warning("⚠️ [Refresh] Ark sync failed: \(error)")
-            // Continue: the reads below show the last-known local state
-        }
+        // Failed or cut short, the pass continues: the reads below show the
+        // last-known local state
+        let arkSyncFinished = await syncArkForRefresh(handshakeSucceeded: handshakeSucceeded)
 
         // Step 2b: early Ark publish. Both are local reads of bark's database.
         // The movements upsert saves into SwiftData, which is what the iOS
@@ -1455,7 +1468,9 @@ class WalletManager {
         
         // Step 4: After successful refresh, update process state service and exit cache
         Self.logger.notice("🔄 [Refresh] Step 4: Updating process states and exit cache (handshake \(handshakeSucceeded ? "ok" : "failed", privacy: .public))...")
-        await refreshProcessStates(isConnected: handshakeSucceeded, connectionError: handshakeError)
+        await refreshProcessStates(connectionError: handshakeError) {
+            handshakeSucceeded || self.lateHandshakes != lateHandshakesAtStart
+        }
         await refreshExitCache()
         
         if error == nil && handshakeSucceeded {
@@ -1466,7 +1481,8 @@ class WalletManager {
             Self.logger.warning("⚠️ Wallet refresh completed with errors on \(self.currentNetworkName)")
         }
 
-        if handshakeSucceeded && !hasEverSyncedSuccessfully {
+        // Not after a sync that was cut short: an empty cache proves nothing then
+        if handshakeSucceeded && arkSyncFinished && !hasEverSyncedSuccessfully {
             hasEverSyncedSuccessfully = true
             UserDefaults.standard.set(true, forKey: UserDefaults.initialSyncCompletedKey)
             Self.logger.info("📌 First successful sync recorded - future launches will trust an empty transaction cache")
@@ -1480,10 +1496,11 @@ class WalletManager {
     
     /// Refresh process states after wallet data is loaded
     /// - Parameters:
-    ///   - isConnected: Step 1's handshake verdict
     ///   - connectionError: the handshake's message when it failed; shown as
     ///     the red row of the Connection Info sheet
-    private func refreshProcessStates(isConnected: Bool, connectionError: String?) async {
+    ///   - isConnected: the handshake verdict, asked after the VTXO read
+    ///     because a late handshake can land during it
+    private func refreshProcessStates(connectionError: String?, isConnected: () -> Bool) async {
         guard let processStateService = processStateService else { return }
         
         // Get VTXOs from wallet operations
@@ -1496,13 +1513,14 @@ class WalletManager {
         }
         
         let blockHeight = balanceService?.estimatedBlockHeight ?? 0
+        let isConnected = isConnected()
         
         // Update all process states
         processStateService.refreshAll(
             vtxos: vtxos,
             blockHeight: blockHeight,
             isConnected: isConnected,
-            connectionError: connectionError
+            connectionError: isConnected ? nil : connectionError
         )
     }
     
