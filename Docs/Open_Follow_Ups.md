@@ -467,32 +467,23 @@ check). The security-check matrix is still its own Tier 0 item.
 
 ### Connectivity and offline
 
-- [ ] **Nothing reconnects when the network comes back while the app is
-  open** (Christoph, phone, 2026-12-17; DECIDED 2026-12-18 to file for
-  after the build 29 cut): the app has no connectivity observer. The two
-  `NWPathMonitor` uses are a one-shot diagnostic in `BarkWalletFFI+Network`
-  and the proximity exchange; only launch Step 1, the foreground return
-  (`wakeDaemonAfterForeground`) and pull-to-refresh reconnect, and bark's
-  daemon resubscribes on its own only after its keepalive gives up (over
-  a minute; mailbox backoff capped at 30 s, `daemon/mod.rs` at
-  `bark-0.9.2`). Proposed shape: a monitor owned by `WalletManager`; on
-  unsatisfied → satisfied, debounced, run the foreground-return path under
-  its gates, and feed the path status into `ConnectionStatus` as the
-  "offline" reason the offline feature below needs. One adversarial pass,
-  one airplane-mode cycle on the phone. Since
-  2026-12-21 a failed handshake stays "disconnected" across a foreground
-  return and rules Lightning rows out until a pull or push (review F1, F2).
-- [ ] **The activity screen shows "no Ark connection" for the whole launch
-  refresh although the server answered in 1 s** (2026-10-12; DECIDED
-  2026-10-12 Train 1; built the same day: Step 1 success now calls
-  `updateConnectionStatus(connected: true)`, `refreshServer()` returns its
-  outcome; adversarial pass found the early write sound, no unit test
-  possible without a mid-refresh harness). Device check FAILED 2026-12-22
-  (Christoph, phone, Wi-Fi, two force-closed launches): the icon still
-  flashed for a split second. Rebuilt and REVIEWED 2026-12-22: the icon waits
-  for a handshake result, or 15 s. Device check owed again, same two launches.
-  Known cost: an offline launch shows the icon at 15 s instead of 4 (F1, the
-  20 s server poll at wallet open). Build and review record: `Features/Offline_Experience.md`.
+- [ ] **Reconnect leftovers** (2026-12-22 review, none a regression): a
+  connection attempt that hangs still blocks every refresh that joins it,
+  since bark sets no connect timeout; a mailbox push on a wallet that failed to
+  open does not reopen it; a takeover whose open fails and is retried later
+  skips `reconcileAfterTakeover()`; the sheet blames the internet for every
+  failed open. Tier 1 for the first, which leaves no way out but a restart.
+- [ ] **Relay renewal skipped while a background-opened wallet stays open**
+  (2026-12-22 review, code trace, pre-existing): after a headless open
+  succeeds, later wakes in the same process see `isWalletOpen`, read it as a
+  launch in flight and answer `.failed` instead of minting on the open
+  handle. Heals on the next launch or process start.
+- [ ] **A device demoted while its launch is still running can stay on the
+  loading screen** (found by the 2026-12-22 adversarial pass, code trace, not
+  reproduced; pre-existing): the demotion observer closes the wallet and calls
+  `initialize(forceReadOnly: true)`, which joins the running `initialize()`
+  under the same dedup key and loses its argument, so `isInitialized` stays
+  false. Tier 1 because the app looks stuck; a relaunch should clear it.
 - [ ] **Ark data waits for the onchain sync on every refresh** (DECIDED
   2026-10-14, Tier 1, Train 1; BUILT and REVIEWED the same day: `syncArk()`
   / `syncOnchain()`, Steps 2a/2b/2c, balance published per side). First
@@ -519,6 +510,8 @@ check). The security-check matrix is still its own Tier 0 item.
   offline), classify the reason, build. In scope since the 2026-10-10
   operator-dependence ruling: unilateral exit must stay reachable with
   Second's chain source down (fallback Esplora per network, a trust call).
+  The wallet cannot open at all then (`OnchainWallet.default` and
+  `Wallet::open` both run `ChainSource::check_network`), so the fallback has to apply before the open.
   Item list, what exists today, related dead code: `Features/Offline_Experience.md`.
 - [ ] **Invoice request timeout**: unknown how long `getLightningInvoice`
   takes to fail with no connectivity (bark's timeout, unmeasured). If minutes,

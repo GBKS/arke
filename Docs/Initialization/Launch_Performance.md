@@ -114,3 +114,67 @@ One reading from the secondary (iPhone 11 Pro, device B) the same day:
 (`reason: backgroundTask, appState: background`), recorded in
 `Features/Launch_Init_Deferral.md` §13; its 27.88 s `Wallet ready` is the
 read-only path after a background launch and is not a baseline.
+
+## 4. No server wait at wallet open (DECIDED and BUILT 2026-12-22)
+
+`tryOpenExistingWallet` ended with `waitForServerConnection`, a 1 s poll of
+`arkInfo()` for up to 20 s whose result only fed a log line. bark's dial had
+never landed by the first look, so every launch slept a full second, and an
+offline launch waited 20 s before Step 1 could report a failure. Removed.
+
+What replaces it: the first refresh after an open retries the real handshake
+after 1, 2, 2 and 2 s, with no attempt starting later than 8 s after the
+first (`refreshServerAfterOpen`), because the poll also hid a first dial that
+failed while the radio or DNS came up. Every other refresh makes one attempt.
+
+Measured on the wallet simulator (iPhone 17e, signet, Debug, unattached, five
+cold launches each, seconds after the launch anchor, median and range; "after"
+is the final build):
+
+| | Before | After |
+|---|---|---|
+| Server connected | 6.6 (6.5–7.1) | 5.8 (5.5–6.0) |
+| Movements and Ark balance published (Step 2b) | 10.1 (9.3–13.4) | 10.0 (9.5–10.9) |
+| Wallet ready | 16.9 (16.3–21.4) | 17.0 (16.4–18.6) |
+
+So the connection is faster, and the data is not measurably faster on this
+wallet. Two earlier builds of the same change read 9.5 and 9.7 for Step 2b.
+
+"Server connected" before is derived from line timestamps; the line now
+carries the anchor time and is notice level, so a phone export has it. The
+trace shows bark scheduling a refresh the server rejects, twice, between the
+connection and Step 2b; that is this wallet's state and probably hides the
+gain (derived, not isolated). Not measured on the
+phone yet, and no failing or hanging dial has been executed.
+
+Other launch costs seen in one trace, not touched: about 1 s creating the
+onchain wallet, 0.85 s in `Wallet.open`, 0.6 s in `printWalletState`, a
+diagnostic that runs before the refresh.
+
+Adversarial pass and re-check 2026-12-22:
+
+- **Fixed:** a hanging dial could be repeated without a time limit (bark sets
+  no connect timeout); the retry gate used `hasLoadedOnce`, which a read-only
+  refresh also sets; a wallet closed during the dial got its verdict written
+  back and its services started. The first fix for the last one also stopped
+  a mailbox push after a headless open; `closeGeneration` replaced it.
+- **Recorded:** a network that comes up 8 to 20 s after the open now ends in
+  "disconnected" until the next refresh (Tier 1 "Nothing reconnects when the
+  network comes back" owns it).
+- **Recorded:** the card's next-round time is read once at open; if that dial
+  fails it stays empty until a reload.
+- **Recorded:** Step 2a now overlaps bark's own startup sync more, so Step 2b
+  can publish just before a payment bark is still processing; Step 3 corrects it.
+- **Recorded, older:** a close during Steps 2 to 4 still writes the verdict back.
+
+Phone, 2026-12-22 (iPhone 17, mainnet, journal `cold_launch`, wallet ready):
+8.9 and 8.9 s on the build before this change, 7.2 and 7.0 s after it. Two
+launches each and no step breakdown, because the export covers only the last
+session.
+
+**Correction from the same export:** an airplane-mode launch never reaches
+the handshake. `Wallet.open` itself fails (bark checks the genesis block with
+Esplora first), so no retry runs, no verdict is written, and the icon comes
+from the 15 s fallback. The offline waits described above apply only when
+Esplora answers and the Ark server does not. The closed wallet is its own
+Tier 1 item in `Open_Follow_Ups.md`.

@@ -9,7 +9,8 @@ Related open entries that stay short in the backlog: "Savings funds invisible
 after a launch-time iCloud restore" (Tier 1 Data safety) and the Tier 2
 "Backup import rolled back for a server mismatch". §1 is the relocated
 evidence; §2 is the full plan (PROPOSED 2026-12-10), §2.14 the rulings and
-the first, withdrawn mechanism, §2.15 what shipped.
+the first, withdrawn mechanism, §2.15 what shipped. §2.16 (Tier 0, done
+2026-12-22) keeps a failed open from deciding a restore.
 
 Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, relocation only; the open entry is now a stub pointing here).
 
@@ -623,3 +624,61 @@ A promotes) logged `ℹ️ … predates this device's primary tenure … the dat
 rule decides` and the existing restore lines, with B's receive visible on
 A; neither phone logged `Could not judge the local database`. Both backlog
 entries closed into the Done log the same day.
+
+### 2.16 A failed open leaves no trace (DECIDED and BUILT 2026-12-22, Tier 0)
+
+**The hazard, reproduced.** `SqliteClient::open` creates and migrates
+`db.sqlite`, then `Wallet::create` connects to the Ark server, writes the
+identity row, and only then come the chain source and the recovery from seed
+(**verified**, `bark-0.9.3` `lib.rs`, and by running the real `Wallet.open`
+against closed ports, `FailedOpenTracesTests.barkLeavesATrace`). A failure in
+between left:
+
+- an empty file where there was none, or a frozen database with a new date;
+  the tenure rule then read it as this primary's own and skipped the slot on
+  every later launch;
+- an identity without a recovery, which bark never makes up for;
+- after a failed phrase import, a file every retry opened with
+  `createIfNotExists: false`, so the import could not succeed again.
+
+**Reach (derived).** The app opens `OnchainWallet.default` first, which already
+fails without internet, before the database is touched. So the trigger is a
+reachable chain source with an unreachable Ark server, or a connection lost in
+between, not airplane mode.
+
+**The change.**
+
+- Every `Wallet.open` runs in `openLeavingNoTraces`
+  (`WalletBackupService.beginOpen` / `endOpen`). After a failure an existing
+  file gets its date back if it is still the same file, and one the open
+  created is moved to `db.sqlite.unused`.
+- `setAsideDatabaseWithoutWallet()` does the same for a killed process: at
+  every launch, before a phrase import, before parking and before a headless
+  open. It moves only a readable file without an identity, or one with the
+  `db.sqlite.creating` marker beside it and no keys, coins, history or
+  running action, and never while an open uses the directory.
+- The headless relay open never creates a wallet and leaves a missing or
+  frozen database to the next launch. A launch waits for a headless open.
+
+**Reviews.** Three rounds, 2026-12-22. The first corrected the trigger and
+found the import and headless siblings and a race that could move a restored
+copy; the second found that the first redesign let a wrong picked file replace
+the device's own database; the third an ordering gap after a killed import. All
+fixed; the last fix (the set-aside before the stranded check in both imports)
+is tested but had no further review.
+
+**Recorded, not fixed.**
+
+- A fresh or just restored database reads older than the tenure until bark's
+  next write, so relay renewals wait for the next launch in that window.
+- An `initialize()` during a backup-file import could move a wrong picked file
+  before bark refuses it; no route found.
+- A hot journal makes a leftover unreadable, so it is kept as if a wallet.
+- A launch can wait up to about two minutes for a headless open that hangs.
+
+**Tests.** `FailedOpenTracesTests`. The wiring in the launch, the import and
+the headless path has no test.
+
+**Device check passed 2026-12-22** as reported by Christoph, two phones on
+signet: handover and back, phrase import after a reinstall, wrong then right
+backup file. The Ark-server-down open itself was not provoked on a phone.

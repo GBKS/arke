@@ -12,6 +12,50 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-22
 
+- [x] **A failed first open could make later launches skip a newer backup**
+  (DECIDED Tier 0 2026-12-22; BUILT and REVIEWED the same day; device check
+  owed). `Wallet.open` creates or migrates `db.sqlite` before it reaches the
+  Ark server, so a failed open dated an empty or frozen file into this
+  device's tenure and rule 29 preferred it over the iCloud slot; reproduced
+  against the real bark open in `FailedOpenTracesTests`. Reach: chain source
+  up and Ark server unreachable, on a reinstall or re-promotion; airplane mode
+  fails earlier and leaves no trace. A failed phrase import left the same
+  file and every retry failed. Owed, two phones on signet: a guided handover
+  and back, a phrase import after a reinstall, a backup-file import with a
+  wrong file then the right one. Record: `Features/Backup_Restore.md` §2.16.
+  **Closed 2026-12-22**: Christoph ran the three checks on two phones on signet
+  (handover and back, phrase import after a reinstall, wrong then right backup
+  file) and reported them all fine. No log captured; the failing open itself
+  has run only in the tests, not on a phone.
+- [x] **Getting back online** (BUILT and REVIEWED
+  2026-12-22 for two items: a launch without internet left the wallet closed
+  until a restart, Christoph's phone log 2026-12-22, and nothing reconnected
+  when the network came back, 2026-12-17). A pull, the new "Try Again" button
+  in `ConnectionInfoSheet`, the network returning and a foreground return now
+  reopen, refresh or wake (`WalletManager+Reconnect`). Simulator with a forced
+  failed open: button, pull and foreground return pass; the network watcher
+  has not run on anything. Owed on the phone: launch in airplane mode, then
+  Wi-Fi on without touching the app; the same with a pull; and airplane mode
+  on and off while open. Record: `Features/Offline_Experience.md` §2.2.
+  **Closed 2026-12-22**: Christoph ran the four phone checks (airplane-mode
+  launch shows the icon; Wi-Fi back reconnects without a touch; "Try Again"
+  offline and online; airplane mode on and off while open) and reported them
+  all good. No log captured.
+- [x] **The activity screen shows "no Ark connection" for the whole launch
+  refresh although the server answered in 1 s** (2026-10-12; DECIDED
+  2026-10-12 Train 1; built the same day: Step 1 success now calls
+  `updateConnectionStatus(connected: true)`, `refreshServer()` returns its
+  outcome; adversarial pass found the early write sound, no unit test
+  possible without a mid-refresh harness). Device check FAILED 2026-12-22
+  (Christoph, phone, Wi-Fi, two force-closed launches): the icon still
+  flashed for a split second. Rebuilt and REVIEWED 2026-12-22: the icon waits
+  for a handshake result, or 15 s. The 20 s server poll at wallet open is
+  gone too (BUILT and REVIEWED 2026-12-22, connection about 0.8 s faster on the simulator, data no faster,
+  `Initialization/Launch_Performance.md` §4). Device check owed: two
+  force-closed Wi-Fi launches without the icon. Build and review record: `Features/Offline_Experience.md`.
+  **Closed 2026-12-22**: Christoph's two force-closed Wi-Fi launches on the new
+  build showed no icon; wallet ready 7.2 and 7.0 s, against 8.9 and 8.9 s on
+  the build before.
 - [x] **The app can never show "disconnected" once the wallet is open**
   (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing; DECIDED
   2026-12-21: handshake-only signal, the next refresh is the retry; BUILT

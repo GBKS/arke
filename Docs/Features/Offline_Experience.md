@@ -1,7 +1,7 @@
 # Offline and Server-Down Experience
 
 **Status:** OPEN (Tier 1 Connectivity). Section 1 is built (2026-10-12, Train
-1), failed its device check and rebuilt 2026-12-22, re-check owed; section 2 is the CONFIRMED signal defect, built
+1), rebuilt and closed 2026-12-22; section 2 is the CONFIRMED signal defect, built
 2026-12-21 and closed 2026-12-22 (§2.1, device check passed); section 3 is the feature itself. Short related entry
 that stays in the backlog: "Open-time server connection fails on a cold start".
 
@@ -9,7 +9,7 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
 
 ## 1. Launch icon: "no Ark connection" during the whole launch refresh (built 2026-10-12)
 
-- [ ] **The activity screen shows "no Ark connection" for the whole launch
+- [x] **The activity screen shows "no Ark connection" for the whole launch
   refresh although the server answered in 1 s** (Christoph's unattached
   log 2026-10-12, icon visible ~19–23 s): `connectionStatus.isConnected`
   is written only in Step 4 of `performRefresh`
@@ -46,7 +46,11 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   - **F1 CONFIRMED, recorded.** On a launch with the server unreachable the
     icon shows at 15 s, before 2026-12-22 at 4 s: `openWalletIfNeeded` polls
     `waitForServerConnection` for up to 20 s before Step 1 can fail. Until
-    Step 1 fails, the info sheet has no error row.
+    Step 1 fails, the info sheet has no error row. Superseded the same day:
+    the poll is gone and Step 1 gives up after about 8 s when dials fail
+    fast (`Initialization/Launch_Performance.md` §4). In airplane mode the
+    wallet does not open at all, so Step 1 never runs and the icon comes from
+    the 15 s fallback (phone log 2026-12-22).
   - **F2 CONFIRMED, fixed.** The verdict outlived a deleted or demoted
     wallet; both manager resets now call `clearConnectionVerdict()`.
   - **F3 CONFIRMED, fixed.** Leaving Activity restarted the wait; it now
@@ -57,7 +61,7 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
     not been measured.
   - Also seen, pre-existing: `NoExitView` reads the raw `isConnected`, so it
     hides the cheaper-way advice before the first verdict.
-  Device check owed: two force-closed launches on Wi-Fi without the icon.
+  Device check passed 2026-12-22: two force-closed launches on Wi-Fi, no icon.
 
 ## 2. The app can never show "disconnected" once the wallet is open (CONFIRMED)
 
@@ -171,6 +175,42 @@ two passes never interleave):
   offline (it is a server round trip on every foreground return that is
   deliberately not wired to the status), offline and captive-portal
   timeouts, and the device check above.
+
+### 2.2 Getting back online (DECIDED and BUILT 2026-12-22)
+
+Ruling (Christoph, 2026-12-22): fix the pull, add a button to the sheet, and
+reconnect automatically, as one change.
+
+- **verified** (phone log; source, call order corrected the same day) opening
+  requests the genesis block (`ChainSource::check_network`), first in
+  `OnchainWallet.default` and again inside `Wallet::open`, so an offline
+  launch has no wallet. The app opened once per launch, and every refresh
+  after that skipped on the closed handle (contract rule 7b).
+- **verified** `reconnect_server` swaps the connection and does not restart the
+  daemon, so a refresh does not replace the foreground wake.
+
+`WalletManager+Reconnect` holds it all. `refreshOrReopen()` is the user's
+retry: the pulls on Activity and Balance and the "Try Again" button.
+`reconnectIfNeeded(trigger:)` is the automatic one, for a network return
+(`NWPathMonitor`, one second to settle) and a foreground return. It wakes the
+daemon at once, waits for the passes in flight, then reopens a wallet that
+failed to open or refreshes after a failed handshake. A failed open is now a
+connection verdict, so the icon shows at once instead of after 15 s.
+
+Review and re-check 2026-12-22. Fixed: a network return during an attempt was
+dropped; the wake was skipped after a failed verdict; a reopen could run in
+the background, beside a headless relay open, or behind the launch-check
+screen; a retry could favour the wrong database after a slot restore
+(`mayReopen(after:)`: only a database that outranks every slot copy is
+retried without a relaunch). Leftovers are in the backlog. The three fixes
+made after the re-check (`mayReopen`, the close check in
+`performInitialization`, the headless wait) had no second reviewer.
+
+Checked on the iPhone 17e simulator with a temporary switch that failed the
+open: button, pull and foreground return each reopened the wallet once
+allowed (`data/sessions/screenshots/2026-12-22/`). Phone checks passed the same
+day as reported by Christoph, including the network watcher and a real
+airplane-mode launch. Not executed: the background and headless guards.
 
 ## 3. The feature: offline, server down, connecting
 

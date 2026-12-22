@@ -139,6 +139,10 @@ session (2026-10-01). `performRefresh()` now skips when
 `BarkWalletFFI.isWalletOpen` is false; nothing is lost, because launch calls
 `refresh()` itself right after the open. Check the handle, not
 `wallet != nil` — the object is never nil on a primary device.
+Since 2026-12-22 `initialize()` can run again in the same process after a
+failed open (`refreshOrReopen()`). Only `walletOpenFailed` allows it, and only
+`mayReopen(after:)` sets that; any new screen that must keep bark closed has
+to clear it, as `closeOpenWalletOnMismatch` does.
 Views that load wallet data on `.task` have the same window and must wait for
 `isInitialized` (set after the open, before the launch refresh) and reload
 when it flips — `BalanceRefreshStatusViewModel` used to complete with empty
@@ -764,7 +768,13 @@ Enforced: `WalletManager.swift` (`restoreWalletIfNeeded`),
 `WalletBackupService.swift` (`slotRestoreDecision`,
 `getShareableWalletFileURL(primaryTenureStart:)`),
 `DeviceRegistrationService.swift` (`currentPrimaryTenureStart`),
-`SlotRestoreDecision.swift`, `DeleteExportStepView.swift`. Tests:
+`SlotRestoreDecision.swift`, `DeleteExportStepView.swift`.
+The file's date is only evidence if a failed open cannot change it (since
+2026-12-22): every `Wallet.open` goes through `openLeavingNoTraces`, a
+database that never became a wallet is moved aside before any decision
+(`setAsideDatabaseWithoutWallet`), and the headless open neither creates a
+wallet nor opens a frozen one (`Backup_Restore.md` §2.16). A new open site
+must use the same wrapper. Tests: `FailedOpenTracesTests`,
 `SlotRestoreDecisionTests` (the decision), `WalletFileExportTests`
 (`tenureBeatsSlotDate`, through the backup-directory seam). The
 call-before-date ordering inside `restoreWalletIfNeeded` and the freshness
