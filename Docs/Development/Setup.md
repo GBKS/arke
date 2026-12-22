@@ -155,3 +155,27 @@ Rules for strings are in `../Localization/Localization_Guidelines.md`.
 - `~/workspace/arke/upstream/bark-ffi-bindings` — stale checkout; do not read signatures
   from it.
 - `~/workspace/noah` — a different project's server.
+
+## AI models
+
+Which Claude model runs the AI sessions on this project (DECIDED
+2026-12-22, from Anthropic's Opus 5.6 and Sonnet 5.6 announcement):
+
+| Use | Model | Why |
+|---|---|---|
+| App work: plans, money paths, FFI, SwiftData, reviews | Opus 5.6 (`claude-opus-5-6`) | Same price as Opus 5.5; reads sources in depth and checks its own work more, which the "verified means executed" rule depends on. |
+| Tier 0/1 adversarial pass (`fault-class-reviewer`) | Opus 5.6, pinned with `model: claude-opus-5-6` in the agent frontmatter (the `opus` alias still resolved to 5.5 on 2026-12-22) | On a coding task with a leaked answer it silently used the answer 3.3% of the time versus 17.3% for Opus 5.5; a reviewer must not have that failure mode. |
+| Translations, catalog lint, backlog sweeps, Explore subagents | Sonnet 5.6 (`claude-sonnet-5-6`) at medium effort | Half the price; Anthropic reports medium effort matched high on bug-fix work with about 45% fewer output tokens. |
+
+Known caveats: both 5.6 models redirect requests their safeguards read as
+cryptography or advanced mathematics to the 5.5 model in the same line, so
+seed, BIP39 and key-derivation work may silently run on Opus 5.5 for that
+turn. Sonnet 5.6 costs about 10% more than Sonnet 5.5 in Claude Code at
+default settings because it pulls more tools into context. All figures are
+Anthropic-reported.
+
+To set the model for sessions in Xcode, enter the full model ID in Xcode's
+settings under Intelligence, Claude Agent. `/model claude-opus-5-6` changes
+the current session only. The bare `opus` alias may lag a release. The
+reviewer keeps its own pin whatever the session runs; update the
+frontmatter line when the model choice changes.
