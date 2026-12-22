@@ -479,7 +479,7 @@ check). The security-check matrix is still its own Tier 0 item.
   unsatisfied → satisfied, debounced, run the foreground-return path under
   its gates, and feed the path status into `ConnectionStatus` as the
   "offline" reason the offline feature below needs. One adversarial pass,
-  one airplane-mode cycle on the phone. Pairs with the item below: since
+  one airplane-mode cycle on the phone. Since
   2026-12-21 a failed handshake stays "disconnected" across a foreground
   return and rules Lightning rows out until a pull or push (review F1, F2).
 - [ ] **The activity screen shows "no Ark connection" for the whole launch
@@ -487,8 +487,12 @@ check). The security-check matrix is still its own Tier 0 item.
   2026-10-12 Train 1; built the same day: Step 1 success now calls
   `updateConnectionStatus(connected: true)`, `refreshServer()` returns its
   outcome; adversarial pass found the early write sound, no unit test
-  possible without a mid-refresh harness). Device check owed: one launch,
-  icon must not appear. Build and review record: `Features/Offline_Experience.md`.
+  possible without a mid-refresh harness). Device check FAILED 2026-12-22
+  (Christoph, phone, Wi-Fi, two force-closed launches): the icon still
+  flashed for a split second. Rebuilt and REVIEWED 2026-12-22: the icon waits
+  for a handshake result, or 15 s. Device check owed again, same two launches.
+  Known cost: an offline launch shows the icon at 15 s instead of 4 (F1, the
+  20 s server poll at wallet open). Build and review record: `Features/Offline_Experience.md`.
 - [ ] **Ark data waits for the onchain sync on every refresh** (DECIDED
   2026-10-14, Tier 1, Train 1; BUILT and REVIEWED the same day: `syncArk()`
   / `syncOnchain()`, Steps 2a/2b/2c, balance published per side). First
@@ -509,18 +513,6 @@ check). The security-check matrix is still its own Tier 0 item.
   offline/server-down feature's "is the server reachable" signal, and
   consider telling Second the message overstates a transient failure.
   Re-seen 2026-12-21 (mainnet phone, Debug build): the line fires 2 ms before "Connecting to Ark server … using TLS", and the server answered 0.9 s later; unchanged shape.
-- [ ] **The app can never show "disconnected" once the wallet is open**
-  (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing; DECIDED
-  2026-12-21: handshake-only signal, the next refresh is the retry; BUILT
-  and REVIEWED 2026-12-21): `performRefresh` counts only Step 1's
-  `reconnectServer` handshake, writes both verdicts at Step 1 and Step 4
-  with the handshake's error, and Step 2a's never-failing `sync()` counts
-  for nothing. Adversarial pass: F3/F4 fixed, F1/F2 recorded (a foreground
-  return runs no refresh; a failed handshake rules Lightning rows out until
-  the next one) — both land on the reconnect item above. Device check
-  owed: airplane mode on, pull, icon and Connection Info sheet say
-  disconnected with the message; off, pull, both clear; and Send with a
-  bolt11 in between. Build record: `Features/Offline_Experience.md` §2.1.
 - [ ] **Offline / server-down experience** (one feature, merged from eight
   Reminders items): design the states (offline vs server down vs
   connecting), decide what each disables (boarding while unreachable, send
@@ -891,9 +883,9 @@ log).
 
 - [ ] **Onboard modal**: add fee info; success message with duration; test
   the error state. **Offboard modal**: add fee info; add data to success
-  (claim required?); test the error state. **Boarding**: calculate and
-  display the network fee; adjust the amount input to the unit setting;
-  offboard takes a long time. (The "minimum only after X-Ray" half closed
+  (claim required?); test the error state. **Boarding**: adjust the
+  amount input to the unit setting; offboard takes a long time. (No onchain
+  fee estimate: DECIDED 2026-12-22, Done log.) (The "minimum only after X-Ray" half closed
   2026-10-19, Done log; its device check is owed with the image line below.)
 - [ ] **Fee summary — move to savings showed up as a send**.
 - [ ] **Full bitcoin format — add satcomma spacing** (nothing in

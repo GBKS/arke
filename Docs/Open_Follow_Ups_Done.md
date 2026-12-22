@@ -10,9 +10,29 @@ the item off in `Open_Follow_Ups.md` with the date and move it here in the
 same commit, under a matching header or a dated "Moved from the open list"
 section; the open file never holds ticked lines.
 
+## Moved from the open list 2026-12-22
+
+- [x] **The app can never show "disconnected" once the wallet is open**
+  (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing; DECIDED
+  2026-12-21: handshake-only signal, the next refresh is the retry; BUILT
+  and REVIEWED 2026-12-21): `performRefresh` counts only Step 1's
+  `reconnectServer` handshake, writes both verdicts at Step 1 and Step 4
+  with the handshake's error, and Step 2a's never-failing `sync()` counts
+  for nothing. Adversarial pass: F3/F4 fixed, F1/F2 recorded (a foreground
+  return runs no refresh; a failed handshake rules Lightning rows out until
+  the next one) — both land on the reconnect item above. Device check
+  owed: airplane mode on, pull, icon and Connection Info sheet say
+  disconnected with the message; off, pull, both clear; and Send with a
+  bolt11 in between. Build record: `Features/Offline_Experience.md` §2.1.
+  **Closed 2026-12-22**: airplane-mode check done by Christoph on the phone,
+  all four steps reported as expected: offline pull shows the icon and the
+  sheet's error; online again but before a pull, Send refuses Lightning
+  (F2, stays with the open "Nothing reconnects when the network comes back"
+  item); the next pull clears it. No log or timing was captured.
+
 ## Moved from the open list 2026-12-21
 
-Fourth unattended batch (Christoph, 2026-12-21: "Build batch 3 … Connection rule approved"). Fourteen closes: the four rulings DECIDED 2026-12-21 (refresh copy sites, Send zero keystroke, lost BIP-353 race, send-metadata tidy-ups) and ten Tier 3 items; the Tier 1 connection signal was built and reviewed but stays open for its airplane-mode device check (`Features/Offline_Experience.md` §2.1). Full mobile suite green (946 tests, 5 skipped); five simulator looks on iPhone 17e passed, screenshots in `data/sessions/screenshots/2026-12-21/`. Nothing seed-touching.
+Fourth unattended batch (Christoph, 2026-12-21: "Build batch 3 … Connection rule approved"). Fourteen closes: the four rulings DECIDED 2026-12-21 (refresh copy sites, Send zero keystroke, lost BIP-353 race, send-metadata tidy-ups) and ten Tier 3 items; the Tier 1 connection signal was built and reviewed but stayed open for its airplane-mode device check, closed 2026-12-22 (`Features/Offline_Experience.md` §2.1). Full mobile suite green (946 tests, 5 skipped); five simulator looks on iPhone 17e passed, screenshots in `data/sessions/screenshots/2026-12-21/`. Nothing seed-touching.
 - [x] **Two copy sites still describe the pre-scheduling refresh model**
   (UX review 2026-11-30 of `Features/Scheduled_Refresh.md`): the
   delete-wallet forfeit warning for other devices (`DeleteWalletSettingView`,
@@ -76,7 +96,7 @@ Fourth unattended batch (Christoph, 2026-12-21: "Build batch 3 … Connection ru
   Tags"), `ContactImportSheet`, the assign-contact sheet in
   `SendMetadataSection`, `DeviceAssignmentSheets_iOS`. Found 2026-10-28
   while fixing the "Pay from" sheet; same two-line change each.
-  **Closed 2026-12-21 by ruling, no code change** (context over consistency, Christoph after the simulator look at `data/sessions/screenshots/2026-12-21/140027.png` and `135819.png`): the serif in-content title was built and reverted the same day; on these utility selection sheets it left too much space, and a small centred bar title is right for them. DECIDED for "Choose Tags" and "Import Contact"; the assign-contact sheet (`ContactSelectorSheet`, same shape) reverted with them, his call if it should differ. `DeviceAssignmentSheets_iOS` no longer exists (removed with device-linking step 4; `MakePrimaryFlowView_iOS` / `MakeSecondaryView_iOS` use the circular-icon header). The sheet language memory now carries the exception.
+  **Closed 2026-12-21 by ruling, no code change** (context over consistency, Christoph after the simulator look at `data/sessions/screenshots/2026-12-21/140027.png` and `135819.png`): the serif in-content title was built and reverted the same day; on these utility selection sheets it left too much space, and a small centred bar title is right for them. DECIDED for "Choose Tags" and "Import Contact"; the assign-contact sheet (`ContactSelectorSheet`, same shape) reverted with them, and follows the same ruling (DECIDED 2026-12-22, Christoph, after checking it in the app). `DeviceAssignmentSheets_iOS` no longer exists (removed with device-linking step 4; `MakePrimaryFlowView_iOS` / `MakeSecondaryView_iOS` use the circular-icon header). The sheet language memory now carries the exception.
 - [x] **Boarding form ignores the server's `maxVtxoAmount`** (split
   2026-12-09 from the Tier 0 stranded-boards entry): `BoardingModalFormView`
   does not read `ArkInfo.maxVtxoAmount` (only `ReceiveViewModel` does), so
@@ -84,7 +104,7 @@ Fourth unattended batch (Christoph, 2026-12-21: "Build batch 3 … Connection ru
   `8fab49706`). Since bark 0.8.0 a rejection no longer strands coins, so this
   is form polish: refuse client-side with the limit shown.
   `Features/Board_And_Offboard.md`.
-  **Closed 2026-12-21** together with the board-limits entry below: `BoardAmountLimits(arkInfo:)` takes the tighter of `maxBoardAmount` and `maxVtxoAmount` as the cap, `BoardingModalFormView` shows "₿ N minimum." and, only when the Savings balance can reach it or a typed amount is over it, "₿ M maximum." in orange (Christoph, 2026-12-21: a cap the user cannot reach is noise), and disables Start on `.aboveMaximum`. The two fee lines became one: "Fee: —" until the estimate lands, then "Fee: ~X + network fee.", or "Fee: network fee only." when the Ark-side fee is zero (Christoph, 2026-12-21; the onchain fee itself is not quotable before the board: bark picks the rate when it builds the funding transaction and the FFI `boardAmount` takes none) (`FeeEstimateView(plusNetworkFee:)`). First simulator look 2026-12-21 showed both limit lines (`135540.png`); the refinement was re-checked the same day. `BoardAmountLimitsTests`.
+  **Closed 2026-12-21** together with the board-limits entry below: `BoardAmountLimits(arkInfo:)` takes the tighter of `maxBoardAmount` and `maxVtxoAmount` as the cap, `BoardingModalFormView` shows "₿ N minimum." and, only when the Savings balance can reach it or a typed amount is over it, "₿ M maximum." in orange (Christoph, 2026-12-21: a cap the user cannot reach is noise), and disables Start on `.aboveMaximum`. The two fee lines became one: "Fee: —" until the estimate lands, then "Fee: ~X + network fee.", or "Fee: network fee only." when the Ark-side fee is zero (Christoph, 2026-12-21; the onchain fee itself is not quotable before the board: bark picks the rate when it builds the funding transaction and the FFI `boardAmount` takes none) (`FeeEstimateView(plusNetworkFee:)`). DECIDED 2026-12-22 (Christoph): no app-side guess of that onchain fee; this also closes the "Boarding: calculate and display the network fee" clause of the open list. First simulator look 2026-12-21 showed both limit lines (`135540.png`); the refinement was re-checked the same day. `BoardAmountLimitsTests`.
 - [x] **Board pre-check against the server's board limits** (filed
   2026-12-17 with the v0.30.0 review, DECIDED to file not adopt): bark
   0.9.2's `ArkInfo` adds `maxBoardAmountSats` (nil = no limit, zero =

@@ -1,8 +1,8 @@
 # Offline and Server-Down Experience
 
 **Status:** OPEN (Tier 1 Connectivity). Section 1 is built (2026-10-12, Train
-1) with a device check owed; section 2 is the CONFIRMED signal defect, built
-2026-12-21 (§2.1, device check owed); section 3 is the feature itself. Short related entry
+1), failed its device check and rebuilt 2026-12-22, re-check owed; section 2 is the CONFIRMED signal defect, built
+2026-12-21 and closed 2026-12-22 (§2.1, device check passed); section 3 is the feature itself. Short related entry
 that stays in the backlog: "Open-time server connection fails on a cold start".
 
 Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, relocation only; the open entry is now a stub pointing here).
@@ -31,10 +31,37 @@ Moved verbatim from `Open_Follow_Ups.md` on 2026-11-10 (backlog hygiene pass, re
   test: pinning "flag is true before Step 3 ends" needs a mid-refresh
   WalletManager harness that does not exist. Device check owed: one
   launch, icon must not appear.
+  **Device check FAILED 2026-12-22** (Christoph, phone, Wi-Fi, two launches
+  after a force close): the icon shows for a split second. Derived from the
+  code, no launch timed: the 4 s grace in `ActivityView_iOS` starts when
+  Activity appears, before the wallet database opens, so it covers the open
+  as well as the handshake; when both take a little over 4 s the untouched
+  default status reads as disconnected until Step 1 answers.
+  `hasLoadedOnce` is not the trigger on a primary device: it flips at the
+  end of the pass, after the verdict. DECIDED and BUILT 2026-12-22: the
+  icon shows only once a handshake has succeeded or failed
+  (`ConnectionStatus.hasConnectionVerdict`, now shared with
+  `isArkServerReachable`), or after 15 s without an answer
+  (`showsLaunchIndicator(waitExpired:)`). Adversarial pass the same day:
+  - **F1 CONFIRMED, recorded.** On a launch with the server unreachable the
+    icon shows at 15 s, before 2026-12-22 at 4 s: `openWalletIfNeeded` polls
+    `waitForServerConnection` for up to 20 s before Step 1 can fail. Until
+    Step 1 fails, the info sheet has no error row.
+  - **F2 CONFIRMED, fixed.** The verdict outlived a deleted or demoted
+    wallet; both manager resets now call `clearConnectionVerdict()`.
+  - **F3 CONFIRMED, fixed.** Leaving Activity restarted the wait; it now
+    keeps one deadline.
+  - **F4 / F5 PLAUSIBLE, recorded.** A healthy launch slower than 15 s, or
+    one backgrounded before the handshake, can still show the icon until the
+    server answers. Time from Activity appearing to the handshake result has
+    not been measured.
+  - Also seen, pre-existing: `NoExitView` reads the raw `isConnected`, so it
+    hides the cheaper-way advice before the first verdict.
+  Device check owed: two force-closed launches on Wi-Fi without the icon.
 
 ## 2. The app can never show "disconnected" once the wallet is open (CONFIRMED)
 
-- [ ] **The app can never show "disconnected" once the wallet is open**
+- [x] **The app can never show "disconnected" once the wallet is open**
   (CONFIRMED by the 2026-10-12 adversarial pass, pre-existing): Step 2's
   `sync()` returns `()` in bark 0.7.1 (`bark/src/lib.rs:1980`, every
   sub-sync is `if let Err … warn!`) and the FFI wrapper returns `Ok(())`
@@ -102,11 +129,15 @@ sets any flag; the pass's success log line requires the handshake. Sweep:
 mid-refresh harness exists (as §1 found), so the signal has no unit test.
 
 Definition of done (Tier 1): build, adversarial pass over the diff, full
-mobile suite, and one device check owed: airplane mode on, pull to
+mobile suite, and one device check (passed 2026-12-22, below): airplane mode on, pull to
 refresh, icon and Connection Info sheet must say disconnected with the
 handshake message; airplane mode off, pull to refresh, both clear. Add to
 the check (F2): with airplane mode off and before pulling, open Send with
 a bolt11 and note whether the Lightning row reads "server not connected".
+
+Device check 2026-12-22 (Christoph, phone): every step as expected,
+including Lightning refused in Send until the pull (F2). Reported by hand;
+no log or timing captured.
 
 Adversarial pass (`fault-class-reviewer`, 2026-12-21, diff only; it
 verified `reconnect_server` → `connect_to_server` → `inner_connect`
