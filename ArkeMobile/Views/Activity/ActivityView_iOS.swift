@@ -242,8 +242,8 @@ struct ActivityView_iOS: View {
                 // Progress any pending rounds (handled by RoundProgressionService)
                 await manager.progressPendingRoundsBeforeRefresh()
                 
-                // Refresh wallet data
-                await manager.refreshOrReopen()
+                // The spinner ends with the Ark data; the onchain sync runs on
+                await manager.refreshOrReopen(returnsOnArkData: true)
             }
         }
         .toolbar {

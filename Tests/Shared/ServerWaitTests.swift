@@ -107,6 +107,46 @@ struct ServerWaitTests {
         #expect(!manager.isFollowUpRefreshQueued)
     }
 
+    @Test("An Activity pull ends with the Ark data, other callers wait for the whole pass")
+    func pullEndsWithArkData() async {
+        let manager = WalletManager(useMock: true)
+        await manager.refreshOrReopen(returnsOnArkData: true)
+        #expect(manager.isRefreshing)
+        #expect(!manager.isArkBalanceRefreshing)
+
+        // Joins the pass the pull left behind
+        await manager.refreshOrReopen()
+        #expect(!manager.isRefreshing)
+        #expect(!manager.refreshHasPublishedArkData)
+    }
+
+    private final class CountingWallet: MockBarkWallet {
+        struct Unreachable: Swift.Error {}
+        var isReachable = true
+        private(set) var arkSyncs = 0
+        private(set) var onchainSyncs = 0
+        override func reconnectServer() async throws { if !isReachable { throw Unreachable() } }
+        override func syncArk() async throws { arkSyncs += 1 }
+        override func syncOnchain() async throws { onchainSyncs += 1 }
+    }
+
+    @Test("A pull during the onchain steps dials and syncs Ark only", arguments: [true, false])
+    func pullBesideOnchainSteps(isReachable: Bool) async {
+        let manager = WalletManager(useMock: true)
+        let wallet = CountingWallet()
+        wallet.isReachable = isReachable
+        manager.wallet = wallet
+        manager.isRefreshing = true
+        manager.refreshHasPublishedArkData = true
+
+        await manager.refreshOrReopen(returnsOnArkData: true)
+        #expect(wallet.arkSyncs == (isReachable ? 1 : 0))
+        #expect(wallet.onchainSyncs == 0)
+        // The running pass must not report "connected" over a newer failure
+        #expect((manager.dialFailureBesidePass == nil) == isReachable)
+        #expect(manager.runningServerCalls == 0)
+    }
+
     @Test("A hanging first handshake after an open is not repeated")
     func launchDoesNotRepeatHangingHandshake() {
         #expect(WalletManager.handshakeWaitLimit >= WalletManager.openHandshakeRetryBudget)

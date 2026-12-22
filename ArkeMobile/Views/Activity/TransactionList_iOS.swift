@@ -183,7 +183,7 @@ struct TransactionList_iOS: View {
     }
     
     private func refreshTransactions() async {
-        // Trigger wallet refresh
-        await walletManager.refreshOrReopen()
+        // The spinner ends with the Ark data; the onchain sync runs on
+        await walletManager.refreshOrReopen(returnsOnArkData: true)
     }
 }

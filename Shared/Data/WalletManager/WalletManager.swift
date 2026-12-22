@@ -145,6 +145,13 @@ class WalletManager {
     /// steps. With a dead network those wait out Esplora's timeouts for
     /// minutes, so nobody has to wait for them (`refreshOrReopen`)
     @ObservationIgnored var refreshContinuesOffline = false
+    /// The running pass is connected, finished its Ark sync and published it
+    /// in Step 2b; only its onchain and local steps are left. A pull on
+    /// Activity does not wait for those (`refreshOrReopen`)
+    @ObservationIgnored var refreshHasPublishedArkData = false
+    /// Why the latest handshake made beside the running pass failed. Newer
+    /// than the pass's own handshake, so Step 4 must not overwrite it
+    @ObservationIgnored var dialFailureBesidePass: String?
     @ObservationIgnored var isFollowUpRefreshQueued = false
 
     /// Whether this install has ever completed a refresh that reached the server.
@@ -1270,6 +1277,8 @@ class WalletManager {
         let generation = closeGeneration
         defer {
             refreshContinuesOffline = false
+            refreshHasPublishedArkData = false
+            dialFailureBesidePass = nil
             // A pass whose wallet was closed under it loaded nothing for the
             // next wallet; the close has already cleared the flag
             if closeGeneration == generation { hasLoadedOnce = true }
@@ -1364,22 +1373,12 @@ class WalletManager {
         // non-launch refresh it may publish a pre-sync figure that Step 3
         // corrects; accepted, see the plan's review record.
         Self.logger.notice("🔄 [Refresh] Step 2b: Early Ark publish (movements + Ark balance)...")
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
-                await self.transactionService?.refreshTransactionsAfterWrite()
-            }
-            group.addTask {
-                await self.balanceService?.refreshArkBalance()
-            }
-        }
-        // Republish the unified stored merge too, so `WalletManager.transactions`
-        // readers (Guard C, `hasActiveRefresh`, the desktop list) do not lag
-        // the SwiftData rows by the whole onchain sync. Local merge, no FFI.
-        await unifiedTransactionService?.mergeTransactions()
+        await publishArkData()
         Self.logger.notice("✅ [Refresh] Step 2b: Early Ark publish done \(LaunchTiming.secondsSinceAnchor, privacy: .public)s after launch anchor")
         // The Ark total on the balance details view settles here; the
         // onchain one keeps its wave through the BDK sync below
         isArkBalanceRefreshing = false
+        refreshHasPublishedArkData = handshakeSucceeded && arkSyncFinished
 
         // Step 2c: onchain BDK sync against esplora. Non-fatal inside the FFI;
         // the only throw is a nil handle, which the guard above excludes.
@@ -1468,8 +1467,9 @@ class WalletManager {
         
         // Step 4: After successful refresh, update process state service and exit cache
         Self.logger.notice("🔄 [Refresh] Step 4: Updating process states and exit cache (handshake \(handshakeSucceeded ? "ok" : "failed", privacy: .public))...")
-        await refreshProcessStates(connectionError: handshakeError) {
-            handshakeSucceeded || self.lateHandshakes != lateHandshakesAtStart
+        await refreshProcessStates(connectionError: dialFailureBesidePass ?? handshakeError) {
+            self.dialFailureBesidePass == nil
+                && (handshakeSucceeded || self.lateHandshakes != lateHandshakesAtStart)
         }
         await refreshExitCache()
         

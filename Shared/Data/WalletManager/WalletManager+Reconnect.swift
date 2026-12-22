@@ -64,35 +64,77 @@ extension WalletManager {
     /// could not; the launch path ends in its own refresh. Returns when the
     /// refresh is done, or as soon as its handshake has failed: the rest of the
     /// pass runs on, but it cannot bring the connection back.
-    func refreshOrReopen() async {
+    /// - Parameter returnsOnArkData: also return once payments and the Ark
+    ///   balance are published, and leave the onchain sync running. For the
+    ///   Activity pull (DECIDED 2026-12-22, `Features/Onchain_Refresh_Time.md`)
+    func refreshOrReopen(returnsOnArkData: Bool = false) async {
         guard walletOpenFailed, !isReadOnlyMode, !isDeletionInProgress else {
             if refreshContinuesOffline {
                 await reconnectBesideOfflinePass()
+            } else if returnsOnArkData, refreshHasPublishedArkData {
+                await syncArkBesideOnchainSteps()
             } else {
-                await refreshUntilDoneOrOffline()
+                await refreshUntilDoneOrOffline(returnsOnArkData: returnsOnArkData)
             }
             return
         }
         Self.logger.notice("🔁 [Reconnect] Wallet did not open earlier — trying again")
         // The restore check and the open write to disk; a suspension in the
         // middle is the 0xdead10cc kill (launch contract rule 25)
-        await withBackgroundActivityAssertion("wallet-reopen") {
-            while isHeadlessOpenInFlight {
-                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+        var isDone = false
+        Task {
+            await withBackgroundActivityAssertion("wallet-reopen") {
+                while isHeadlessOpenInFlight {
+                    do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                }
+                guard walletOpenFailed, !isReadOnlyMode, !isDeletionInProgress else { return }
+                await initialize()
             }
-            guard walletOpenFailed, !isReadOnlyMode, !isDeletionInProgress else { return }
-            await initialize()
+            isDone = true
+        }
+        while !isDone, !(returnsOnArkData && refreshHasPublishedArkData) {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
     }
 
-    private func refreshUntilDoneOrOffline() async {
+    private func refreshUntilDoneOrOffline(returnsOnArkData: Bool) async {
         var isDone = false
         Task {
             await refresh()
             isDone = true
         }
-        while !isDone, !refreshContinuesOffline {
+        while !isDone, !refreshContinuesOffline, !(returnsOnArkData && refreshHasPublishedArkData) {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+        }
+    }
+
+    /// A pull while the last pass is still on its onchain steps. Joining that
+    /// pass would bring nothing new, so this fetches the Ark side again; the
+    /// onchain side is being synced already. It dials first: the onchain steps
+    /// can outlast the connection, and bark's sync hides its own failures.
+    /// bark's Ark sync needs the onchain wallet only to record the funding
+    /// transaction of a new board (bark-0.9.3), and waits for it then.
+    private func syncArkBesideOnchainSteps() async {
+        guard !isReadOnlyMode, !isDeletionInProgress else { return }
+        let generation = closeGeneration
+        // The pass beside this one may end first; counted, so that a deletion
+        // still cannot start under the writes below
+        runningServerCalls += 1
+        defer { runningServerCalls -= 1 }
+        Self.logger.notice("🔄 [Refresh] Pull during the onchain steps, syncing Ark only")
+        let connected = await refreshServer()
+        guard !walletClosed(since: generation) else { return }
+        // Only for a pass still running; its end has cleared the last one
+        dialFailureBesidePass = connected || !refreshHasPublishedArkData ? nil : error
+        processStateService?.updateConnectionStatus(connected: connected, error: connected ? nil : error)
+        guard connected else { return }
+
+        // One that ends after the limit publishes by itself. The running pass
+        // has finished an Ark sync, whatever the stored flag says
+        guard await syncArkForRefresh(handshakeSucceeded: true, hasSyncedBefore: true),
+              !walletClosed(since: generation), !isDeletionInProgress else { return }
+        await withBackgroundActivityAssertion("ark-only-refresh") {
+            await publishArkData()
         }
     }
 

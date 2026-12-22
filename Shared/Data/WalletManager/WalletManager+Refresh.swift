@@ -44,6 +44,7 @@ extension WalletManager {
             // up and land late again, in a loop
             Self.logger.notice("🔁 [Reconnect] A handshake landed after the app stopped waiting for it")
             self.lateHandshakes += 1
+            self.dialFailureBesidePass = nil
             self.processStateService?.updateConnectionStatus(connected: true)
         }
 
@@ -64,12 +65,14 @@ extension WalletManager {
     /// Step 2a's Ark sync, with a limit on the wait. One that ends later
     /// publishes what it brought in by itself. It holds its own background
     /// assertion, because it writes bark's database after the pass has ended.
+    /// - Parameter hasSyncedBefore: a wallet that never has gets much longer;
+    ///   the stored flag is only set at the end of the first pass
     /// - Returns: whether the sync finished in time
-    func syncArkForRefresh(handshakeSucceeded: Bool) async -> Bool {
+    func syncArkForRefresh(handshakeSucceeded: Bool, hasSyncedBefore: Bool? = nil) async -> Bool {
         let generation = closeGeneration
         let finished = await waitForServer(upTo: Self.arkSyncWaitLimit(
             handshakeSucceeded: handshakeSucceeded,
-            hasSyncedBefore: hasEverSyncedSuccessfully
+            hasSyncedBefore: hasSyncedBefore ?? hasEverSyncedSuccessfully
         )) { () -> Bool in
             do {
                 try await withBackgroundActivityAssertion("ark-sync") {
@@ -90,6 +93,25 @@ extension WalletManager {
             Self.logger.warning("⏱️ [Refresh] Ark sync still running at the limit, continuing with the local reads")
         }
         return finished ?? false
+    }
+
+    /// Reads movements and the Ark balance from bark's database and publishes
+    /// them, without the onchain wallet. Not purely local: bark's balance asks
+    /// Esplora for the chain tip when its cache is stale, so a silent Esplora
+    /// can hold this up (`Features/Offline_Experience.md` §2.3).
+    func publishArkData() async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                await self.transactionService?.refreshTransactionsAfterWrite()
+            }
+            group.addTask {
+                await self.balanceService?.refreshArkBalance()
+            }
+        }
+        // Republish the unified stored merge too, so `WalletManager.transactions`
+        // readers (Guard C, `hasActiveRefresh`, the desktop list) do not lag
+        // the SwiftData rows by the whole onchain sync. Local merge, no FFI.
+        await unifiedTransactionService?.mergeTransactions()
     }
 
     /// For a pull: moves pending rounds along first, so the refresh shows the
