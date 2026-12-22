@@ -31,24 +31,8 @@ extension BarkWalletFFI {
         Self.logger.debug("Fetching onchain transaction history...")
 
         do {
-            // transactions() only reflects what the wallet has synced, and
-            // bark discovers chained txs one sync round at a time (each
-            // round's changes reveal the addresses the next round scans).
-            // Loop until the set is stable so one fetch walks the whole
-            // chain — steady state exits after a single sync.
-            let result = try await OnchainHistorySyncer.syncUntilStable(
-                previousTxids: knownOnchainTxids,
-                sync: { _ = try await onchainWallet.sync() },
-                fetch: { try await onchainWallet.transactions() }
-            )
-            knownOnchainTxids = result.txids
-            let walletTransactions = result.transactions
-            if result.rounds > 1 {
-                Self.logger.notice("Onchain history stabilized after \(result.rounds) sync round(s)")
-            }
-            if result.rounds == OnchainHistorySyncer.maxRounds {
-                Self.logger.warning("Onchain history still changing after \(result.rounds) sync rounds - discovery may complete on the next refresh")
-            }
+            // What the last `syncOnchain()` stored; no sync of its own
+            let walletTransactions = try await onchainWallet.transactions()
             let tipHeight = try? await onchainWallet.tipHeight()
 
             // Resolve block timestamps: bark's BlockRef has no block time

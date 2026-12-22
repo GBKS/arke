@@ -95,10 +95,11 @@ class BarkWalletFFI: BarkWalletProtocol {
     /// carries no block time. Created lazily on the first history fetch.
     var blockTimestampService: BlockTimestampService?
 
-    /// Txid set from the last completed onchain history fetch. Seeds the
-    /// sync-until-stable loop so a steady-state fetch costs one sync while
-    /// post-import discovery keeps syncing until the chain walk completes.
-    var knownOnchainTxids: Set<String> = []
+    /// Txid set from the last completed onchain sync, nil until the
+    /// first one after an open. Seeds the sync-until-stable loop so a
+    /// steady-state refresh costs one sync while post-import discovery keeps
+    /// syncing until the chain walk completes.
+    var knownOnchainTxids: Set<String>?
     
     /// FFI configuration object, always derived from the current `networkConfig`.
     /// Computed (not stored) so that `updateNetworkConfig()` propagates to every

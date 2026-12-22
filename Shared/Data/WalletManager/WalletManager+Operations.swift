@@ -98,14 +98,6 @@ extension WalletManager {
         try await wallet.syncArk()
     }
 
-    /// Onchain BDK sync alone (non-fatal inside the FFI).
-    func syncOnchain() async throws {
-        guard let wallet = wallet else {
-            throw BarkErrorArke.commandFailed("Wallet not initialized")
-        }
-        try await wallet.syncOnchain()
-    }
-    
     // MARK: - Exit Operations
     
     /// Start the cooperative exit process for pending VTXOs

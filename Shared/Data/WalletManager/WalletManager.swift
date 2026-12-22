@@ -108,7 +108,7 @@ class WalletManager {
     /// view's two totals (Open_Follow_Ups "Loading wave on the balance
     /// details totals", DECIDED 2026-10-19). Both rise with `isRefreshing`.
     /// The Ark half clears once Step 2b has published the Ark balance, the
-    /// onchain half once Step 3 has re-read the onchain balance behind the
+    /// onchain half once Step 3 has read the onchain balance after the
     /// BDK sync, and the end of the refresh clears both, so a skipped or
     /// failed refresh cannot leave a wave running. Display signals only;
     /// nothing gates on them.
@@ -152,6 +152,11 @@ class WalletManager {
     /// Why the latest handshake made beside the running pass failed. Newer
     /// than the pass's own handshake, so Step 4 must not overwrite it
     @ObservationIgnored var dialFailureBesidePass: String?
+    /// Handshakes beside the pass that are still being waited for
+    @ObservationIgnored var dialsBesidePass = 0
+    /// When bark last connected; a dial that started earlier and gives up
+    /// later says nothing about the connection
+    @ObservationIgnored var lastHandshakeAt: ContinuousClock.Instant?
     @ObservationIgnored var isFollowUpRefreshQueued = false
 
     /// Whether this install has ever completed a refresh that reached the server.
@@ -1326,8 +1331,8 @@ class WalletManager {
         if connected {
             handshakeSucceeded = true
             Self.logger.notice("✅ [Refresh] Server connection successful \(LaunchTiming.secondsSinceAnchor, privacy: .public)s after launch anchor")
-            // Publish "connected" now, not at Step 4: the onchain syncs in
-            // Steps 2–3 take ~25 s on a launch, and until Step 4 wrote the
+            // Publish "connected" now, not at Step 4: the onchain steps
+            // took ~25 s on a launch, and until Step 4 wrote the
             // flag the Activity screen showed "no Ark connection" for that
             // whole window although the server had answered in ~1 s
             // (device log 2026-10-12). Both verdicts are written here and
@@ -1380,26 +1385,30 @@ class WalletManager {
         isArkBalanceRefreshing = false
         refreshHasPublishedArkData = handshakeSucceeded && arkSyncFinished
 
-        // Step 2c: onchain BDK sync against esplora. Non-fatal inside the FFI;
-        // the only throw is a nil handle, which the guard above excludes.
-        Self.logger.notice("🔄 [Refresh] Step 2c: Syncing onchain wallet...")
-        do {
-            try await syncOnchain()
-        } catch {
-            Self.logger.warning("⚠️ [Refresh] Onchain sync failed: \(error)")
-        }
-
-        // Step 3: Coordinate service refreshes in parallel where possible
-        Self.logger.notice("🔄 [Refresh] Step 3: Refreshing wallet data (balances, addresses, transactions, block height)...")
-
-        // Addresses first, before the parallel group: on a fresh import,
-        // loading addresses reveals the wallet's first onchain address, and
-        // bark's revealed-SPK sync scans nothing until at least one address
-        // is revealed — the onchain transaction refresh below depends on it.
+        // Step 2c: the pass's one onchain sync.
+        // Addresses first: on a fresh import, loading them reveals the wallet's
+        // first onchain address, and bark's revealed-SPK sync scans nothing
+        // until at least one is revealed (contract rule 7).
         #if DEBUG
         Self.logger.debug("📍 [ADDRESS TRACE] Refresh calling addressService.loadAddresses()")
         #endif
         await addressService?.loadAddresses()
+        // On its own, not in the Step 3 group: while a fresh import walks its
+        // history the balance overcounts (a change output looks unspent until
+        // its spending tx is found). Only a walk that fails halfway or hits
+        // the round limit still leaves such a balance, until the next refresh.
+        // A failure lands in the service's `error`, checked below.
+        Self.logger.notice("🔄 [Refresh] Step 2c: Syncing onchain wallet...")
+        await onchainTransactionService?.syncWallet()
+        // Closed while syncing: the reads below would fail and leave an error
+        // on a device that no longer owns the wallet
+        guard !walletClosed(since: generation) else {
+            Self.logger.notice("⏭️ [Refresh] Stopped after Step 2c — wallet closed meanwhile")
+            return
+        }
+
+        // Step 3: Coordinate service refreshes in parallel where possible
+        Self.logger.notice("🔄 [Refresh] Step 3: Refreshing wallet data (balances, transactions, block height)...")
 
         await withTaskGroup(of: Void.self) { group in
             // Balance service handles its own coordination
@@ -1412,18 +1421,11 @@ class WalletManager {
                 await self.transactionService?.refreshTransactions()
             }
             
-            // Onchain transaction refresh (bark onchain wallet). Its sync
-            // rounds are what advance the BDK wallet state — during a
-            // discovery walk the balance transiently overcounts (a change
-            // output looks unspent until its spending tx is found), and the
-            // parallel refreshAllBalances read can capture that. Re-read
-            // the onchain balance once the history has stabilized; it's a
-            // local state read, no network round-trip.
+            // Onchain history: a local read plus block times over the network
             group.addTask {
                 await self.onchainTransactionService?.refreshTransactions()
-                await self.balanceService?.refreshOnchainBalance()
             }
-            
+
             // Block height fetch (needed for VTXO expiry calculations)
             group.addTask {
                 do {
@@ -1438,7 +1440,7 @@ class WalletManager {
                 await self.feeRateService?.refresh()
             }
         }
-        // The onchain balance has had its post-sync re-read; its total settles
+        // The onchain balance was read after the sync; its total settles
         isOnchainBalanceRefreshing = false
 
         // Merge transactions from both sources after refresh

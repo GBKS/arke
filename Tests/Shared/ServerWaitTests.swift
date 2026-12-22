@@ -123,11 +123,35 @@ struct ServerWaitTests {
     private final class CountingWallet: MockBarkWallet {
         struct Unreachable: Swift.Error {}
         var isReachable = true
+        var hasChain = true
+        private(set) var historyReads = 0
+        var onReconnect: () async -> Void = {}
         private(set) var arkSyncs = 0
         private(set) var onchainSyncs = 0
-        override func reconnectServer() async throws { if !isReachable { throw Unreachable() } }
+        private(set) var isWalkingHistory = false
+        private(set) var balanceReads: [(afterSyncs: Int, duringWalk: Bool)] = []
+        override func reconnectServer() async throws {
+            await onReconnect()
+            if !isReachable { throw Unreachable() }
+        }
         override func syncArk() async throws { arkSyncs += 1 }
-        override func syncOnchain() async throws { onchainSyncs += 1 }
+        override func syncOnchain() async throws {
+            onchainSyncs += 1
+            // The balance overcounts during a history walk, so no read may
+            // land inside it
+            isWalkingHistory = true
+            defer { isWalkingHistory = false }
+            try await Task.sleep(for: .milliseconds(50))
+            if !hasChain { throw Unreachable() }
+        }
+        override func getOnchainTransactions() async throws -> [OnchainTransactionModel] {
+            historyReads += 1
+            return try await super.getOnchainTransactions()
+        }
+        override func getOnchainBalance() async throws -> OnchainBalanceResponse {
+            balanceReads.append((onchainSyncs, isWalkingHistory))
+            return try await super.getOnchainBalance()
+        }
     }
 
     @Test("A pull during the onchain steps dials and syncs Ark only", arguments: [true, false])
@@ -145,6 +169,65 @@ struct ServerWaitTests {
         // The running pass must not report "connected" over a newer failure
         #expect((manager.dialFailureBesidePass == nil) == isReachable)
         #expect(manager.runningServerCalls == 0)
+    }
+
+    @Test("A dial that gives up after a newer handshake succeeded changes nothing")
+    func outdatedDialFailure() async {
+        let manager = WalletManager(useMock: true)
+        let wallet = CountingWallet()
+        wallet.isReachable = false
+        wallet.onReconnect = {
+            #expect(manager.dialsBesidePass == 1)
+            manager.lastHandshakeAt = .now
+        }
+        manager.wallet = wallet
+        manager.isRefreshing = true
+        manager.refreshHasPublishedArkData = true
+
+        await manager.refreshOrReopen(returnsOnArkData: true)
+        #expect(manager.dialFailureBesidePass == nil)
+        #expect(manager.dialsBesidePass == 0)
+    }
+
+    @Test("A failed onchain sync keeps the last known history and recovers")
+    func failedSyncKeepsHistory() async {
+        let wallet = CountingWallet()
+        let service = OnchainTransactionService(wallet: wallet, taskManager: TaskDeduplicationManager())
+        await service.syncWallet()
+        await service.refreshTransactions()
+        let known = service.onchainTransactions
+        #expect(!known.isEmpty)
+
+        // Without the chain a read would come back without tip and block times
+        wallet.hasChain = false
+        await service.syncWallet()
+        await service.refreshTransactions()
+        #expect(wallet.historyReads == 1)
+        #expect(service.onchainTransactions == known)
+        #expect(service.error != nil)
+
+        wallet.hasChain = true
+        await service.syncWallet()
+        await service.refreshTransactions()
+        #expect(wallet.historyReads == 2)
+        #expect(service.error == nil)
+    }
+
+    @Test("Every full refresh syncs the onchain wallet once and reads its balance afterwards")
+    func oneOnchainSyncPerRefresh() async {
+        let manager = WalletManager(useMock: true)
+        let wallet = CountingWallet()
+        let tasks = TaskDeduplicationManager()
+        manager.wallet = wallet
+        manager.onchainTransactionService = OnchainTransactionService(wallet: wallet, taskManager: tasks)
+        manager.balanceService = BalanceService(wallet: wallet, taskManager: tasks, cacheManager: WalletCacheManager())
+
+        // The second one follows at once: it must not be answered from memory
+        await manager.refresh()
+        await manager.refresh()
+        #expect(wallet.onchainSyncs == 2)
+        #expect(wallet.balanceReads.map(\.afterSyncs) == [1, 2])
+        #expect(!wallet.balanceReads.contains { $0.duringWalk })
     }
 
     @Test("A hanging first handshake after an open is not repeated")

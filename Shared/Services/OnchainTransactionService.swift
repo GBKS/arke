@@ -45,7 +45,6 @@ class OnchainTransactionService {
     
     private let wallet: BarkWalletProtocol
     private let taskManager: TaskDeduplicationManager
-    private let cacheManager: CacheManager<[OnchainTransactionModel]>
     
     // MARK: - Computed Properties
     
@@ -89,8 +88,6 @@ class OnchainTransactionService {
     init(wallet: BarkWalletProtocol, taskManager: TaskDeduplicationManager) {
         self.wallet = wallet
         self.taskManager = taskManager
-        // Cache timeout: 30 seconds (balance between freshness and performance)
-        self.cacheManager = CacheManager<[OnchainTransactionModel]>(timeout: 30)
     }
     
     // MARK: - Public Methods
@@ -104,29 +101,39 @@ class OnchainTransactionService {
         }
     }
     
-    /// Refresh onchain transactions with caching
+    /// Why the last sync failed
+    private var syncError: String?
+
+    /// Sync the onchain wallet. The only onchain sync of a full refresh.
+    /// Apart from the history read, because the balance is ready right after
+    /// this while the read still fetches a block time per new block
+    func syncWallet() async {
+        do {
+            try await wallet.syncOnchain()
+            syncError = nil
+        } catch {
+            syncError = "Failed to sync the onchain wallet: \(error)"
+            print("❌ [OnchainTxService] Failed to sync: \(error)")
+        }
+    }
+
+    /// Publish the onchain history bark has stored. Never answered from a
+    /// cache: a 30 s one used to return the old list and fetch behind the
+    /// caller's back, after the merge that puts new rows on Activity
+    /// (`Features/Onchain_Refresh_Time.md` C6).
+    ///
+    /// Not after a failed sync: without the chain, tip and block times are
+    /// missing too, and the merge would save one confirmation and today's date
+    /// over good rows. The last known list stays
     func refreshTransactions() async {
+        if let syncError {
+            error = syncError
+            return
+        }
         do {
             isLoading = true
             
-            // Check cache first - if valid, use cached data and optionally refresh in background
-            if let cached = cacheManager.value {
-                onchainTransactions = cached
-                print("📦 [OnchainTxService] Using cached transactions (\(cached.count))")
-                isLoading = false
-                
-                // Still refresh in background if needed
-                Task {
-                    await refreshInBackground()
-                }
-                return
-            }
-            
-            // Fetch fresh data
             let transactions = try await getTransactions()
-            
-            // Update cache and state
-            cacheManager.setValue(transactions)
             onchainTransactions = transactions
             noteArrivals(in: transactions)
             
@@ -141,24 +148,6 @@ class OnchainTransactionService {
         }
         
         isLoading = false
-    }
-    
-    /// Background refresh (doesn't update loading state)
-    private func refreshInBackground() async {
-        do {
-            let transactions = try await getTransactions()
-            
-            // Only update if data actually changed
-            if transactions != onchainTransactions {
-                cacheManager.setValue(transactions)
-                onchainTransactions = transactions
-                noteArrivals(in: transactions)
-                print("🔄 [OnchainTxService] Background refresh updated \(transactions.count) transactions")
-            }
-        } catch {
-            print("⚠️ [OnchainTxService] Background refresh failed: \(error)")
-            // Don't update error state for background refreshes
-        }
     }
     
     /// Records incoming txids that were not in the previous list. The first
@@ -183,9 +172,9 @@ class OnchainTransactionService {
 
     /// Reset all in-memory transaction state. Called from
     /// `WalletManager.resetManagerState()` on deletion and close: the list
-    /// and the 30 s cache otherwise outlive the wallet, and the next
+    /// otherwise outlives the wallet, and the next
     /// `UnifiedTransactionService.mergeTransactions()` (Step 2b runs before
-    /// Step 3 has fetched the new wallet's list) re-persists the deleted
+    /// Step 3 has read the new wallet's list) re-persists the deleted
     /// wallet's onchain rows into the new one (2026-10-14 field case).
     /// Nothing persisted is touched here: the onchain list is in-memory
     /// only (its SwiftData entity was dead code, deleted 2026-12-19), and the
@@ -193,19 +182,11 @@ class OnchainTransactionService {
     func resetTransactions() {
         onchainTransactions = []
         error = nil
+        syncError = nil
         hasLoadedTransactions = false
         knownTxids = nil
         latestArrivals = []
         isLoading = false
-        cacheManager.clear()
-    }
-    
-    /// Force cache invalidation and refresh
-    func invalidateCache() {
-        cacheManager.clear()
-        Task {
-            await refreshTransactions()
-        }
     }
 }
 

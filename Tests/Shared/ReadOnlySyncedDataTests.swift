@@ -183,10 +183,10 @@ struct ReadOnlySyncedDataTests {
 
     /// The primary-mode sibling. `AddressService` is created in
     /// `setModelContext`, long before the wallet opens, and its
-    /// `loadAddresses()` only runs at Step 3 of the launch refresh, behind the
+    /// `loadAddresses()` only runs at Step 2c of the launch refresh, once behind the
     /// onchain sync — so the receive screen spun for the whole sync although
     /// the rows were local. The service now reads the history at init, as the
-    /// read-only one always did; nothing is asked of bark before Step 3.
+    /// read-only one always did; nothing is asked of bark before Step 2c.
     @Test("Primary address service publishes the saved history at init, not bark's answer")
     func primaryServiceReadsHistoryAtInit() throws {
         let context = ModelContext(try createTestContainer())
@@ -209,7 +209,7 @@ struct ReadOnlySyncedDataTests {
 
         // The saved rows, not the mock wallet's "ark1qxyz…" / "tb1qmock…"
         #expect(service.arkAddress == "tark1saved")
-        // The newest *unused* onchain row, the same pick Step 3 makes
+        // The newest *unused* onchain row, the same pick Step 2c makes
         #expect(service.onchainAddress == "tb1qfresh")
     }
 
@@ -223,7 +223,7 @@ struct ReadOnlySyncedDataTests {
             modelContext: context
         )
 
-        // A fresh wallet keeps its spinner until Step 3 generates via bark
+        // A fresh wallet keeps its spinner until Step 2c generates via bark
         #expect(service.arkAddress.isEmpty)
         #expect(service.onchainAddress.isEmpty)
     }

@@ -45,11 +45,13 @@ extension WalletManager {
             Self.logger.notice("🔁 [Reconnect] A handshake landed after the app stopped waiting for it")
             self.lateHandshakes += 1
             self.dialFailureBesidePass = nil
+            self.lastHandshakeAt = .now
             self.processStateService?.updateConnectionStatus(connected: true)
         }
 
         switch result {
         case .success:
+            lastHandshakeAt = .now
             return true
         case .failure(let error):
             Self.logger.error("Failed to refresh server: \(error)")

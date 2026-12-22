@@ -144,8 +144,10 @@ extension BarkWalletFFI {
         }
     }
 
-    /// Onchain-side sync alone: the BDK wallet against esplora. Non-fatal as
-    /// it always was — an unreachable esplora must not fail a refresh.
+    /// Onchain-side sync alone: the BDK wallet against esplora, until its
+    /// history is complete. bark discovers chained transactions one sync at a
+    /// time (each round's changes reveal the addresses the next one scans), so
+    /// this repeats until the set is stable; steady state is a single sync.
     func syncOnchain() async throws {
         if isPreview {
             Self.logger.info("Mock: Onchain sync (preview mode)")
@@ -161,12 +163,18 @@ extension BarkWalletFFI {
             return
         }
 
-        do {
-            _ = try await onchainWallet.sync()
-            Self.logger.notice("Onchain wallet synced successfully")
-        } catch {
-            // Esplora unreachable or returning unexpected data — keep going
-            Self.logger.warning("Onchain wallet sync failed (non-fatal): \(error)")
+        let clock = ContinuousClock()
+        let start = clock.now
+        let result = try await OnchainHistorySyncer.syncUntilStable(
+            previousTxids: knownOnchainTxids,
+            sync: { _ = try await onchainWallet.sync() },
+            fetch: { try await onchainWallet.transactions() }
+        )
+        knownOnchainTxids = result.txids
+        let seconds = (clock.now - start) / .seconds(1)
+        Self.logger.notice("Onchain history stabilized after \(result.rounds) sync round(s) in \(String(format: "%.2f", seconds), privacy: .public)s")
+        if result.rounds == OnchainHistorySyncer.maxRounds {
+            Self.logger.warning("Onchain history still changing after \(result.rounds) sync rounds - discovery may complete on the next refresh")
         }
     }
 
@@ -175,7 +183,12 @@ extension BarkWalletFFI {
     /// check); `performRefresh` orders the two itself so the Ark data can
     /// publish first (Features/Launch_Ark_First_Refresh.md).
     func sync() async throws {
-        try await syncOnchain()
+        do {
+            try await syncOnchain()
+        } catch {
+            // Esplora unreachable or returning unexpected data — keep going
+            Self.logger.warning("Onchain wallet sync failed (non-fatal): \(error)")
+        }
         try await syncArk()
     }
     

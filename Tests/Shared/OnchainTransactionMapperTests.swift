@@ -239,6 +239,34 @@ struct OnchainHistorySyncerTests {
         #expect(result.txids == ["a", "b"])
     }
 
+    @Test func firstFetchAfterLaunchStartsFromTheStoredList() async throws {
+        // Two txs already in the wallet's database, nothing new on chain
+        var syncs = 0
+        let stored = ["a", "b"].map { makeWalletTransaction(txid: $0, net: 1) }
+        let result = try await OnchainHistorySyncer.syncUntilStable(
+            previousTxids: nil,
+            sync: { syncs += 1 },
+            fetch: { stored }
+        )
+
+        #expect(syncs == 1)
+        #expect(result.txids == ["a", "b"])
+    }
+
+    @Test func interruptedDiscoveryIsFinishedFromTheStoredList() async throws {
+        // The app was killed after the first of three discovery rounds
+        let rounds = [["a"], ["a", "b"], ["a", "b", "c"], ["a", "b", "c"]]
+        var syncs = 0
+        let result = try await OnchainHistorySyncer.syncUntilStable(
+            previousTxids: nil,
+            sync: { syncs += 1 },
+            fetch: { rounds[min(syncs, 3)].map { makeWalletTransaction(txid: $0, net: 1) } }
+        )
+
+        #expect(result.txids == ["a", "b", "c"])
+        #expect(result.rounds == 3)
+    }
+
     @Test func walksIncrementalDiscoveryUntilStable() async throws {
         // Fresh import: each sync reveals one more chained tx
         let wallet = ScriptedWallet(rounds: [["a"], ["a", "b"], ["a", "b", "c"], ["a", "b", "c"]])

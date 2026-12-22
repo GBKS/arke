@@ -92,7 +92,7 @@ extension WalletManager {
             }
             isDone = true
         }
-        while !isDone, !(returnsOnArkData && refreshHasPublishedArkData) {
+        while !isDone, !refreshContinuesOffline, !(returnsOnArkData && refreshHasPublishedArkData) {
             do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
     }
@@ -122,8 +122,12 @@ extension WalletManager {
         runningServerCalls += 1
         defer { runningServerCalls -= 1 }
         Self.logger.notice("🔄 [Refresh] Pull during the onchain steps, syncing Ark only")
+        let dialStart = ContinuousClock.now
+        dialsBesidePass += 1
         let connected = await refreshServer()
+        dialsBesidePass -= 1
         guard !walletClosed(since: generation) else { return }
+        if !connected, let lastHandshakeAt, lastHandshakeAt > dialStart { return }
         // Only for a pass still running; its end has cleared the last one
         dialFailureBesidePass = connected || !refreshHasPublishedArkData ? nil : error
         processStateService?.updateConnectionStatus(connected: connected, error: connected ? nil : error)
@@ -179,7 +183,8 @@ extension WalletManager {
         var handledRequests: Int
         repeat {
             // Not for a pass that runs on without a server; see `refreshOrReopen`
-            while isLoadingWalletData, !refreshContinuesOffline {
+            // A dial beside a pass is waited for: its verdict is still to come
+            while dialsBesidePass > 0 || (isLoadingWalletData && !refreshContinuesOffline) {
                 do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
             }
             handledRequests = reconnectRequests

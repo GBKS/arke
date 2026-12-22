@@ -958,7 +958,7 @@ extension WalletManager {
         addressService?.onchainAddress = ""
         addressService?.error = nil
 
-        // Reset the onchain transaction list and its cache, and the merged
+        // Reset the onchain transaction list and the merged
         // list built from it. Both are in-memory and were the one piece of
         // wallet state that survived deletion: the next merge re-persisted
         // the deleted wallet's onchain rows into the newly created wallet

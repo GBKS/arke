@@ -504,7 +504,7 @@ extension BarkWalletFFI {
         self.onchainWallet = nil
         self.feeEstimator = nil
         self.cachedMnemonic = nil
-        self.knownOnchainTxids = []
+        self.knownOnchainTxids = nil
         
         Self.logger.info("Wallet references cleared")
         

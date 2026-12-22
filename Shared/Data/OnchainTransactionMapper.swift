@@ -124,20 +124,28 @@ nonisolated enum OnchainHistorySyncer {
     static let maxRounds = 5
 
     /// - Parameters:
-    ///   - previousTxids: the txid set from the last completed fetch (empty
-    ///     on first fetch after launch). A round matching it ends the loop
-    ///     immediately, so the steady state costs a single sync.
+    ///   - previousTxids: the txid set from the last completed fetch, nil on
+    ///     the first one after a wallet open: the wallet's stored list is read
+    ///     instead. A round matching it ends the loop, so the steady state
+    ///     costs a single sync. That is safe for a stored list too: a sync
+    ///     that finds no new transaction reveals no new address, and it
+    ///     covered every address revealed before it.
     ///   - sync: one wallet sync round
     ///   - fetch: the wallet's current transaction list
     /// - Returns: the final transaction list, its txid set (pass back in as
     ///   `previousTxids` next time), and the number of rounds run.
     static func syncUntilStable(
-        previousTxids: Set<String>,
+        previousTxids: Set<String>?,
         maxRounds: Int = OnchainHistorySyncer.maxRounds,
         sync: () async throws -> Void,
         fetch: () async throws -> [WalletTransaction]
     ) async throws -> (transactions: [WalletTransaction], txids: Set<String>, rounds: Int) {
-        var previous = previousTxids
+        var previous: Set<String>
+        if let previousTxids {
+            previous = previousTxids
+        } else {
+            previous = Set(try await fetch().map(\.txid))
+        }
         var transactions: [WalletTransaction] = []
         var rounds = 0
 
