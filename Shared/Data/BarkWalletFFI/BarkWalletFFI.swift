@@ -136,6 +136,29 @@ class BarkWalletFFI: BarkWalletProtocol {
     /// own final backup bypasses it via `runBackupNow()`.
     var opportunisticBackupsSuspended = false
 
+    /// The shutdown in progress, which later callers wait for
+    var runningShutdown: Task<Void, Never>?
+
+    /// Closes in progress, from their first step on; a shutdown is only the
+    /// last part of one. While any runs, `backupWallet()` refuses: a user who
+    /// leaves the app during a hand-over would otherwise back up before the
+    /// calls in flight have ended, and the other phone would take that copy.
+    private(set) var closesInProgress = 0
+
+    /// One of the closes in progress must not back up, so none does: the slot
+    /// may belong to another account by then (launch contract rule 28)
+    private(set) var isFinalBackupCalledOff = false
+
+    func beginClose(backingUp: Bool) {
+        closesInProgress += 1
+        if !backingUp { isFinalBackupCalledOff = true }
+    }
+
+    func endClose() {
+        closesInProgress -= 1
+        if closesInProgress == 0 { isFinalBackupCalledOff = false }
+    }
+
     /// Whether this is a preview/mock instance
     let isPreview: Bool
     

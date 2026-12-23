@@ -46,6 +46,9 @@ class ExitProgressionService {
     /// Whether the service is currently running
     private(set) var isRunning: Bool = false
 
+    /// Passes in flight; `stop()` only ends the timer
+    private(set) var runningPasses = 0
+
     /// Last time exits were checked/progressed
     private(set) var lastCheckTime: Date?
 
@@ -186,6 +189,9 @@ class ExitProgressionService {
     /// The decisions live in ExitProgressionLogic (unit-tested); this
     /// method fetches state and performs the effects.
     internal func checkAndProgressExits() async {
+        runningPasses += 1
+        defer { runningPasses -= 1 }
+
         let startTime = Date()
         Self.logger.debug("🔍 Starting check")
 

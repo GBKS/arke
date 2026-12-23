@@ -92,7 +92,7 @@ class VTXORefreshService {
 
     /// Whether a reconcile or a manual refresh is in progress (the two never
     /// interleave; each reads a snapshot the other may be changing)
-    private var isChecking: Bool = false
+    private(set) var isChecking: Bool = false
 
     /// When the last reconcile completed; nil until the first one, which is
     /// the card's "scheduling" state

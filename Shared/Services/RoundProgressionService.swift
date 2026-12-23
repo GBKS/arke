@@ -48,7 +48,7 @@ class RoundProgressionService {
     private(set) var isRunning: Bool = false
 
     /// Whether a check is currently in progress (prevents overlapping checks)
-    private var isChecking: Bool = false
+    private(set) var isChecking: Bool = false
 
     /// Last time rounds were checked/progressed
     private(set) var lastCheckTime: Date?

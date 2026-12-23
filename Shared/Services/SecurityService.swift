@@ -112,9 +112,11 @@ class SecurityService {
 
     // MARK: - Stale Wallet Directory
 
-    /// UserDefaults key set when a deletion completed account-side but the bark
-    /// directory could not be removed (`DeleteWalletSettingView`, route-anyway,
-    /// DECIDED 2026-10-15). The leftover database belongs to a wallet that no
+    /// UserDefaults key set while a full wipe still has to remove the bark
+    /// directory (`WalletManager.deleteWallet`), and left set when it could not
+    /// (`DeleteWalletSettingView`, route-anyway, DECIDED 2026-10-15) or the app
+    /// was quit first. Cleared when the directory is gone and by every
+    /// successful wallet open. The leftover database belongs to a wallet that no
     /// longer exists: it is not evidence of a wallet, and the next create or
     /// import removes it first — bark refuses to open a database for a
     /// different phrase ("incorrect mnemonic"), so without this an import of
@@ -124,7 +126,7 @@ class SecurityService {
 
     nonisolated static func recordStaleWalletDirectory() {
         UserDefaults.standard.set(true, forKey: staleWalletDirectoryKey)
-        logger.error("Wallet directory could not be removed after deletion — marked stale for the next create or import")
+        logger.notice("Wallet directory marked stale — the next create or import removes it if it is still there")
     }
 
     nonisolated static func hasStaleWalletDirectory() -> Bool {

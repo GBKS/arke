@@ -28,6 +28,10 @@ extension BarkWalletFFI {
             Self.logger.notice("Backup skipped - wallet deletion in progress")
             return .failed
         }
+        guard closesInProgress == 0 else {
+            Self.logger.notice("Backup skipped - the wallet is closing, which decides on its own final backup")
+            return .failed
+        }
         return await runBackupNow()
     }
 

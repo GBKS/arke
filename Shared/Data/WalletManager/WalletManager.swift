@@ -1569,11 +1569,24 @@ class WalletManager {
     ///   device's state in the account's backup slot, which the next primary
     ///   restores from as "newest" and a wipe elsewhere may have emptied.
     func closeWalletForMigration(reason: MigrationCloseReason) async throws {
+        // All of it: the device already counts as secondary, and a user who
+        // switches to the other phone would suspend this one before the backup
+        try await withBackgroundActivityAssertion("wallet-migration-close") {
+            try await performMigrationClose(reason: reason)
+        }
+    }
+
+    private func performMigrationClose(reason: MigrationCloseReason) async throws {
         guard let wallet = wallet else {
             throw BarkErrorArke.commandFailed("Wallet not initialized")
         }
         let backingUp = reason.writesBackup
-        
+        // From the first step, not only once the shutdown is reached seconds
+        // later: it stops other backups, and calls off a hand-over's
+        let closingWallet = wallet as? BarkWalletFFI
+        closingWallet?.beginClose(backingUp: backingUp)
+        defer { closingWallet?.endClose() }
+
         Self.logger.info("🔄 [WalletManager] Closing wallet for migration (\(reason.rawValue, privacy: .public), backup: \(backingUp))...")
         
         // Step 1: Reset manager state (lightweight - preserves SwiftData)
@@ -1589,12 +1602,14 @@ class WalletManager {
         // Step 3: Unregister from push notifications
         #if os(iOS)
         Self.logger.info("Step 3: Unregistering from push notifications...")
-        await unregisterFromPushNotifications()
+        await unregisterFromPushNotifications(upTo: Self.relayUnregisterLimit)
         #endif
 
         // Step 4: Give services time to settle
         Self.logger.info("Step 4: Waiting for services to settle...")
         try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
+
+        if backingUp { await waitBeforeFinalBackup() }
 
         // Step 5: Shutdown wallet (FFI cleanup, backup, resource release)
         Self.logger.info("Step 5: Shutting down wallet FFI (backup: \(backingUp))...")

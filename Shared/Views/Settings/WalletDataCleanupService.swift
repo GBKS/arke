@@ -1267,9 +1267,9 @@ enum SharedStateWipeCoverage {
         // the unreadable-keychain routing
         Entry(key: "com.arke.link.left* (leftWalletHash, leftAt)", store: "UserDefaults", scope: .deviceLocal),
         Entry(key: "com.arke.wallet.hasRunLocally",        store: "UserDefaults",    scope: .deviceLocal),
-        // Written only by the delete view when the account-side deletion
-        // completed but the bark directory could not be removed; consumed
-        // by the next create or import (SecurityService, 2026-10-15)
+        // Set by a full wipe until the bark directory is gone, and by the
+        // delete views when it could not be removed; consumed by the next
+        // create or import, cleared by every successful open (SecurityService)
         Entry(key: "com.arke.wallet.staleWalletDirectory", store: "UserDefaults",    scope: .deviceLocal),
         // Relay registration bookkeeping (RelayRegistrationService.PersistedRegistration);
         // cleared so a new wallet on this device mints its own authorization

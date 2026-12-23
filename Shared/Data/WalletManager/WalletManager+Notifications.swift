@@ -385,7 +385,12 @@ extension WalletManager {
     
     /// Unregister device from push notifications with the relay server
     /// Should be called when user logs out or deletes wallet
-    func unregisterFromPushNotifications() async {
+    /// - Parameter limit: for a wallet being closed, which must not wait out
+    ///   URLSession's 60 s. The request runs on, or a slow relay would keep
+    ///   sending this phone the wallet's payment alerts. The local state is
+    ///   cleared first and the request touches none of it, so one that lands
+    ///   late cannot clear the next wallet's registration.
+    func unregisterFromPushNotifications(upTo limit: Duration? = nil) async {
         guard let wallet = wallet,
               let relayService = relayRegistrationService else {
             return
@@ -399,6 +404,18 @@ extension WalletManager {
         do {
             let mailboxId = try wallet.mailboxIdentifier()
             
+            if let limit {
+                relayService.forgetRegistration()
+                let finished: Void? = await waitAtMost(limit, for: {
+                    // Logs its own outcome
+                    try? await relayService.unregisterStaleMailbox(mailboxId: mailboxId, deviceToken: deviceToken)
+                }, onLate: { _ in })
+                if finished == nil {
+                    Self.logger.notice("The relay has not answered yet — closing the wallet without waiting for it")
+                }
+                return
+            }
+
             try await relayService.unregisterDevice(
                 mailboxId: mailboxId,
                 deviceToken: deviceToken
@@ -410,6 +427,9 @@ extension WalletManager {
         }
     }
     
+    /// How long closing the wallet waits for the relay
+    static let relayUnregisterLimit: Duration = .seconds(3)
+
     // MARK: - Notification Observers
     
     /// Set up observer for mailbox update notifications from APNs

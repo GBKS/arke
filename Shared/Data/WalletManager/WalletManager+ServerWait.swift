@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import OSLog
 
 extension WalletManager {
     /// One handshake. Healthy ones take one to two seconds
@@ -49,25 +50,68 @@ extension WalletManager {
         operation: @escaping @MainActor () async -> T,
         onLate: @escaping @MainActor (T) async -> Void
     ) async -> T? {
-        let wait = ServerWait<T>()
         runningServerCalls += 1
-        return await withCheckedContinuation { continuation in
-            wait.continuation = continuation
-            let timer = Task {
-                do { try await Task.sleep(for: limit) } catch { return }
-                _ = wait.finish(with: nil)
+        // Counted until its result is handled, so a deletion cannot start
+        // under what `onLate` writes
+        return await waitAtMost(limit, for: operation, onLate: onLate) {
+            self.runningServerCalls -= 1
+        }
+    }
+
+    /// Before a final backup (hand-over, local-only deletion). A refresh, round or exit pass in
+    /// flight still writes to the database, and what lands after the copy is
+    /// missing on the next primary. Not seen here: what the user started from
+    /// a screen a moment ago (`Docs/Features/Wallet_Close_Silent_Server.md` §8).
+    static let finalBackupWaitLimit: Duration = .seconds(10)
+
+    func waitBeforeFinalBackup() async {
+        if await !waitForDatabaseWriters(upTo: Self.finalBackupWaitLimit) {
+            Self.logger.error("⚠️ [WalletManager] A bark call is still running — the final backup may miss what it writes")
+        }
+    }
+
+    /// - Returns: whether all of them have ended
+    func waitForDatabaseWriters(upTo limit: Duration) async -> Bool {
+        var isWriting: Bool {
+            runningServerCalls > 0
+                || roundProgressionService?.isChecking == true
+                || vtxoRefreshService?.isChecking == true
+                || (exitProgressionService?.runningPasses ?? 0) > 0
+        }
+        let deadline = ContinuousClock.now.advanced(by: limit)
+        while isWriting, ContinuousClock.now < deadline {
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { break }
+        }
+        return !isWriting
+    }
+}
+
+/// Runs `operation` but waits no longer than `limit` for it. The operation
+/// itself goes on: its late result goes to `onLate`, and `onEnd` runs once it
+/// is over, in time or not.
+/// - Returns: the result, or nil when the limit came first
+@MainActor
+func waitAtMost<T: Sendable>(
+    _ limit: Duration,
+    for operation: @escaping @MainActor () async -> T,
+    onLate: @escaping @MainActor (T) async -> Void,
+    onEnd: @escaping @MainActor () -> Void = {}
+) async -> T? {
+    let wait = ServerWait<T>()
+    return await withCheckedContinuation { continuation in
+        wait.continuation = continuation
+        let timer = Task {
+            do { try await Task.sleep(for: limit) } catch { return }
+            _ = wait.finish(with: nil)
+        }
+        Task {
+            let result = await operation()
+            if wait.finish(with: result) {
+                timer.cancel()
+            } else {
+                await onLate(result)
             }
-            Task {
-                let result = await operation()
-                if wait.finish(with: result) {
-                    timer.cancel()
-                } else {
-                    // Counted until its result is handled, so a deletion
-                    // cannot start under what `onLate` writes
-                    await onLate(result)
-                }
-                self.runningServerCalls -= 1
-            }
+            onEnd()
         }
     }
 }

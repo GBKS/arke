@@ -716,7 +716,7 @@ extension WalletManager {
         // Step 2: Unregister from push notifications
         #if os(iOS)
         Self.logger.debug("   Step 2: Unregistering from push notifications...")
-        await unregisterFromPushNotifications()
+        await unregisterFromPushNotifications(upTo: Self.relayUnregisterLimit)
         #endif
         
         // Step 3: Give services time to settle
@@ -766,6 +766,12 @@ extension WalletManager {
     ///   one step earlier, and the backup would put the deleted wallet's
     ///   database straight back (contract rule 17).
     func deleteWallet(scope: DeletionScope) async throws -> String {
+        try await withBackgroundActivityAssertion("wallet-file-deletion") {
+            try await performDeleteWallet(scope: scope)
+        }
+    }
+
+    private func performDeleteWallet(scope: DeletionScope) async throws -> String {
         guard let wallet = wallet else {
             throw BarkErrorArke.commandFailed("Wallet not initialized")
         }
@@ -773,6 +779,20 @@ extension WalletManager {
         // Execute deletion through task manager for deduplication
         return try await taskManager.execute(key: "deleteWallet") {
             Self.logger.info("🗑️ [WalletManager] Starting wallet deletion...")
+
+            let closingWallet = wallet as? BarkWalletFFI
+            closingWallet?.beginClose(backingUp: scope == .localOnly)
+            defer { closingWallet?.endClose() }
+
+            // The seed is gone by now. Marked before anything can take time,
+            // so an app quit from here on leaves no folder that makes every
+            // import of another phrase fail. Not for a local-only deletion:
+            // the account keeps that wallet, and this folder could be opened
+            // again.
+            if scope == .everywhere {
+                SecurityService.recordStaleWalletDirectory()
+                SecurityService.clearLocalWalletEvidence()
+            }
             
             // ✅ NEW: Reset manager state FIRST to prevent any operations during deletion
             Self.logger.debug("   Step 1: Resetting manager state...")
@@ -786,17 +806,19 @@ extension WalletManager {
             // ✅ Unregister from push notifications before deletion
             #if os(iOS)
             Self.logger.debug("   Step 3: Unregistering from push notifications...")
-            await self.unregisterFromPushNotifications()
+            await self.unregisterFromPushNotifications(upTo: Self.relayUnregisterLimit)
             #endif
 
             // ✅ NEW: Give services time to release any resources
             Self.logger.debug("   Step 4: Waiting for services to settle...")
             try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
 
+            if scope == .localOnly, closingWallet?.isWalletOpen == true { await self.waitBeforeFinalBackup() }
+
             // Full wipe: shut the FFI down here, without the final backup. The
             // FFI's own deleteWallet() then finds the handle already nil and its
-            // shutdown returns at the first guard, so daemon stop and final sync
-            // run once. Local-only deletion keeps the default shutdown inside
+            // shutdown returns at the first guard, so the daemon stop
+            // runs once. Local-only deletion keeps the default shutdown inside
             // deleteWallet(), backup included.
             if scope == .everywhere, let ffiWallet = wallet as? BarkWalletFFI {
                 Self.logger.info("   Step 5a: Shutting down wallet FFI without a final backup (full wipe)...")
@@ -834,6 +856,8 @@ extension WalletManager {
             // rule 21)
             Self.logger.debug("   Step 6: Clearing local network configuration cache...")
             NetworkConfigPersistence.clearLocal()
+
+            SecurityService.clearStaleWalletDirectory()
 
             // Clear the local wallet evidence breadcrumb (files are gone; the caller
             // handles mnemonic deletion, which clears it again - harmless)

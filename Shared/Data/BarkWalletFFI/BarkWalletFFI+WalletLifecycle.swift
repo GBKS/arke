@@ -54,12 +54,15 @@ extension BarkWalletFFI {
     
     /// Every `Wallet.open` goes through here: a failed one must not change
     /// which database a later launch picks (`WalletBackupService.beginOpen`).
-    func openLeavingNoTraces(_ open: () async throws -> Wallet) async throws -> Wallet {
+    func openLeavingNoTraces<Opened>(_ open: () async throws -> Opened) async throws -> Opened {
         let backupService = WalletBackupService(walletDirectory: walletDir)
         let attempt = backupService.beginOpen()
         do {
             let wallet = try await open()
             backupService.endOpen(attempt, succeeded: true)
+            // The folder now holds a wallet in use. A marker left by an older
+            // deletion would make the next import delete it
+            SecurityService.clearStaleWalletDirectory()
             return wallet
         } catch {
             backupService.endOpen(attempt, succeeded: false)
@@ -376,7 +379,7 @@ extension BarkWalletFFI {
     /// the return to the foreground; the `wallet` guard keeps it off a
     /// closed handle, so teardown never sees a start it did not make.
     func wakeDaemon() async throws {
-        guard let wallet = wallet else {
+        guard let wallet = wallet, runningShutdown == nil else {
             throw BarkWalletFFIError.walletNotInitialized
         }
 
@@ -421,79 +424,103 @@ extension BarkWalletFFI {
         }
     }
 
-    /// Stop the wallet daemon and wait until its tasks have finished.
+    /// Longest wait for the daemon to stop. bark aborts the old daemon after
+    /// 2 s (300 of 300 closes stayed within 2.01 s,
+    /// `Docs/Features/Wallet_Close_Silent_Server.md` §9)
+    static let daemonStopWaitLimit: Duration = .seconds(5)
+
+    /// Stop a wallet's daemon and wait until its tasks have finished, required
+    /// before deleting, overwriting or copying the datadir.
     ///
-    /// Unlike `stopDaemon()`, which returns before the daemon's background
-    /// tasks drain, this guarantees nothing runs afterwards — required before
-    /// deleting or overwriting the wallet's datadir (new in bark FFI 0.23).
-    /// No-op when no daemon is running.
-    func stopDaemonWait() async throws {
-        guard let wallet = wallet else {
-            // If wallet is nil, daemon is already stopped
-            Self.logger.debug("Wallet is nil, daemon already stopped")
-            return
+    /// `stopDaemonWait()` alone never returns while the daemon is connecting
+    /// to a server that does not answer. `wakeDaemon()` replaces the daemon
+    /// and aborts the old one after 2 s, and the stop then keeps the new one
+    /// from starting. That holds only without a pause between the two calls:
+    /// with one, the new daemon starts connecting and the stop hangs again.
+    /// Hence the detached task, which does not wait for the main actor in
+    /// between. The order cannot be reversed either: a stop takes the daemon
+    /// away from bark, and nothing can abort it afterwards.
+    /// - Returns: false when the limit came first; the daemon may still run
+    ///   and keep the datadir locked
+    @discardableResult
+    static func stopDaemon(of wallet: Wallet) async -> Bool {
+        let stopped = await waitAtMost(daemonStopWaitLimit, for: {
+            await Task.detached {
+                do {
+                    try await wallet.wakeDaemon()
+                } catch {
+                    logger.warning("Could not restart the daemon before the stop: \(error)")
+                }
+                do {
+                    try await wallet.stopDaemonWait()
+                } catch {
+                    logger.warning("Failed to stop daemon: \(error)")
+                }
+                return true
+            }.value
+        }, onLate: { _ in
+            logger.notice("The wallet daemon stopped after the app gave up waiting for it")
+        })
+        if stopped == nil {
+            logger.error("❌ The wallet daemon did not stop within the limit — continuing; its folder may stay locked until a relaunch")
         }
-
-        Self.logger.debug("Stopping wallet daemon (waiting for tasks to finish)...")
-
-        do {
-            try await wallet.stopDaemonWait()
-
-            Self.logger.info("Wallet daemon stopped and tasks drained")
-
-        } catch let error as Bark.Error {
-            Self.logger.error("FFI Error stopping daemon (wait): \(error)")
-            throw BarkWalletFFIError.configurationError("Failed to stop daemon: \(error.localizedDescription)")
-        } catch {
-            Self.logger.error("Unexpected error stopping daemon (wait): \(error)")
-            throw error
-        }
+        return stopped ?? false
     }
 
     // MARK: - Wallet Shutdown
     
     /// Explicitly shutdown and cleanup wallet resources
     /// Call this BEFORE deleting wallet files to ensure proper cleanup
-    /// - Parameter backingUp: whether the final iCloud backup runs after the
-    ///   last sync. `WalletManager.deleteWallet(scope: .everywhere)` passes
+    /// - Parameter backingUp: whether the final iCloud backup runs once the
+    ///   daemon has stopped. `WalletManager.deleteWallet(scope: .everywhere)` passes
     ///   `false`: the cleanup service has already emptied the backup slot and
     ///   the final backup would refill it with the database being deleted
     ///   (Launch_Sequence_Contract rule 17), and so does every migration
     ///   close whose `MigrationCloseReason` is not the hand-over. Other
     ///   callers keep the default — on a local-only deletion the backup is
     ///   the newest copy a promoted secondary restores from.
+    ///
+    /// There is no final sync: bark commits every write at once, so nothing
+    /// is lost locally. The sync waited over a minute on a silent server, and
+    /// on a device that lost the wallet it still acted for it. What it would
+    /// have fetched or posted, the next open does from the same database.
+    ///
+    /// A call during a running shutdown waits for that one: a second stop
+    /// would start a daemon again. If one of them must not back up, none does.
     func shutdownWallet(backingUp: Bool = true) async {
-        guard let wallet = wallet else { return }
-        
+        beginClose(backingUp: backingUp)
+        defer { endClose() }
+        if let runningShutdown {
+            Self.logger.notice("Wallet is already shutting down — waiting for that")
+            await runningShutdown.value
+            return
+        }
+        guard wallet != nil else { return }
+
+        let shutdown = Task {
+            await withBackgroundActivityAssertion("wallet-shutdown") {
+                await performShutdown(backingUp: backingUp)
+            }
+            runningShutdown = nil
+        }
+        runningShutdown = shutdown
+        await shutdown.value
+    }
+
+    private func performShutdown(backingUp: Bool) async {
         Self.logger.debug("[BarkWalletFFI] Shutting down wallet...")
-        
-        // CRITICAL: Stop the daemon first to release datadir locks.
-        // stopDaemonWait drains the daemon's tasks before returning, so
-        // nothing is still writing when callers delete or overwrite files.
-        do {
-            try await stopDaemonWait()
+
+        // Passed on without a local copy: every reference to the wallet keeps
+        // the datadir locked
+        if let wallet, await Self.stopDaemon(of: wallet) {
             Self.logger.info("Daemon stopped successfully")
-        } catch {
-            Self.logger.warning("Failed to stop daemon (may not be running): \(error)")
         }
-        
-        // Give daemon time to fully stop and release resources
+
+        // Give the daemon's tasks time to release their resources
         try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
-        
-        // Try to sync any pending state before shutdown
-        do {
-            try await wallet.sync()
-            Self.logger.info("Final sync completed")
-        } catch {
-            Self.logger.warning("Final sync failed (non-critical): \(error)")
-        }
-        
-        // Give the FFI time to flush any pending database writes
-        // This is critical - the Rust layer may have buffered writes
-        try? await Task.sleep(nanoseconds: 500_000_000) // 500ms
-        
+
         // Perform backup before clearing wallet references
-        if backingUp {
+        if backingUp, !isFinalBackupCalledOff {
             await runBackupNow()
         } else {
             Self.logger.notice("Skipping final backup — the backup slot is left as it is")
@@ -505,9 +532,9 @@ extension BarkWalletFFI {
         self.feeEstimator = nil
         self.cachedMnemonic = nil
         self.knownOnchainTxids = nil
-        
+
         Self.logger.info("Wallet references cleared")
-        
+
         // Additional delay to ensure Rust has fully released database handles
         // SQLite may need time to close connections properly
         try? await Task.sleep(nanoseconds: 500_000_000) // 500ms

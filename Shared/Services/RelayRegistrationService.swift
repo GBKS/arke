@@ -412,8 +412,12 @@ class RelayRegistrationService {
     /// Unregisters device from the relay
     func unregisterDevice(mailboxId: String, deviceToken: String) async throws {
         try await sendUnregisterRequest(mailboxId: mailboxId, deviceToken: deviceToken)
+        forgetRegistration()
+    }
 
-        // Clear state (persisted too - the next opt-in must mint afresh)
+    /// Clears what this device knows about its registration (persisted too -
+    /// the next opt-in must mint afresh) and stops keeping it fresh
+    func forgetRegistration() {
         registration = .empty
         refreshTimer?.cancel()
 
