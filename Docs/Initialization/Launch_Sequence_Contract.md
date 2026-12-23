@@ -185,7 +185,11 @@ the rest of the order needs the mid-refresh harness rule 7b also lacks; the devi
 check is the `Step 2b … after launch anchor` line against `Wallet ready`.
 Since 2026-12-22 the Activity pull returns once Step 2b has published
 (`refreshHasPublishedArkData`), so nothing after Step 2b may assume that
-someone is still waiting (`Features/Onchain_Refresh_Time.md`).
+someone is still waiting (`Features/Onchain_Refresh_Time.md`). Since 2026-12-23
+Step 2c starts with `revealKnownOnchainAddresses`, before the addresses load: a
+database behind the shared address list would hand out one already in it, and
+bark's sync would not see payments to those another device handed out
+(`Features/Onchain_Scan_After_Handover.md`, `OnchainScanTests`).
 Plan: `Features/Launch_Ark_First_Refresh.md`.
 
 ## Exit progression and Live Activities (iOS)

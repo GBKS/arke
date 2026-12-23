@@ -12,6 +12,12 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-23
 
+- [x] **Savings funds invisible after a hand-over or iCloud restore** (DECIDED,
+  BUILT and REVIEWED 2026-12-23): the backup has no onchain database, so a new
+  primary showed 0 sats onchain. Every refresh now reveals the addresses the
+  wallet has handed out, and the whole history is scanned once per primary
+  tenure. **Closed 2026-12-23**: two-phone checks passed, 353,262 sats and 54
+  transactions on both. `Features/Onchain_Scan_After_Handover.md`.
 - [x] **Closing the wallet can hang on a silent server** (DECIDED, BUILT and
   REVIEWED 2026-12-23): deletion took 65 to 191 s in the simulator, now 3 to
   4 s; a force-quit during it no longer breaks the next import; the hand-over's

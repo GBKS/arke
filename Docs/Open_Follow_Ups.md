@@ -335,16 +335,13 @@ needs a ruling or a sentence of reasoning before it can become work.
   invalid. Data safety, not funds; Tier 1 as one entry DECIDED 2026-12-09
   (Christoph). `Features/Metadata_Export_Import.md` "Import hardening",
   Residuals.
-- [ ] **Savings funds invisible after a launch-time iCloud restore** —
-  `BarkWalletFFI.restoreWalletFromBackup` (and `importWalletWithBackup`'s
-  restore) copy only `db.sqlite`; the BDK store under `bdk/` starts empty
-  and bark's `sync` covers revealed addresses only, so onchain history past
-  index 0 never appears. The import paths run `OnchainWallet.initialScan`
-  since 2026-10-25 (0.26 Track A); the launch-time restore does not yet.
-  Same class as feedback ask 7c. Rework ledger 2026-10-25. **Seen on device
-  2026-12-23** (signet hand-over): the new primary shows 0 sats onchain, the old
-  one had funds; its log has an onchain sync finding 0 transactions and no scan.
-  So it hits hand-overs, not only reinstalls.
+- [ ] **A hand-over can report a failure on a wallet with many onchain
+  addresses** (2026-12-23, phone export; the failure itself is derived): the
+  promote screen waits 90 s for the launch refresh, which took 48 s with 62
+  addresses to catch up on (31 s of it one onchain sync). Past 90 s it says the
+  wallet did not open, although it is primary. Fix shape: wait for the open, not
+  for the refresh (`MakePrimaryFlowView_iOS`). Tier 1 because the text is wrong
+  about funds.
 
 - [ ] **A full wipe can leave payment rows on the server that the next
   wallet imports** (Christoph, 2026-11-16 device run): a wallet created on

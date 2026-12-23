@@ -22,6 +22,7 @@ Reference docs for shipped features, plus the plans still in flight. Each doc ca
 
 ## Connectivity and diagnostics
 
+- **[Onchain_Scan_After_Handover.md](Onchain_Scan_After_Handover.md)** — onchain funds a new primary cannot see after a hand-over (built and phone-checked 2026-12-23)
 - **[Wallet_Close_Silent_Server.md](Wallet_Close_Silent_Server.md)** — Tier 1: closing, deleting and handing over on a server that never answers (built and phone-checked 2026-12-23)
 - **[Offline_Experience.md](Offline_Experience.md)** — Tier 1: the launch "no Ark connection" icon (built 2026-10-12), the CONFIRMED can-never-show-disconnected signal defect, the offline / server-down feature with exit reachability in scope
 - **[Lightning_Receive_State.md](Lightning_Receive_State.md)** — Tier 1: the app has no claim loop; surfacing, cancelling or exiting a stuck Lightning receive
