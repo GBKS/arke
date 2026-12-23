@@ -12,6 +12,9 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-23
 
+- [x] **Delete everywhere at 100% loss, and delete then create at once**
+  (2026-12-23): the one-phone checks of `Features/Wallet_Close_Silent_Server.md`
+  §7. **Closed 2026-12-23**: both passed, reported by Christoph, no log.
 - [x] **Savings funds invisible after a hand-over or iCloud restore** (DECIDED,
   BUILT and REVIEWED 2026-12-23): the backup has no onchain database, so a new
   primary showed 0 sats onchain. Every refresh now reveals the addresses the

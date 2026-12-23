@@ -578,12 +578,6 @@ the macOS suite, the helper test and `SECURITY.md` moved to Tier 4
 Cheap to clear in a dedicated device session; expensive to carry. Each item
 names the fix it verifies; the write-ups are in the Done log.
 
-### One-phone
-
-- [ ] **Delete everywhere at 100% loss, and delete then create at once**
-  (2026-12-23): the one-phone checks of `Features/Wallet_Close_Silent_Server.md`
-  §7, not run yet. Wanted before the next TestFlight build.
-
 ### Two-device
 
 - [ ] **Hand-over and live unlink with only the Ark server silent** (2026-12-23):

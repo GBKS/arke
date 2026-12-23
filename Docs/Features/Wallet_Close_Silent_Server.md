@@ -220,6 +220,8 @@ delete on A; A's logs were not exported.
   BDK store), backlog "Savings funds invisible after a launch-time iCloud
   restore".
 
+Both one-phone checks passed the same day, reported by hand, no log.
+
 Checks 2 and 4 are left for the next device day.
 
 1 and 3 are required before this is recorded as done. 2 and 4 can wait for the
