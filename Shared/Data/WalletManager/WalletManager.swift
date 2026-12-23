@@ -158,6 +158,9 @@ class WalletManager {
     /// later says nothing about the connection
     @ObservationIgnored var lastHandshakeAt: ContinuousClock.Instant?
     @ObservationIgnored var isFollowUpRefreshQueued = false
+    /// `closeGeneration` of the wallet an onchain scan runs for; one left over
+    /// from a closed wallet does not stand in the way of the next
+    @ObservationIgnored private var onchainScanGeneration: Int?
 
     /// Whether this install has ever completed a refresh that reached the server.
     /// Persisted so app relaunches can trust an empty local cache: if we synced
@@ -988,6 +991,10 @@ class WalletManager {
                 return
             }
             
+            ffiWallet.checkOnchainScan(
+                primaryTenureStart: await ServiceContainer.shared.deviceRegistrationService.currentPrimaryTenureStart()
+            )
+
             // The daemon is already running: every `Wallet.open` in the app
             // leaves `WalletOpenArgs.runDaemon` at its default `true`, and
             // bark starts the daemon inside `open` (bark-0.9.3 `lib.rs`,
@@ -1385,6 +1392,14 @@ class WalletManager {
         isArkBalanceRefreshing = false
         refreshHasPublishedArkData = handshakeSucceeded && arkSyncFinished
 
+        // Before the addresses: a database behind the shared list would hand
+        // out one that is already in it
+        do {
+            try await (wallet as? BarkWalletFFI)?.revealKnownOnchainAddresses(addressService?.knownOnchainAddresses() ?? [])
+        } catch {
+            Self.logger.error("❌ [Refresh] Could not reveal the known onchain addresses: \(error.localizedDescription, privacy: .public)")
+        }
+
         // Step 2c: the pass's one onchain sync.
         // Addresses first: on a fresh import, loading them reveals the wallet's
         // first onchain address, and bark's revealed-SPK sync scans nothing
@@ -1490,12 +1505,46 @@ class WalletManager {
             Self.logger.info("📌 First successful sync recorded - future launches will trust an empty transaction cache")
         }
         
+        startOnchainScanIfOwed()
+
         // CRITICAL: Always increment dataVersion to trigger UI updates, even if there were errors
         // This ensures the UI shows whatever data we did manage to fetch
         dataVersion += 1
         Self.logger.notice("📊 DataVersion incremented to \(self.dataVersion) after refresh (triggers UI update)")
     }
     
+    /// Scans the onchain history once after this device became primary, beside
+    /// the app: it takes seconds, and nobody has to wait for it. The refresh
+    /// before it has already found what the listed addresses hold. After a
+    /// failure the next refresh starts it again.
+    private func startOnchainScanIfOwed() {
+        let generation = closeGeneration
+        guard let ffiWallet = wallet as? BarkWalletFFI, ffiWallet.isOnchainScanOwed, onchainScanGeneration != generation else { return }
+        onchainScanGeneration = generation
+        // Counted: bark writes the result by path, and a deletion plus a new
+        // wallet in the meantime would get it
+        runningServerCalls += 1
+        Task {
+            Self.logger.notice("🔎 [OnchainScan] First look at the whole onchain history on this device since it became primary")
+            do {
+                try await withBackgroundActivityAssertion("onchain-scan") {
+                    try await ffiWallet.scanOnchainHistory()
+                }
+            } catch {
+                Self.logger.error("❌ [OnchainScan] Failed, the next refresh tries again: \(error.localizedDescription, privacy: .public)")
+            }
+            runningServerCalls -= 1
+            if onchainScanGeneration == generation { onchainScanGeneration = nil }
+            guard !ffiWallet.isOnchainScanOwed, !walletClosed(since: generation) else { return }
+            // One that runs already may have read the onchain side before
+            while isLoadingWalletData {
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            }
+            guard !walletClosed(since: generation) else { return }
+            await refresh()
+        }
+    }
+
     /// Refresh process states after wallet data is loaded
     /// - Parameters:
     ///   - connectionError: the handshake's message when it failed; shown as

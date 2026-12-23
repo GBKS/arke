@@ -226,6 +226,14 @@ class AddressService {
         return (try? modelContext.fetch(descriptor)) ?? []
     }
     
+    /// Every onchain address any device of this wallet has handed out
+    func knownOnchainAddresses() -> [String] {
+        let descriptor = FetchDescriptor<PersistentAddress>(
+            predicate: #Predicate<PersistentAddress> { $0.addressType == "onchain" }
+        )
+        return ((try? modelContext.fetch(descriptor)) ?? []).map(\.address)
+    }
+
     /// Get address object by string (for transaction linking)
     /// - Parameter address: The address string to look up
     /// - Returns: The PersistentAddress if found, nil otherwise

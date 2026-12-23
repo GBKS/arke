@@ -299,6 +299,9 @@ extension BarkWalletFFI {
             self.wallet = openedWallet
             self.onchainWallet = builtInWallet
             self.cachedMnemonic = mnemonic
+            // The tenure is checked later on the launch path; a headless open
+            // and its refresh need the answer for a new database now
+            checkOnchainScan(primaryTenureStart: nil)
             onOpened?()
             secureWalletFilePermissions()
 
@@ -532,6 +535,9 @@ extension BarkWalletFFI {
         self.feeEstimator = nil
         self.cachedMnemonic = nil
         self.knownOnchainTxids = nil
+        self.isOnchainScanOwed = false
+        self.isOnchainStoreFresh = false
+        self.onchainAddressPositions = nil
 
         Self.logger.info("Wallet references cleared")
 

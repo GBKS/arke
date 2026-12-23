@@ -116,6 +116,8 @@ class BalanceService {
             let onchainResponse = try await onchainBalanceResult
             await updateOnchainBalanceFromResponse(onchainResponse)
             updateTotalBalance()
+        } catch is OnchainBalanceUnknown {
+            // Keeps the last known one
         } catch {
             onchainError = "Failed to refresh onchain balance: \(error)"
             print("❌ Failed to refresh onchain balance: \(error)")
@@ -154,6 +156,8 @@ class BalanceService {
             updateTotalBalance()
             
             error = nil
+        } catch is OnchainBalanceUnknown {
+            // Keeps the last known one
         } catch {
             self.error = "Failed to get onchain balance: \(error)"
             print("❌ Failed to get onchain balance: \(error)")

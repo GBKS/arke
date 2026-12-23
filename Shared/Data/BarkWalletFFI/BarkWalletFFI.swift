@@ -100,6 +100,18 @@ class BarkWalletFFI: BarkWalletProtocol {
     /// steady-state refresh costs one sync while post-import discovery keeps
     /// syncing until the chain walk completes.
     var knownOnchainTxids: Set<String>?
+
+    /// The onchain database was never scanned for the wallet's whole history,
+    /// or not since this device became primary. A balance of 0 proves nothing
+    /// then (`getOnchainBalance`).
+    var isOnchainScanOwed = false
+
+    /// Derived once and kept, see `revealKnownOnchainAddresses`
+    var onchainAddressPositions: OnchainAddressPositions?
+
+    /// The onchain database was created or scanned by this very create or
+    /// import, which registers the device as primary only afterwards
+    var isOnchainStoreFresh = false
     
     /// FFI configuration object, always derived from the current `networkConfig`.
     /// Computed (not stored) so that `updateNetworkConfig()` propagates to every

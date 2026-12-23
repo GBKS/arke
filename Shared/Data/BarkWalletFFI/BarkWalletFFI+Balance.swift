@@ -159,7 +159,9 @@ extension BarkWalletFFI {
         do {
             // Get address from built-in OnchainWallet
             let address = try await onchainWallet.newAddress()
-            
+            // From a wallet closed meanwhile, it says nothing about this one
+            if self.onchainWallet === onchainWallet { noteRevealedOnchainAddress(address) }
+
             Self.logger.info("Onchain address generated: \(address)")
             
             return address
@@ -192,6 +194,15 @@ extension BarkWalletFFI {
         do {
             // Call built-in wallet's balance method
             let ffiBalance = try await onchainWallet.balance()
+
+            // The last known balance stays on screen, and in iCloud for the
+            // other devices, until this one knows better. After a sync that
+            // found a history, 0 is what is left of it: the user may just have
+            // sent everything
+            if ffiBalance.totalSats == 0, isOnchainScanOwed, knownOnchainTxids?.isEmpty ?? true {
+                Self.logger.notice("Onchain balance not known yet: nothing found, but the history has not been scanned on this device")
+                throw OnchainBalanceUnknown()
+            }
             
             Self.logger.notice("Onchain balance retrieved - Total: \(ffiBalance.totalSats) sats")
             // `immatureSats` (bark 0.9.1): unspendable coinbase outputs, part
@@ -207,6 +218,8 @@ extension BarkWalletFFI {
             
             return response
             
+        } catch let error as OnchainBalanceUnknown {
+            throw error
         } catch let error as Bark.Error {
             Self.logger.error("FFI Error fetching onchain balance: \(error)")
             throw BarkWalletFFIError.configurationError("Failed to get onchain balance: \(error.localizedDescription)")

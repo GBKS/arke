@@ -104,6 +104,8 @@ struct OnchainBalanceView: View {
         do {
             _ = try await walletManager.getOnchainBalance()
             // Success - SwiftData will be updated via the service layer
+        } catch is OnchainBalanceUnknown {
+            // The last known one stays until the scan has run
         } catch {
             // Capture only Onchain balance specific errors
             self.error = "Failed to load onchain balance: \(error.localizedDescription)"

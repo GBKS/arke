@@ -31,6 +31,8 @@ import Bark
 /// tracked replacement.
 final class BDKFeeEstimator {
 
+    nonisolated static let databaseFileName = "bdk_transactions.db"
+
     private let wallet: BitcoinDevKit.Wallet
     private let esploraClient: EsploraClient
     /// Kept so every applied update can be written: in bdk 1.0+ the wallet
@@ -79,7 +81,7 @@ final class BDKFeeEstimator {
             networkKind: bdkNetworkKind
         )
 
-        let dbPath = dataDir.appendingPathComponent("bdk_transactions.db")
+        let dbPath = dataDir.appendingPathComponent(Self.databaseFileName)
         let persister = try Persister.newSqlite(path: dbPath.path)
 
         if FileManager.default.fileExists(atPath: dbPath.path) {
@@ -250,7 +252,7 @@ final class BDKFeeEstimator {
 
     // MARK: - Private Helpers
 
-    private static func convertToBDKNetwork(_ network: Bark.Network) throws -> BitcoinDevKit.Network {
+    nonisolated static func convertToBDKNetwork(_ network: Bark.Network) throws -> BitcoinDevKit.Network {
         switch network {
         case .bitcoin:
             return .bitcoin

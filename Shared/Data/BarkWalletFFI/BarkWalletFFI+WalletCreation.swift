@@ -363,6 +363,7 @@ extension BarkWalletFFI {
             
             // NOTE: Mnemonic storage is handled by WalletManager.createWallet() to avoid duplication
             // Only importWallet() flow should call storeMnemonic() directly
+            isOnchainStoreFresh = true
             print("✅ [BarkWalletFFI] Wallet created - returning mnemonic to WalletManager for storage")
             print("   ⏭️  Skipping storeMnemonic() to prevent duplication")
             
@@ -572,15 +573,16 @@ extension BarkWalletFFI {
             // the addresses this BDK instance has revealed, so a previous
             // incarnation's onchain history (every receive and exit claim past
             // index 0) stays invisible without one gap-limited full scan.
-            // Non-fatal — a failed scan leaves the Savings balance low, not the
-            // import broken; the next launch's sync does not repeat it, so the
-            // failure is logged for the export. (Bark 0.26 migration Phase 4,
+            // Non-fatal — the import stands, and the scan is repeated after the
+            // next refresh (`isOnchainScanOwed`). (Bark 0.26 migration Phase 4,
             // DECIDED 2026-10-25; backup branch added after the adversarial
             // pass found the "BDK arrives with the backup" premise false.)
             do {
                 let scannedSats = try await builtInWallet.initialScan(birthdayHeight: nil)
+                isOnchainStoreFresh = true
                 Self.logger.notice("Onchain initial scan after import: \(scannedSats) sats found (\(walletExists ? "backup file" : "seed only", privacy: .public))")
             } catch {
+                isOnchainScanOwed = true
                 Self.logger.error("Onchain initial scan after import failed: \(error.localizedDescription, privacy: .public)")
             }
 

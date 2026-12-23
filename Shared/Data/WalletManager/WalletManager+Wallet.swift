@@ -218,6 +218,8 @@ extension WalletManager {
                 // Continue anyway - device registration can be retried
             }
             
+            (wallet as? BarkWalletFFI)?.recordFreshOnchainStore()
+
             // Step 9: Start background progression services
             exitProgressionService?.start()
             roundProgressionService?.start()
@@ -498,6 +500,8 @@ extension WalletManager {
             // Continue anyway - device registration can be retried
         }
 
+        (wallet as? BarkWalletFFI)?.recordFreshOnchainStore()
+
         // Start background progression services for imported wallet
         exitProgressionService?.start()
         roundProgressionService?.start()
@@ -675,6 +679,8 @@ extension WalletManager {
                 // Continue anyway - the view layer's registerDeviceIfNeeded() retries,
                 // and a missing primary is recoverable via the promote flow
             }
+
+            (wallet as? BarkWalletFFI)?.recordFreshOnchainStore()
 
             // Start background progression services for new wallet
             stepStartTime = CFAbsoluteTimeGetCurrent()
