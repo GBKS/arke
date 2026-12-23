@@ -214,6 +214,8 @@ airplane-mode launch. Not executed: the background and headless guards.
 
 ### 2.3 A server that accepts and never answers (DECIDED and BUILT 2026-12-22)
 
+Closing the wallet on such a server: `Wallet_Close_Silent_Server.md`.
+
 From the §2.2 review, not a field report: no log or report of it is on record.
 Ruling (Christoph, 2026-12-22): build the smaller version; the backup import
 and the calls outside a refresh stay in the backlog.

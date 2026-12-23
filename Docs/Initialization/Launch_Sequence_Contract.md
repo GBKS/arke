@@ -356,7 +356,15 @@ manager's local teardown after the cleanup returned logs, clears the local
 evidence, marks the leftover directory stale (`SecurityService`; the next
 create or import removes it, since bark refuses to open a database for a
 different phrase and only the FFI create removes a directory on its own)
-and still routes (rule 20). Known residuals: the notification listener and
+and still routes (rule 20). Since 2026-12-23 a full wipe sets that marker
+*before* it closes the wallet, so an app quit during the close no longer
+leaves a folder that fails every import of another phrase; a local-only
+deletion does not, because that folder may be opened again. Every successful
+`Wallet.open` clears the marker. The close itself has no final sync, stops
+the daemon only through `BarkWalletFFI.stopDaemon(of:)` (wake and stop with
+nothing in between), and `shutdownWallet` joins a close already running; a
+final backup first waits for bark calls in flight
+(`Features/Wallet_Close_Silent_Server.md`, `WalletCloseTests`). Known residuals: the notification listener and
 the progression timers are stopped only in the reset, after the cleanup, so
 a payment landing inside the 5–15 s wipe window can write one row; and a
 keychain-delete failure (rare, foreground) leaves the account state and the

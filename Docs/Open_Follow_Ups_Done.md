@@ -12,6 +12,11 @@ section; the open file never holds ticked lines.
 
 ## Moved from the open list 2026-12-23
 
+- [x] **Closing the wallet can hang on a silent server** (DECIDED, BUILT and
+  REVIEWED 2026-12-23): deletion took 65 to 191 s in the simulator, now 3 to
+  4 s; a force-quit during it no longer breaks the next import; the hand-over's
+  backup waits for calls in flight. **Closed 2026-12-23**: both required
+  two-phone checks passed. `Features/Wallet_Close_Silent_Server.md`.
 - [x] **Opening Balance ran an onchain sync of its own** (DECIDED and built
   2026-12-23): it now does nothing while a refresh runs, otherwise runs a normal
   one. **Closed 2026-12-23**: phone export of a launch with Balance open shows a

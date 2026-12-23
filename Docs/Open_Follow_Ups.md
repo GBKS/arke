@@ -86,13 +86,9 @@ launch window are absent from exports by design; logged at notice since
 header ("1 VTXO") and the VTXO bar's VoiceOver label, and a pending
 Lightning receive listing as an HTLC coin.
 
-### Queue (rewritten 2026-12-22)
+### Queue (rewritten 2026-12-23)
 
-1. **Closing the wallet can hang on a silent server** (Tier 1 Connectivity;
-   picked by Christoph 2026-12-22): deletion can stop after the account data
-   is gone. Touches deletion and the hand-over, so plan first and check on
-   two phones.
-2. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
+1. **0xdead10cc writer-audit remedies** (Tier 0; picked by Christoph
    2026-12-19 after the audit): wrap `WalletNotificationService.handleNotification`,
    `WalletManager.performRefresh` and `WalletDataCleanupService.deleteAllWalletData`
    in background activity assertions (DECIDED and built 2026-12-19, plus
@@ -345,7 +341,10 @@ needs a ruling or a sentence of reasoning before it can become work.
   and bark's `sync` covers revealed addresses only, so onchain history past
   index 0 never appears. The import paths run `OnchainWallet.initialScan`
   since 2026-10-25 (0.26 Track A); the launch-time restore does not yet.
-  Same class as feedback ask 7c. Rework ledger 2026-10-25.
+  Same class as feedback ask 7c. Rework ledger 2026-10-25. **Seen on device
+  2026-12-23** (signet hand-over): the new primary shows 0 sats onchain, the old
+  one had funds; its log has an onchain sync finding 0 transactions and no scan.
+  So it hits hand-overs, not only reinstalls.
 
 - [ ] **A full wipe can leave payment rows on the server that the next
   wallet imports** (Christoph, 2026-11-16 device run): a wallet created on
@@ -476,17 +475,20 @@ check). The security-check matrix is still its own Tier 0 item.
   whose open fails and is retried later skips `reconcileAfterTakeover()`; the
   sheet blames the internet for every failed open. The hanging attempt is
   closed (Done log 2026-12-22).
-- [ ] **Closing the wallet can hang on a silent server** (2026-12-22, executed
-  in a harness, pre-existing): `shutdownWallet` awaits `stopDaemonWait()`,
-  which waits for the daemon's own dial (over 21 s, no end seen), then an unlimited
-  `sync()`. On deletion that is after the account data is gone; it also holds up
-  a hand-over. `wakeDaemon()` first, then `stopDaemonWait()`, returned in 2 s.
-  Tier 1 because deletion can stop halfway. Facts: `Features/Offline_Experience.md` §2.3.
+- [ ] **Deletion cannot start when the server is silent from launch**
+  (2026-12-22, simulator): the delete screen waits for calls bark never ends;
+  Continue did not appear in 3.5 minutes, and its advice to restart the app
+  does not help. Tier 1 because the user is stuck. `Features/Wallet_Close_Silent_Server.md` §8.
+- [ ] **Handing over and back within seconds can leave a primary without an open
+  wallet** (2026-12-23 review, code trace, pre-existing): `openWalletIfNeeded`
+  finds the handle still open during the close, which then clears it and the
+  services. A relaunch should clear it.
 - [ ] **Other server calls without a wait limit** (2026-12-22, code trace): the
   backup import's `reconnectServer()`, `newWallet.sync()` at creation, `sync()`
   from Receive, Balance and exit details, `RoundProgressionService`,
   `recoverVtxos` after a takeover. Each can hold its own screen or task on a
-  server that accepts and never answers. A connect timeout in bark would cover
+  server that accepts and never answers. Started seconds before a hand-over, one
+  can also write after the final backup was copied. A connect timeout in bark would cover
   them all: `Bark_Bindings_Feedback.md` §2.15, not sent yet.
 - [ ] **Relay renewal skipped while a background-opened wallet stays open**
   (2026-12-22 review, code trace, pre-existing): after a headless open
@@ -579,8 +581,17 @@ the macOS suite, the helper test and `SECURITY.md` moved to Tier 4
 Cheap to clear in a dedicated device session; expensive to carry. Each item
 names the fix it verifies; the write-ups are in the Done log.
 
+### One-phone
+
+- [ ] **Delete everywhere at 100% loss, and delete then create at once**
+  (2026-12-23): the one-phone checks of `Features/Wallet_Close_Silent_Server.md`
+  §7, not run yet. Wanted before the next TestFlight build.
+
 ### Two-device
 
+- [ ] **Hand-over and live unlink with only the Ark server silent** (2026-12-23):
+  the two checks left from `Features/Wallet_Close_Silent_Server.md` §7 (2 and 4).
+  Needs the proxy on the Mac.
 - [ ] **Two devices sync SwiftData rows on a TestFlight build** (split
   2026-12-09 from the closed "Production schema was never deployed" entry):
   the schema went to Production 2026-10-26; no TestFlight run has confirmed
@@ -656,7 +667,10 @@ names the fix it verifies; the write-ups are in the Done log.
   and any `Refreshing N VTXOs` whose total is under 330 sats followed by
   the floor error. If they recur for a coin bark never places, the no-host
   pad returns as one next-round call behind the fee bound (code at
-  24c5875). `Features/Refresh_Pass_Retirement.md` §3.
+  24c5875). `Features/Refresh_Pass_Retirement.md` §3. **Seen 2026-12-23**
+  (signet phone, bark 0.9.3): "Failed to submit a scheduled refresh of 2
+  VTXO(s): Amount after fee (214 sats) is below dust limit", four times in
+  8 minutes. Whether bark places them later is open.
 
 - [ ] **CPFP child linking after a fast exit confirmation (bark 0.9.0)**
   (filed 2026-11-20, review of the v0.28.0 bump): a confirmed exit tx no
@@ -1114,6 +1128,9 @@ survivors.)
 
 ### Concurrency and the FFI boundary
 
+- [ ] **Exported wallet files stay in `tmp/ArkeBackups/` after a full wipe**
+  (2026-12-23, simulator): the export step's copies of deleted wallets were
+  still there, one from the day before. Fix: remove the folder with the wipe.
 - [ ] **PROPOSED — slow fallback driver for parked Lightning sends** (review
   2026-11-18, F3): after `wait: false`, a send parked by a transient error
   waits for bark's daemon tick (60 s default) or the mailbox; the 1 s FFI

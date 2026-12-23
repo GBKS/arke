@@ -751,7 +751,11 @@ middlebox that accepts TCP and never completes TLS is waited on without end:
   dials lazily, and every caller waits on the same dial.
 - `stop_daemon_wait()` had not returned after 21 s while the daemon's own dial
   hung. `wake_daemon()` followed by `stop_daemon_wait()` returned in 2 s,
-  because the restart aborts the old daemon.
+  because the restart aborts the old daemon. That works only without a pause
+  between the two: with 200 ms, 5 of 8 stops hung again on the new daemon's own
+  dial, which ignores the stop signal (`run_startup_tasks`).
+- After a `stop_daemon_wait()` the caller gave up on, `wake_daemon()` no longer
+  helps: the stop has taken the handle, so the old daemon cannot be aborted.
 
 A caller cannot get out over the FFI: `run_async` spawns a detached task and
 the generated Swift ignores cancellation. The abandoned call also keeps the
