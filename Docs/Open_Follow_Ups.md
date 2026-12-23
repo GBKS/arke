@@ -72,7 +72,7 @@ the history. Train 1 and Train 2's stage blocks are archived verbatim in
 | — (no bump in git) | 2026-11-04 | `34bba59..22829b1` | send onchain from Payments, recovery phrase exposure, Ark server selection, foreign-server address + nothing-payable form | `/code-review` high, eight findings: four fixed same day, four filed | not recorded | — |
 | 27 | 2026-11-11 | `22829b1..99ed3ef` | backlog hygiene relocation, test containers off CloudKit, payment sound + haptics, de/ja/zh-Hant debt batch and review pass | per-change self-review (Tier 3/4 and translations) | not recorded | — |
 | 28 | 2026-11-21 | `99ed3ef..f7ffb5c` | bark 0.9.0 bump (dust fix), device linking steps 1–6 + fixes 1–5, Lightning send settlement, import screen split, deletion export step, translation review | per-change adversarial passes; four fault-class passes over `22829b1..HEAD` 2026-11-16; range `/code-review` skipped by design | no `@Model` change since 27 | Organizer pull 2026-11-23: eleven reports, all 0xdead10cc. Closed at the build 29 cut, pull 2026-12-18 (TestFlight feed, 14 days): three signatures on three devices, builds 27 and 28 (2026-11-09, 2026-12-14, 2026-12-16), every one `RUNNINGBOARD 0xdead10cc` with a CoreData/CloudKit SQLite thread live at the kill; nothing new. TestFlight feedback: Christoph's look owed |
-| 29 | pending (planned 2026-12-19; fill at upload) | `f7ffb5c..538fa10` (last code commit; later docs commits carry no code) | bark 0.9.1 bump steps 1–2 (delegated auto-refresh, app scheduling pass retired), bark 0.9.2 and 0.9.3 bumps, notification taps route to their screen, launch init deferral, exit cost estimate from bark's fee estimate, backup slot restore tenure rule, deletion abort reorder and keychain-read override, metadata import hardening, send input resolution, faucet 429/503, expiry notice when notifications are denied, What's new sheet | per-change adversarial passes on the Tier 0/1 changes; range `/code-review` medium 2026-12-18: eight findings, two fixed before upload (notification-tap launch vs What's new sheet, refresh explainer catalog value), six filed | no `@Model` change since 28 | both servers answer 0.9.3 with the "client version not recognised" handshake notice until Second deploys 0.9.3 (mainnet too, phone export 2026-12-19; sync and balance reads succeed, so cosmetic) |
+| 29 | 2026-12-18 | `f7ffb5c..538fa10` (last code commit; later docs commits carry no code) | bark 0.9.1 bump steps 1–2 (delegated auto-refresh, app scheduling pass retired), bark 0.9.2 and 0.9.3 bumps, notification taps route to their screen, launch init deferral, exit cost estimate from bark's fee estimate, backup slot restore tenure rule, deletion abort reorder and keychain-read override, metadata import hardening, send input resolution, faucet 429/503, expiry notice when notifications are denied, What's new sheet | per-change adversarial passes on the Tier 0/1 changes; range `/code-review` medium 2026-12-18: eight findings, two fixed before upload (notification-tap launch vs What's new sheet, refresh explainer catalog value), six filed | no `@Model` change since 28 | both servers answer 0.9.3 with the "client version not recognised" handshake notice until Second deploys 0.9.3 (mainnet too, phone export 2026-12-19; sync and balance reads succeed, so cosmetic) |
 
 Owed on the current build: one cold-start exit check-in tap on the phone
 (Tier 1 Exits, deferred to the next exit Christoph runs; the 2026-12-16
@@ -337,11 +337,13 @@ needs a ruling or a sentence of reasoning before it can become work.
   Residuals.
 - [ ] **A hand-over can report a failure on a wallet with many onchain
   addresses** (2026-12-23, phone export; the failure itself is derived): the
-  promote screen waits 90 s for the launch refresh, which took 48 s with 62
-  addresses to catch up on (31 s of it one onchain sync). Past 90 s it says the
-  wallet did not open, although it is primary. Fix shape: wait for the open, not
-  for the refresh (`MakePrimaryFlowView_iOS`). Tier 1 because the text is wrong
-  about funds.
+  promote screen waits 90 s for the whole launch refresh, which took 48 s with 62
+  addresses. Past 90 s it says the wallet did not open, although it is primary;
+  a retry fails with "already primary". Fix shape: in `MakePrimaryFlowView_iOS`,
+  wait for the open only (`isInitialized` with an open handle), not for
+  `!isInitializing`. Check first that `reconcileAfterTakeover` is safe beside a
+  running refresh. Christoph 2026-12-23: not urgent; build it before the next
+  two-phone device day, together with the silent-server checks (Tier 2).
 
 - [ ] **A full wipe can leave payment rows on the server that the next
   wallet imports** (Christoph, 2026-11-16 device run): a wallet created on

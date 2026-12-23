@@ -35,7 +35,9 @@ is history and loses to a living doc.
 - **Git.** Stay on the checked-out branch, normally `main`. Never create a
   branch or push. Leave finished work unstaged so he reviews the diff in
   Xcode's Changes navigator, then propose a commit plan (files per commit,
-  messages). If he asks for commits, commit on the current branch. Xcode
+  messages). One commit per change, code and its docs together (DECIDED
+  2026-12-23); docs-only commits are for what has no code, such as later test
+  results. If he asks for commits, commit on the current branch. Xcode
   silently pre-stages files, so when splitting commits run `git reset -q`
   first or commit by path.
 - **Project settings live in Xcode's UI.** Never edit
